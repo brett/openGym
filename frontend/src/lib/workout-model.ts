@@ -393,7 +393,11 @@ export function partialsLost(before: unknown, after: unknown): boolean {
 export function settleRowRatedPartials<T>(set: T): T | SetRow {
   const row = objectOf(set)
   if (!isSideSet(row) || !partialsRefused(row) || !hasStoredPartials(row)) return settlePartials(set)
-  return setSidePartials(setSidePartials(row, 'L', 0), 'R', 0)
+  // Straight off the sides, not through setSidePartials: its resync would rebuild the row's rating
+  // from the sides' and lose the one just written. The sides keep their own ratings, as 1.4.7's
+  // row write leaves them (it never touches the sides).
+  const bare = ({ lp: _lp, ...rest }: SetRow): SetRow => rest
+  return { ...row, sides: { L: bare(row.sides.L), R: bare(row.sides.R) } }
 }
 /** Sets one side's partial count (0 or less clears it). Like withPartials, the row is not marked. */
 export function setSidePartials(row: unknown, side: string, count: unknown): SetRow {

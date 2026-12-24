@@ -373,5 +373,14 @@ describe('Focus workout view: per-side partials', () => {
     expect(stored().sides.R.lp).toBeUndefined()
     expect(useUI.getState().toastMsg).toMatch(/^Partials removed/)
   })
+  it('keeps the rating just picked when it clears the sides\' partials, and leaves the sides\' own ratings as 1.4.7 does', () => {
+    mount(sideEntry({ lp: 3, rir: 0 }, { lp: 2, rir: 0 }, { rir: 0 }), { effort: 'rir', partials: 'fold' })
+    act(() => container.querySelector('button.focus-effort').click())
+    const sheet = renderSheet()
+    act(() => [...sheet.querySelectorAll('.menu-item')].find(el => el.querySelector('.effpick-n')?.textContent === '2').click())
+    expect(stored().rir).toBe(2)
+    expect(stored().sides.L).toEqual({ w: 95, r: 5, done: true, rir: 0 })
+    expect(stored().sides.R).toEqual({ w: 95, r: 5, done: false, rir: 0 })
+  })
 })
 
