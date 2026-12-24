@@ -4,6 +4,16 @@ Newest first. Each release is a `## vX.Y.Z (YYYY-MM-DD)` section, and the releas
 GitHub and GitLab are that section, word for word. New work goes under `## Unreleased` until the
 tag. Write it for the people using the app: what changed for them, short, no em dashes.
 
+## Unreleased
+
+**Partial reps, entered like HarambeFit (this fork, 1.4.7-partials.2)**
+- With Settings → Workout → Partial reps on, every work set has a Partials stepper right under its reps, and the reps read "8 +3" once there are some. Focus has the stepper under Reps.
+- Left and right sets count each side on its own: a stepper under each side's reps, and each side shows its own "+2".
+- No more conditions: partials no longer need Effort per set, a failure mark or RIR 0 / RPE 10, adding them does not mark the set as failure, and a rating no longer removes them. Warm-ups still take none.
+- The "+ Partials" button, the set menu entry and the picker are gone: the stepper is the one way in.
+- A partial rep now counts as half a rep in volume and in recovery (it was a fifth). Records, estimated 1RM and progression still ignore them.
+- History, export and the MCP write them after the reps, "100×8 +3"; the MCP logs them on any set without marking it as failure.
+
 ## v1.4.7 (2026-12-13)
 
 **Training max, top sets and sets to failure** (ported from @giulioleuci's engine v2, #823 to #825, thanks @giulioleuci)

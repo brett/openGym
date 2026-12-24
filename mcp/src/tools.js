@@ -15,7 +15,7 @@ import {
 import { queueView, queueNext, pinState } from '../../frontend/src/lib/queue.ts'
 import { dayPick } from '../../frontend/src/lib/day-pick.ts'
 import { exOr, registerCustom, allExercises, searchScore, CATEGORIES } from '../../frontend/src/lib/exercises.ts'
-import { isWarmupRow, isFailureSet, partialsOf, partialsTotalOf } from '../../frontend/src/lib/workout-model.ts'
+import { isWarmupRow, isFailureSet, partialsTotalOf, PARTIAL_REP_WEIGHT } from '../../frontend/src/lib/workout-model.ts'
 import {
   bestSetOf, best1RM, e1rmSeries, estimate1RMRange, formulaOf, FORMULAS, DEFAULT_FORMULA, REP_CAP
 } from '../../frontend/src/lib/onerm.ts'
@@ -79,7 +79,7 @@ export function volumeOf(w, S) {
 export function volumeBasis(S) {
   return {
     warmups: countsWarmups(S) ? 'included' : 'excluded',
-    partials: countsPartials(S) ? 'included at 0.2 per partial rep' : 'excluded'
+    partials: countsPartials(S) ? `included at ${PARTIAL_REP_WEIGHT} per partial rep` : 'excluded'
   }
 }
 // Partials are only worth mentioning when they could pass for full-ROM reps: a set with as many

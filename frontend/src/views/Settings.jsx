@@ -20,7 +20,7 @@ import { inventoryFor, ownsPlates } from '../lib/plates.ts'
 import { BAR_TYPES, ownBarDefault } from '../lib/bar.ts'
 import { dumbbellsOf, ownsNoDumbbells } from '../lib/dumbbells.ts'
 import { activeProfile as activeEquipment, benchKindOf, withBench, profileEquipment, ACC_V } from '../lib/equipment.js'
-import { effortOf, warmupEffortOn, partialsModeOf, PARTIALS_MODES } from '../lib/history.ts'
+import { effortOf, warmupEffortOn, partialsModeOf } from '../lib/history.ts'
 import NewExDefaultsSheet, { newExLine } from '../components/NewExDefaultsSheet.jsx'
 import WarmupRampSheet, { rampLine } from '../components/WarmupRampSheet.jsx'
 import { languageOptions } from '../components/LanguageChip.jsx'
@@ -593,13 +593,10 @@ export default function Settings({ page = null, find = null, via = null, entryKe
       ],
     })} />
 
-  // Partial reps: the stored choice is what the control shows; what applies is partialsModeOf,
-  // which reads as Off while Effort per set is Off.
-  const effortOn = effortOf(S) !== 'none'
+  // Partial reps: what applies is partialsModeOf, which reads anything unknown as Off.
   const partialsMode = partialsModeOf(S)
-  const partialsChoice = PARTIALS_MODES.includes(S.partials) ? S.partials : 'off'
   const partialsSubtitle = {
-    off: t('No partial reps button, and none are counted.'),
+    off: t('No partials steppers, and none are counted.'),
     fold: t('Counted in volume. The exercise folds as usual when its last set is done.'),
     open: t('Counted in volume. The exercise stays open after its last set, and the finish sheet waits for you.'),
   }
@@ -658,17 +655,16 @@ export default function Settings({ page = null, find = null, via = null, entryKe
           subtitle={t('Off keeps RIR or RPE for the sets that count.')}>
           <Switch aria-label={t('Rate warm-ups too')} checked={warmupEffortOn(S)} onChange={v => update(s => { s.warmupEffort = v })} />
         </Row>}
-        {/* Lengthened partials, which only follow a set taken to failure, so they need an effort
-            scale: with Effort per set Off the row is greyed and the choice kept for when it is on
-            again (lib/history/volume.ts partialsModeOf). Off: no button, nothing counted. Fold: counted,
-            and a finished exercise folds as usual. Keep open: counted, and the exercise, the page
-            and the finish sheet all wait, so a late partial needs no reopening. */}
-        <Row icon="arrowDown" iconTint="var(--orange)" title={t('Partial reps')} className={effortOn ? '' : 'dis'}
-          subtitle={effortOn ? partialsSubtitle[partialsMode] : t('Needs Effort per set (RIR or RPE) to be on.')}>
+        {/* Lengthened partials, a plain count beside the reps, whatever Effort per set says
+            (lib/history/volume.ts partialsModeOf). Off: no steppers, nothing counted. Fold: a
+            Partials stepper under the reps of every work set, counted in volume, and a finished
+            exercise folds as usual. Keep open: the same, and the exercise, the page and the finish
+            sheet all wait, so partials counted after the last set need no reopening. */}
+        <Row icon="arrowDown" iconTint="var(--orange)" title={t('Partial reps')} subtitle={partialsSubtitle[partialsMode]}>
           <button className="helpbtn" aria-label={t('What are partial reps?')} onClick={partialsHelpSheet}><Icon name="info" /></button>
           <Segmented className="seg-inline"
             options={[{ value: 'off', label: t('Off') }, { value: 'fold', label: t('Fold') }, { value: 'open', label: t('Keep open') }]}
-            value={partialsChoice} onChange={v => { if (effortOn) update(s => { s.partials = v }) }} />
+            value={partialsMode} onChange={v => update(s => { s.partials = v })} />
         </Row>
         {/* The line under each exercise that the rows are held against (#173). Tapping the line in
             a workout switches it too; this is where the choice can be found without knowing that. */}
@@ -1763,15 +1759,15 @@ function effortHelpSheet() {
   </>)
 }
 
-// The (i) beside Partial reps: what they are, when a set takes them, and what they change.
+// The (i) beside Partial reps: what they are, where they go in, and what they change.
 function partialsHelpSheet() {
   useUI.getState().openSheet(close => <>
     <h3>{t('Partial reps')}</h3>
     <div className="muted small" style={{ lineHeight: 1.5 }}>
-      {t('Extra short reps in the stretched part of the range, done straight after a set taken to failure, with no rest.')}
+      {t('Extra short reps in the stretched part of the range, done straight after the last full rep, with no rest.')}
     </div>
     <div className="dim small" style={{ lineHeight: 1.5, display: 'grid', gap: 8, marginTop: 10 }}>
-      <div>{t('They stay on the same set and show as F+4 (four partials). A set only takes them once it is at failure: marked F, or rated RIR 0 (RPE 10).')}</div>
+      <div>{t('Count them on the Partials stepper under the reps, no effort rating or failure mark needed. They stay on the same set and show beside its reps as 8 +3. A left and right set counts each side on its own.')}</div>
       <div>{t('Each one counts {0}% of a rep in the volume. Records, estimated 1RM and progression ignore them, and the recovery map counts the extra effort.', Math.round(PARTIAL_REP_WEIGHT * 100))}</div>
     </div>
     <div style={{ height: 8 }} />

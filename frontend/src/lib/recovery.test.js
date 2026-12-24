@@ -460,20 +460,21 @@ describe('causal session scoring', () => {
 })
 
 describe('lengthened partials', () => {
-  it('add PARTIAL_REP_WEIGHT of a rep each against the set, on top of the failure set itself, and nothing without failure', () => {
-    const plain = workoutAt(SINGLE.id, NOW, [{ done: true, w: 80, r: 10, failure: true }])
-    const partial = workoutAt(SINGLE.id, NOW, [{ done: true, w: 80, r: 10, failure: true, lp: 5 }])
+  it('add PARTIAL_REP_WEIGHT of a rep each against the set, with or without a failure mark', () => {
+    const plain = workoutAt(SINGLE.id, NOW, [{ done: true, w: 80, r: 10 }])
+    const partial = workoutAt(SINGLE.id, NOW, [{ done: true, w: 80, r: 10, lp: 5 }])
     const base = fatigueOf([plain], NOW)[SINGLE_SLUG]
     const more = fatigueOf([partial], NOW)[SINGLE_SLUG]
-    // 5 partials x weight / 10 reps extra sets; same stimulus scale as the failure set
+    // 5 partials x weight / 10 reps extra sets, on the set's own stimulus scale
     expect(more).toBeGreaterThan(base)
     expect(partialSetsOf({ r: 10, lp: 5, failure: true })).toBeCloseTo(5 * PARTIAL_REP_WEIGHT / 10, 10)
     // never more than one extra set, never for warm-ups or rows without reps
     expect(partialSetsOf({ r: 1, lp: 50, failure: true })).toBe(1)
     expect(partialSetsOf({ r: 10, lp: 5, failure: true, phase: 'warmup' })).toBe(0)
     expect(partialSetsOf({ sec: 30, lp: 5, failure: true })).toBe(0)
-    // and none on a set that is not a failure set
-    expect(partialSetsOf({ r: 10, lp: 5 })).toBe(0)
+    // the same on a set that is not marked failure, or is rated short of it
+    expect(partialSetsOf({ r: 10, lp: 5 })).toBeCloseTo(5 * PARTIAL_REP_WEIGHT / 10, 10)
+    expect(partialSetsOf({ r: 10, lp: 5, rir: 3 })).toBeCloseTo(5 * PARTIAL_REP_WEIGHT / 10, 10)
   })
 })
 

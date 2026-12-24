@@ -3,7 +3,6 @@
 import { isoOf } from '../format.ts'
 import { modeForSet, isWarmupRow, completedVolumeOf, isSideSet } from '../workout-model.ts'
 import { volumeFactor } from '../dumbbells.ts'
-import { effortOf } from './effort.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
 import { setBandLoad, bandsOf, bandsHelp } from '../bands.js'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
@@ -74,17 +73,16 @@ export { countsBodyweight }
 // flipped back without rewriting a single workout.
 export const countsWarmups = (S: State | null | undefined): boolean => S?.volumeWarmups === true
 // Settings → Workout → "Partial reps" (lengthened partials): off / fold / open. Off is the
-// default and also what an Effort per set of Off reads as, since partials only follow a set taken
-// to failure and that is judged by the effort scale. 'fold' counts them and lets a finished
-// exercise fold as usual; 'open' counts them and keeps the last exercise open (no fold, no
-// scroll on, no finish sheet) so a late addition is easy. Anything else reads as off.
+// default: no partials steppers, and partials left out of the volume screens show. 'fold' shows
+// the steppers, counts them and lets a finished exercise fold as usual; 'open' does the same and
+// keeps the last exercise open (no fold, no scroll on, no finish sheet) so a late addition is
+// easy. Anything else reads as off. It does not depend on Effort per set: partials are a count
+// beside the reps, not something an effort rating has to allow.
 export type PartialsMode = 'off' | 'fold' | 'open'
 export const PARTIALS_MODES: readonly PartialsMode[] = Object.freeze(['off', 'fold', 'open'] as const)
-export const partialsModeOf = (S: Partial<State> | null | undefined): PartialsMode => {
-  if (effortOf(S) === 'none') return 'off'
-  return S?.partials === 'fold' || S?.partials === 'open' ? S.partials : 'off'
-}
-// Partials add load x partial reps x 0.2 (workout-model partialVolumeOf) to the volume screens
+export const partialsModeOf = (S: Partial<State> | null | undefined): PartialsMode =>
+  S?.partials === 'fold' || S?.partials === 'open' ? S.partials : 'off'
+// Partials add load x partial reps x PARTIAL_REP_WEIGHT, half a rep (workout-model partialVolumeOf) to the volume screens
 // show whenever the feature is on. The saved `vol` never includes them, so switching it off again
 // loses nothing; the recovery map reads the rows' own partials either way.
 export const countsPartials = (S: Partial<State> | null | undefined): boolean => partialsModeOf(S) !== 'off'

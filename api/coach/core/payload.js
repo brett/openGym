@@ -476,21 +476,20 @@ export const ASK_SESSIONS = 8;
 // The library slice a chat question gets, for actions that name exercises (coach-146).
 export const ASK_LIBRARY = 90;
 
-// Partials only count on a failure set (F, RIR 0 or RPE 10), and not one rated short of it.
-// A per-side set keeps each side's own count in sides.L.lp / sides.R.lp, so the total is both sides'.
-const failureRated = x => x.failure === true || x.rir === 0 || x.rpe === 10;
-const ratedShort = x => (x.rir != null && num(x.rir) > 0) || (x.rpe != null && num(x.rpe) < 10);
-// The partials one side of a per-side set counts (the app's sidePartialsOf): the set is taken to
-// failure or that side was rated RIR 0 / RPE 10, and the side is not rated short of it.
+// Lengthened partials: a plain count beside the reps on any work set (the app's partialsOf),
+// never on a warm-up. A per-side set keeps each side's own count in sides.L.lp / sides.R.lp, so
+// the total is both sides'.
+const lpCount = v => { const n = Number(num(v)); return Number.isInteger(n) && n > 0 ? n : 0; };
+// The partials one side of a per-side set counts (the app's sidePartialsOf).
 function sidePartials(s, k) {
   const sd = s.sides && typeof s.sides === 'object' ? s.sides[k] : null;
-  if (isWarmupSet(s) || !sd || typeof sd !== 'object' || ratedShort(sd)) return 0;
-  return s.failure === true || sd.rir === 0 || sd.rpe === 10 ? Math.max(0, num(sd.lp) || 0) : 0;
+  if (isWarmupSet(s) || !sd || typeof sd !== 'object') return 0;
+  return lpCount(sd.lp);
 }
 // The partials a straight set counts (the app's partialsOf); 0 for a per-side set, whose are its sides'.
 function rowPartials(s) {
   if (isWarmupSet(s) || (s.sides && typeof s.sides === 'object')) return 0;
-  return failureRated(s) && !ratedShort(s) ? Math.max(0, num(s.lp) || 0) : 0;
+  return lpCount(s.lp);
 }
 function partialsTotal(s) {
   if (s.sides && typeof s.sides === 'object') return sidePartials(s, 'L') + sidePartials(s, 'R');
@@ -513,7 +512,7 @@ function cleanSet(s) {
   if (isWarmupSet(s)) o.warmup = true;
   else if (s.failure === true) o.failure = true;
   for (const k of ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe']) if (num(s[k]) !== undefined) o[k] = s[k];
-  // Partials only as the app counts them: none on a warm-up or a set rated short of failure.
+  // Partials only as the app counts them: none on a warm-up.
   const lp = rowPartials(s);
   if (lp > 0) o.lp = lp;
   // A unilateral set carries each side's own numbers, partials included (a side's `lp` is its own).

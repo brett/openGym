@@ -11,8 +11,8 @@ import { isWarmupRow, partialsOf, sidePartialsOf } from './workout-model.ts'
 
 const SET_KEYS = ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe']
 const SIDE_KEYS = ['w', 'r', 'rir', 'rpe']
-// Partials only as the model counts them (partialsOf / sidePartialsOf): none on a warm-up or a
-// set rated short of failure, whatever the row still carries.
+// Partials only as the model counts them (partialsOf / sidePartialsOf): none on a warm-up,
+// whatever the row still carries.
 const sideOut = (row, key) => {
   const x = row.sides[key]
   const o = { done: !!x?.done }

@@ -60,7 +60,7 @@ export interface LoggedSetInput {
   speed?: number | null
   distance?: number | null
   incline?: number | null
-  /** Lengthened partial reps after the set's last full rep; marks the set as failure. */
+  /** Lengthened partial reps after the set's last full rep; never marks the set as failure. */
   lengthenedPartials?: number | null
   [key: string]: unknown
 }
@@ -276,13 +276,9 @@ function rowOf(set: LoggedSetInput, mode: string, toProfile: ProfileUnit): { row
     if (mode === 'time') return { problem: 'lengthened partials are counted on rep sets only' }
     if (set.warmup === true) return { problem: 'a warm-up set has no lengthened partials' }
     if (lp == null || !Number.isInteger(lp) || lp < 1 || lp > LOG_LIMITS.maxReps) return { problem: `lengthened partials must be a whole number 1–${LOG_LIMITS.maxReps}` }
-    // Partials only follow failure. A set rated short of it contradicts them; an unrated one is
-    // taken as a set the user forgot to mark, so it is marked as failure here.
-    if ((row.rir != null && row.rir > 0) || (row.rpe != null && row.rpe < 10)) {
-      return { problem: 'lengthened partials only happen on a set taken to failure (RIR 0 / RPE 10)' }
-    }
+    // A plain count beside the reps, as the app logs them: any rating goes with them, and the set
+    // is marked as failure only when the description says so.
     row.lp = lp
-    if (row.rir !== 0 && row.rpe !== 10) row.failure = true
   }
   return { row }
 }

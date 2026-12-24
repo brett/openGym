@@ -65,45 +65,43 @@ export function toggleFailure(set: unknown): SetRow {
   return out
 }
 
-// Lengthened partials: extra reps in the stretched half of the range, done straight after the
-// last full rep of a set taken to failure (no rest in between, so they belong to the same set).
-// Stored as `lp: <count>` on the row, written only when above zero. Like drops and clusters they
-// ride on the row: `w`/`r` stay the full-ROM work, so volume, records, 1RM and progression
-// never see them. Only effort-aware readers (recovery) add them back, each partial rep at
-// PARTIAL_REP_WEIGHT of a full one. Never planned - only logged once the set is done.
-export const PARTIAL_REP_WEIGHT = 0.2
+// Lengthened partials: extra short reps in the stretched half of the range, done straight after
+// the last full rep (no rest in between, so they belong to the same set). Stored as `lp: <count>`
+// on the row, written only when above zero. Like drops and clusters they ride on the row: `w`/`r`
+// stay the full-ROM work, so records, 1RM and progression never see them. They are a plain count
+// beside the reps, entered with them: no effort scale, no failure mark needed, and adding them
+// marks nothing. Only warm-ups never carry them. Volume adds them at PARTIAL_REP_WEIGHT of a rep
+// when the profile shows partials, and the recovery engine always does.
+// Half a rep each, HarambeFit's rule (Brett, 2026-12-24; #866 had a fifth).
+export const PARTIAL_REP_WEIGHT = 0.5
 // A set's partials never add more than one extra set of stimulus, however many are logged.
 export const PARTIAL_MAX_EXTRA_SETS = 1
+
+const countOf = (value: unknown): number => {
+  const n = Number(value)
+  return Number.isInteger(n) && n > 0 ? n : 0
+}
 
 /** Count of lengthened partial reps on a row; 0 for none, warm-ups and anything malformed. */
 export function partialsOf(set: unknown): number {
   const source = objectOf(set)
-  // A set rated short of failure has none, whatever the row still carries (an edit, an import or
-  // another device can leave `lp` behind): every reader - label, engine, MCP - sees zero.
-  if (isWarmupRow(source) || !partialsAllowed(source)) return 0
-  const n = Number(source.lp)
-  return Number.isInteger(n) && n > 0 ? n : 0
-}
-
-/** True when the set is rated short of failure (RIR above 0 or RPE below 10): partials can't follow it. */
-export function partialsRefused(set: unknown): boolean {
-  const s = objectOf(set)
-  return (s.rir != null && Number(s.rir) > 0) || (s.rpe != null && Number(s.rpe) < 10)
+  // A warm-up has none, whatever the row still carries (a work set made a warm-up keeps its `lp`
+  // so making it a work set again brings them back): every reader - label, engine, MCP - sees zero.
+  if (isWarmupRow(source)) return 0
+  return countOf(source.lp)
 }
 
 /**
- * Whether partials may be added in the app: the set must already be a failure set - marked F, or
- * rated RIR 0 / RPE 10 - and not rated short of it. (The MCP is the exception: a set logged
- * through it with partials and no rating is taken as one the user forgot to mark, and is marked.)
+ * Whether a row may carry partials: any work set. Warm-ups never do. (No effort scale and no
+ * failure mark: partials are a count beside the reps, like HarambeFit's.)
  */
 export function partialsAllowed(set: unknown): boolean {
-  const s = objectOf(set)
-  return !isWarmupRow(s) && !partialsRefused(s) && (isFailureSet(s) || s.rir === 0 || s.rpe === 10)
+  return !isWarmupRow(objectOf(set))
 }
 
 /**
  * Extra effective sets a row's partials are worth: each partial rep counts PARTIAL_REP_WEIGHT of
- * a full rep, expressed against the set's own reps (8 reps + 5 partials = 5 x 0.2 / 8 sets).
+ * a full rep, expressed against the set's own reps (8 reps + 4 partials = 4 x 0.5 / 8 sets).
  * Timed rows and rows without reps have no rep to compare against and add nothing.
  */
 export function partialSetsOf(set: unknown): number {
@@ -114,9 +112,9 @@ export function partialSetsOf(set: unknown): number {
 }
 
 /**
- * Set a row's partial count. Partials only happen after failure, so a positive count also marks
- * the row as taken to failure (unless it was rated RIR 0 / RPE 10 by hand); zero or less drops
- * the key and leaves the failure mark as it is.
+ * Set a row's partial count. Zero or less drops the key. The failure mark and any rating are
+ * left exactly as they were: partials neither need nor imply a set taken to failure. A warm-up
+ * takes none, so a positive count on one clears the key as well.
  */
 export function withPartials(set: unknown, count: unknown): SetRow {
   const out = { ...objectOf(set) }
@@ -126,31 +124,7 @@ export function withPartials(set: unknown, count: unknown): SetRow {
     return out
   }
   out.lp = n
-  const rated = out.rir === 0 || out.rpe === 10
-  if (!rated) out.failure = true
   return out
-}
-
-/**
- * Run after an edit that can end a set's failure (a rating moved above RIR 0 / below RPE 10, the
- * F mark switched off): partials only follow failure, so they go with it. Returns the row, minus
- * `lp` when it no longer holds, and the same object when nothing changes.
- */
-export function settlePartials<T>(set: T): T | SetRow {
-  const row = objectOf(set)
-  if (isSideSet(row)) {
-    if (!hasStoredPartials(row)) return set
-    // Each side that may no longer carry partials gives them up; the other keeps its own.
-    let next: SetRow = row
-    for (const side of ['L', 'R'] as const) {
-      if (Number(next.sides?.[side]?.lp) > 0 && !sidePartialsAllowed(next, side)) next = setSidePartials(next, side, 0)
-    }
-    return next
-  }
-  if (!(Number(row.lp) > 0)) return set
-  if (partialsAllowed(row)) return set
-  const { lp, ...rest } = row
-  return rest
 }
 
 /** A drop-set's weight drops, oldest first; empty for anything else. */
@@ -330,8 +304,8 @@ export const hasCompletedWork = (set: MaybeRow): boolean => isSideSet(set)
 
 /**
  * The volume the partials of a done set are worth when the profile counts them: load x partial
- * reps x PARTIAL_REP_WEIGHT, the same fifth of a rep the recovery engine uses. 0 for a set that
- * is not done, a warm-up, or a set not allowed partials (partialsOf). A per-side set adds each side's own partials.
+ * reps x PARTIAL_REP_WEIGHT, the same half rep the recovery engine uses. 0 for a set that
+ * is not done or a warm-up (partialsOf). A per-side set adds each side's own partials.
  */
 export function partialVolumeOf(set: MaybeRow): number {
   if (isSideSet(set)) return sidePartialVolumeOf(set, 'L') + sidePartialVolumeOf(set, 'R')
@@ -349,59 +323,24 @@ export function partialLoadOf(set: unknown): number {
 // --- per-side partials ------------------------------------------------------------------------
 //
 // A per-side row keeps its partials on the side they were done on (`sides.L.lp`, `sides.R.lp`),
-// since each limb can fail at a different count. They follow failure exactly as a straight row's
-// do: the row is taken to failure, or that side was rated RIR 0 / RPE 10, and the side is not
-// rated short of it.
-export function sidePartialsAllowed(row: unknown, side: string): boolean {
-  const base = objectOf(row)
-  if (!isSideSet(base) || isWarmupRow(base) || (side !== 'L' && side !== 'R')) return false
-  const sd = sideOf(base.sides[side])
-  return !partialsRefused(sd) && (isFailureSet(base) || sd.rir === 0 || sd.rpe === 10)
-}
-/** Partial reps logged on one side of a per-side row; 0 when that side may not carry them. */
+// since each limb can stop at a different count; each side has its own stepper under its reps.
+// Like a straight row's, any work set takes them; a warm-up never does.
+/** Partial reps logged on one side of a per-side row; 0 for a warm-up or anything malformed. */
 export function sidePartialsOf(row: unknown, side: string): number {
-  if (!sidePartialsAllowed(row, side)) return 0
-  const n = Number(sideOf(objectOf(row).sides?.[side as Side]).lp)
-  return Number.isInteger(n) && n > 0 ? n : 0
+  const base = objectOf(row)
+  if (!isSideSet(base) || isWarmupRow(base) || (side !== 'L' && side !== 'R')) return 0
+  return countOf(objectOf(base.sides[side]).lp)
 }
 /** Partial reps on a row, both sides of a per-side row added up; otherwise partialsOf. */
 export function partialsTotalOf(row: unknown): number {
   return isSideSet(row) ? sidePartialsOf(row, 'L') + sidePartialsOf(row, 'R') : partialsOf(row)
 }
-/** Whether a row holds any logged partials, allowed or not: what an edit has to settle. */
-export function hasStoredPartials(row: unknown): boolean {
-  const s = objectOf(row)
-  return isSideSet(s) ? Number(s.sides.L.lp) > 0 || Number(s.sides.R.lp) > 0 : Number(s.lp) > 0
-}
 /**
- * Whether an edit took stored partials off a row: any limb (or the row itself) that held some
- * before and holds none after. A side losing its count counts even when the other side keeps its own.
+ * Sets one side's partial count (0 or less clears it). Like withPartials, the row's failure mark
+ * and ratings are left as they are, and a warm-up row takes none.
  */
-export function partialsLost(before: unknown, after: unknown): boolean {
-  const was = objectOf(before), now = objectOf(after)
-  if (isSideSet(was)) {
-    return (['L', 'R'] as const).some(k => Number(was.sides[k]?.lp) > 0 && !(Number(now.sides?.[k]?.lp) > 0))
-  }
-  return Number(was.lp) > 0 && !(Number(now.lp) > 0)
-}
-/**
- * After a rating written on a per-side row as a whole (Focus rates the row, not a side): one short
- * of failure ends both sides' partials, as the same rating on each side would. Only for that
- * write: a row's own rating otherwise mirrors its sides (syncSideAggregate) and settlePartials
- * judges each side by its own. Anything else goes through settlePartials.
- */
-export function settleRowRatedPartials<T>(set: T): T | SetRow {
-  const row = objectOf(set)
-  if (!isSideSet(row) || !partialsRefused(row) || !hasStoredPartials(row)) return settlePartials(set)
-  // Straight off the sides, not through setSidePartials: its resync would rebuild the row's rating
-  // from the sides' and lose the one just written. The sides keep their own ratings, as 1.4.7's
-  // row write leaves them (it never touches the sides).
-  const bare = ({ lp: _lp, ...rest }: SetRow): SetRow => rest
-  return { ...row, sides: { L: bare(row.sides.L), R: bare(row.sides.R) } }
-}
-/** Sets one side's partial count (0 or less clears it). Like withPartials, the row is not marked. */
 export function setSidePartials(row: unknown, side: string, count: unknown): SetRow {
-  const n = Math.floor(Number(count))
+  const n = isWarmupRow(objectOf(row)) ? 0 : Math.floor(Number(count))
   return patchSide(row, side, sd => {
     const { lp, ...rest } = sd
     return n > 0 ? { ...rest, lp: n } : rest
@@ -415,7 +354,7 @@ export function sidePartialVolumeOf(row: unknown, side: string): number {
 }
 
 /** Actual completed load x reps; the scalar maximum weight is only a summary. `partials` adds
- *  the set's lengthened partials at PARTIAL_REP_WEIGHT of a rep (Settings → Units), off by default. */
+ *  the set's lengthened partials at PARTIAL_REP_WEIGHT of a rep (Settings → Workout → Partial reps), off by default. */
 export function completedVolumeOf(set: MaybeRow, { partials = false }: { partials?: boolean } = {}): number {
   if (isSideSet(set)) return completedVolumeOf(set.sides.L) + completedVolumeOf(set.sides.R)
     + (partials ? sidePartialVolumeOf(set, 'L') + sidePartialVolumeOf(set, 'R') : 0)
@@ -428,7 +367,7 @@ const sideOf = (value: unknown): SideRow => {
   const out: SideRow = { w: Number(v.w) || 0, r: Number(v.r) || 0, done: v.done === true }
   if (v.rir != null) out.rir = v.rir
   if (v.rpe != null) out.rpe = v.rpe
-  // Lengthened partials are per limb: each side can fail at a different count (see sidePartialsOf).
+  // Lengthened partials are per limb: each side can stop at a different count (see sidePartialsOf).
   if (Number.isInteger(Number(v.lp)) && Number(v.lp) > 0) out.lp = Number(v.lp)
   if (v.weightOrigin === WEIGHT_ORIGIN_MANUAL) out.weightOrigin = WEIGHT_ORIGIN_MANUAL
   // A side can carry its own intensifier (issue #60): drop-sets and rest-pause bursts are logged
@@ -491,8 +430,7 @@ export function setSideField(row: unknown, side: string, field: string, value: u
   // back) cannot leave the old rating behind to contradict the new one.
   if (value != null && field === 'rir') delete cur.rpe
   else if (value != null && field === 'rpe') delete cur.rir
-  // A rating that ends the failure ends that side's partials with it (settlePartials).
-  return settlePartials(syncSideAggregate({ ...base, sides: { ...base.sides, [side]: cur } }))
+  return syncSideAggregate({ ...base, sides: { ...base.sides, [side]: cur } })
 }
 
 // Flip one side's done tick, resyncing the row's own done (true only when both sides are).

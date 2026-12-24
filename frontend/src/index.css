@@ -2130,6 +2130,16 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 .subrow .stp.mini .val{min-width:var(--num)}
 .subrow .stp.mini .num{font-size:var(--fs-footnote);min-height:30px}
 .subrow .iconbtn{width:26px;height:26px;font-size:var(--fs-caption2);flex:none}
+/* Lengthened partials (Settings → Workout → Partial reps): a sub-row under the reps with its own
+   stepper in the reps column, the spacers standing in for a drop row's weight stepper and its ×,
+   and the accent "+3" beside the reps it follows (HarambeFit's "8 +3"). */
+.subrow.partials .subsp{flex:1;min-width:calc(38px + 32px)}
+.subrow.partials .subsp.ic{flex:none;min-width:0;width:26px}
+.subrow.partials .stp.mini{--num:28px}
+/* the label is a word, not "Drop 1": as wide as it needs, the spacer gives way */
+.subrow.partials .subn{width:auto;min-width:46px}
+.subrow.partials:not(.on) .subn,.subrow.partials:not(.on) .stp.mini .num{color:var(--label-3)}
+.stp .val i.pmark{color:var(--acc-ink);font-weight:600;font-size:var(--fs-caption)}
 /* A cardio row with the incline is three steppers too, and at 320 px it pushed the tick past the
    card's edge. Below 360 px the incline gives up its −/+ like the effort column does: the number
    stays and takes a typed grade. */
@@ -3788,7 +3798,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
   .lrow.sp-root-row:has(.lrow-v) .lrow-c{grid-column:3;grid-row:1 / span 2}
 }
 .lrow.dis .lrow-i,.lrow.dis .lrow-t,.lrow.dis .sw{opacity:.45}
-.lrow.dis .seg{opacity:.45;pointer-events:none}
 /* a row a search result jumped to: a short accent wash that fades out */
 .lrow.sp-flash,.btn.sp-flash{animation:spflash 1.8s ease}
 @keyframes spflash{0%,45%{background:var(--acc-soft)}100%{background:transparent}}

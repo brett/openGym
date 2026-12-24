@@ -255,10 +255,11 @@ test('lengthened partials reach the coach as a count on the set', () => {
   assert.equal('lp' in sets[1], false);
 });
 
-test('partials the model does not count never reach the coach', () => {
+test('every work set\'s partials reach the coach, rated or not; a warm-up\'s never do', () => {
   const S = debriefState();
   const w2 = S.workouts.find(w => w.id === 'w2');
   const [a, b, c] = w2.entries[0].sets;
+  delete a.warmup;   // the fixture's first set is a warm-up; here it is a work set rated RIR 2
   Object.assign(a, { failure: true, rir: 2, lp: 4 });
   Object.assign(b, { phase: 'warmup', failure: true, lp: 4 });
   Object.assign(c, { rpe: 10, lp: 3 });
@@ -269,10 +270,10 @@ test('partials the model does not count never reach the coach', () => {
   } });
   const p = payload.build(S, { handle: handleFor('u'), kind: 'debrief', workoutId: 'w2' });
   const sets = p.session.entries[0].sets;
-  assert.equal('lp' in sets[0], false);
+  assert.equal(sets[0].lp, 4);
   assert.equal('lp' in sets[1], false);
   assert.equal(sets[2].lp, 3);
-  assert.equal('lp' in sets[4].sides.L, false);
+  assert.equal(sets[4].sides.L.lp, 3);
   assert.equal(sets[4].sides.R.lp, 2);
 });
 

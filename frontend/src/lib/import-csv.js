@@ -32,7 +32,7 @@ import {
   MEASUREMENT_FIELDS, MEASUREMENT_KEYS, builtinCsvColumn, parseCustomCsvColumn, fromCsvUnit, sameMeasurementKind,
   emptyMeasurement, measurementEntryHasValues, normalizeMeasurementEntry, normalizeMeasurementsState,
 } from './measurements.js'
-import { isWarmupRow, completedVolumeOf, syncSideAggregate, partialsAllowed } from './workout-model.ts'
+import { isWarmupRow, completedVolumeOf, syncSideAggregate } from './workout-model.ts'
 import { HEVY_TITLE_MAP } from './hevy-id-map.js'
 import { clampIncline, inclineFrom, clampLevel, levelFrom } from './incline.js'
 import { NOTE_MAX } from './history.ts'
@@ -115,7 +115,7 @@ const COLUMNS = [
   ['incline', ['incline', 'incline percent']],
   // A bike's or rower's resistance knob, 1 to 30 (ours writes resistance_level).
   ['level', ['resistance level']],
-  // Lengthened partials after a set taken to failure (our own export's column).
+  // Lengthened partials, a count beside the reps (our own export's column).
   ['partials', ['partials', 'lengthened partials', 'partial reps']],
   ['seconds', ['seconds', 'duration seconds', 'set duration sec', 'duration s']],
   ['time', ['time', 'duration']],
@@ -898,19 +898,11 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (!keepEffort) { /* left behind on purpose */ }
       else if (rir != null) { set.rir = rir; rirSets++ }
       else if (rpe != null) { set.rpe = rpe; rpeSets++ }
-      // Lengthened partials (our own column): only on a failure set - marked F, or rated RIR 0 /
-      // RPE 10 - the rule the app itself keeps (workout-model partialsAllowed). Anything else is
-      // read as a set without them rather than a set the app could not show them on.
+      // Lengthened partials (our own column): a plain count beside the reps on any rep work set,
+      // as the app logs them. A warm-up's or a cardio row's are left out, and the set's failure
+      // mark is whatever the file says: partials neither need nor imply one.
       const lp = Math.floor(num(cell(r, 'partials')))
-      if (lp > 0 && lp <= MAX_REPS && !warmup) {
-        // Judged on the file's own ratings, so a set still counts as failure when the import
-        // leaves effort out (keepEffort off drops the rating but not the failure it showed).
-        const probe = { ...set, ...(rir != null ? { rir } : {}), ...(rpe != null ? { rpe } : {}) }
-        if (partialsAllowed(probe)) {
-          set.lp = lp
-          if (!keepEffort && !set.failure) set.failure = true
-        }
-      }
+      if (lp > 0 && lp <= MAX_REPS && !warmup && !isCardio) set.lp = lp
     }
 
     // Strong and Hevy write the workout's start on every row, so two sessions on one day are
@@ -974,8 +966,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (prev && prev._sides && prev._no === setNo && !prev._sides.includes(side)) {
         prev.sides[side] = half
         if (set.bands && !prev.bands) prev.bands = set.bands
-        // The failure this side showed (a failure row, or a rating dropped with effort left out)
-        // is the set's, as on the first side: without it the side's partials read as none.
+        // The failure this side showed is the set's, as on the first side.
         if (set.failure) prev.failure = true
         prev._sides.push(side)
         continue

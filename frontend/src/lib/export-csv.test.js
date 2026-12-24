@@ -207,15 +207,18 @@ describe('the round trip: our export through our own importer', () => {
     expect(into.workouts[2].name).toBe('=HYPERLINK("x")')
   })
 
-  it('only reads partials on a failure set, the way the app keeps them', () => {
+  it('reads partials on any work set, F or not, rated or not, and marks nothing', () => {
     // Numbered 1, 2, 3…: a set number that does not go up starts the exercise again (#1689).
     const row = (type, rir, lp, no) => `2026-03-02,2026-03-02 18:00,,X,,Barbell Bench Press,0025,chest,,${no},${type},,60,kg,5,,${rir},,,,,${lp},`
     const sets = rows => parseWorkoutCSV(WORKOUT_COLUMNS.join(',') + '\n' + rows.join('\n'), { unit: 'kg' }).workouts[0].entries[0].sets
-    const [failed, rated, plain, short] = sets([row('failure', '', 4, 1), row('normal', 0, 4, 2), row('normal', '', 4, 3), row('failure', 2, 4, 4)])
+    const [failed, rated, plain, short, warm] = sets([row('failure', '', 4, 1), row('normal', 0, 4, 2), row('normal', '', 4, 3), row('normal', 2, 4, 4), row('warmup', '', 4, 5)])
     expect(failed).toMatchObject({ failure: true, lp: 4 })
     expect(rated).toMatchObject({ rir: 0, lp: 4 })
-    expect('lp' in plain).toBe(false)
-    expect('lp' in short).toBe(false)
+    expect(plain).toMatchObject({ lp: 4 })
+    expect('failure' in plain).toBe(false)
+    expect(short).toMatchObject({ rir: 2, lp: 4 })
+    expect('failure' in short).toBe(false)
+    expect('lp' in warm).toBe(false)
   })
 
   it('ignores an id that is a key of Object.prototype and matches by name instead', () => {

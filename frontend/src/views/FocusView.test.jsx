@@ -289,98 +289,140 @@ describe('Focus view cardio speed', () => {
   })
 })
 
-// Settings → Workout → Partial reps: the set menu only offers lengthened partials on Fold or Keep
-// open, and Effort per set Off reads as Off. A set that is not at failure shows it greyed out in
-// words, as in the Cards layout.
-describe('Focus workout view: the Partial reps setting', () => {
-  const entry = set => ({ id: SQUAT, target: { sets: 1, reps: 5, weight: 95 }, sets: [{ w: 95, r: 5, done: true, ...set }] })
-  const partialsItem = () => {
-    act(() => container.querySelector('button[aria-label="Set menu"]').click())
-    const sheet = useUI.getState().sheets.at(-1)
-    sheetContainer = document.createElement('div')
-    document.body.appendChild(sheetContainer)
-    sheetRoot = createRoot(sheetContainer)
-    act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
-    return [...sheetContainer.querySelectorAll('.menu-item')].find(el => el.querySelector('.tt')?.textContent === 'Lengthened partials')
-  }
-
-  it('has no entry while it is Off (the default), or while Effort per set is Off', () => {
-    mount(entry({ failure: true }), { effort: 'rir' })
-    expect(partialsItem()).toBeUndefined()
-    act(() => sheetRoot.unmount()); sheetContainer.remove(); sheetRoot = sheetContainer = null
-    act(() => root.unmount()); container.remove()
-    mount(entry({ failure: true }), { effort: 'none', partials: 'open' })
-    expect(partialsItem()).toBeUndefined()
-  })
-
-  it('a per-side set shows both sides\' partials on its F badge, as it says them', () => {
-    const sides = { L: { w: 95, r: 5, done: true, lp: 2 }, R: { w: 95, r: 5, done: true, lp: 3 } }
-    mount({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: true, failure: true, sides }] }, { effort: 'rir', partials: 'fold' })
-    const badge = container.querySelector('.focus-failure')
-    expect(badge.getAttribute('aria-label')).toBe('Taken to failure, 5 partial reps')
-    expect(badge.textContent).toBe('F+5')
-  })
-
-  it.each(['fold', 'open'])('%s: offers it on a done set, saying what a set still needs', mode => {
-    mount(entry({ failure: true }), { effort: 'rir', partials: mode })
-    expect(partialsItem().textContent).toMatch(/After failure, no rest/)
-    act(() => sheetRoot.unmount()); sheetContainer.remove(); sheetRoot = sheetContainer = null
-    act(() => root.unmount()); container.remove()
-    mount(entry({ rir: 2 }), { effort: 'rir', partials: mode })
-    expect(partialsItem().textContent).toMatch(/Needs a set taken to failure/)
-  })
-})
-
-// Per-side partials in Focus: each side gets its own "+ Partials" once it is done, as in the list,
-// and a row rating short of failure (Focus rates the row) takes both sides' partials with it.
-describe('Focus workout view: per-side partials', () => {
-  const sideEntry = (L, R, row = {}) => ({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: false, failure: true, ...row, sides: { L: { w: 95, r: 5, done: true, ...L }, R: { w: 95, r: 5, done: false, ...R } } }] })
+// Settings → Workout → Partial reps, HarambeFit style: a Partials stepper straight under the Reps
+// one on a work set, whatever Effort per set says; adding partials marks nothing, a rating or the
+// F switched off leaves them, and the set menu has no partials entry of its own.
+describe('Focus workout view: the Partial reps stepper', () => {
+  const entry = (set, sets = 1) => ({ id: SQUAT, target: { sets, reps: 5, weight: 95 }, sets: [{ w: 95, r: 5, done: false, ...set }] })
   const stored = () => useStore.getState().S.active.entries[0].sets[0]
+  const inc = () => container.querySelector('button[aria-label="Increase partials"]')
+  const dec = () => container.querySelector('button[aria-label="Decrease partials"]')
+  const value = () => container.querySelector('input[aria-label="partials"]')?.value
   const renderSheet = () => {
     const sheet = useUI.getState().sheets.at(-1)
     sheetContainer = document.createElement('div')
     document.body.appendChild(sheetContainer)
     sheetRoot = createRoot(sheetContainer)
     act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
-    return sheetContainer
+    return unfold(sheetContainer)
   }
-  const chip = side => [...container.querySelectorAll(`[data-focus-side="${side}"] button`)].find(b => /Partials/.test(b.textContent))
 
-  it('offers a side its own partials once that side is done, and stores them on the side', () => {
-    mount(sideEntry({}, {}), { effort: 'rir', partials: 'fold' })
-    expect(chip('R')).toBeUndefined()
-    act(() => chip('L').click())
-    const sheet = renderSheet()
-    const inc = sheet.querySelector('button[aria-label="Increase"]')
-    act(() => inc.click()); act(() => inc.click())
-    act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Done').click())
-    expect(stored().sides.L.lp).toBe(2)
-    expect(stored().sides.R.lp).toBeUndefined()
+  it('has no stepper while it is Off, the default', () => {
+    mount(entry({}), { effort: 'rir' })
+    expect(inc()).toBeNull()
   })
 
-  it('has no side chip while Partial reps is Off', () => {
-    mount(sideEntry({}, {}), { effort: 'rir' })
-    expect(chip('L')).toBeUndefined()
+  it.each([['fold', 'none'], ['open', 'rir'], ['fold', 'rpe']])('%s with Effort per set %s: sits right under Reps', (mode, effort) => {
+    mount(entry({}), { effort, partials: mode })
+    const labels = [...container.querySelectorAll('[data-testid="focus-set"] .stp-l')].map(el => el.textContent)
+    expect(labels.slice(labels.indexOf('Reps'), labels.indexOf('Reps') + 2)).toEqual(['Reps', 'Partials'])
   })
 
-  it('a row rating short of failure clears both sides\' partials and says so', () => {
-    mount(sideEntry({ lp: 3 }, { lp: 2 }), { effort: 'rir', partials: 'fold' })
-    act(() => container.querySelector('button.focus-effort').click())
-    const sheet = renderSheet()
-    const two = [...sheet.querySelectorAll('.menu-item')].find(el => el.querySelector('.effpick-n')?.textContent === '2')
-    act(() => two.click())
-    expect(stored().sides.L.lp).toBeUndefined()
-    expect(stored().sides.R.lp).toBeUndefined()
-    expect(useUI.getState().toastMsg).toMatch(/^Partials removed/)
+  it('counts partials on an unrated set without marking it as failure', () => {
+    mount(entry({}), { effort: 'none', partials: 'fold' })
+    act(() => inc().click()); act(() => inc().click()); act(() => inc().click())
+    expect(stored()).toMatchObject({ r: 5, lp: 3, done: false })
+    expect(stored().failure).toBeUndefined()
+    expect(value()).toBe('3')
+    expect(container.querySelector('.focus-failure')).toBeNull()
+    act(() => dec().click()); act(() => dec().click()); act(() => dec().click())
+    expect('lp' in stored()).toBe(false)
   })
-  it('keeps the rating just picked when it clears the sides\' partials, and leaves the sides\' own ratings as 1.4.7 does', () => {
-    mount(sideEntry({ lp: 3, rir: 0 }, { lp: 2, rir: 0 }, { rir: 0 }), { effort: 'rir', partials: 'fold' })
+
+  it('a set rated short of failure takes them and keeps its rating', () => {
+    mount(entry({ rir: 3 }), { effort: 'rir', partials: 'fold' })
+    act(() => inc().click())
+    expect(stored()).toMatchObject({ rir: 3, lp: 1 })
+    expect(stored().failure).toBeUndefined()
+  })
+
+  it('a rating picked afterwards leaves them, and says nothing', () => {
+    mount(entry({ lp: 3 }), { effort: 'rir', partials: 'fold' })
     act(() => container.querySelector('button.focus-effort').click())
     const sheet = renderSheet()
     act(() => [...sheet.querySelectorAll('.menu-item')].find(el => el.querySelector('.effpick-n')?.textContent === '2').click())
-    expect(stored().rir).toBe(2)
-    expect(stored().sides.L).toEqual({ w: 95, r: 5, done: true, rir: 0 })
-    expect(stored().sides.R).toEqual({ w: 95, r: 5, done: false, rir: 0 })
+    expect(stored()).toMatchObject({ rir: 2, lp: 3 })
+    expect(useUI.getState().toastMsg).toBe('')
+  })
+
+  it('switching F off in the set menu leaves them; the menu has no partials entry', () => {
+    mount(entry({ failure: true, lp: 3 }), { effort: 'rir', partials: 'fold' })
+    act(() => container.querySelector('button[aria-label="Set menu"]').click())
+    const sheet = renderSheet()
+    const items = [...sheet.querySelectorAll('.menu-item')]
+    expect(items.some(el => /partial/i.test(el.textContent))).toBe(false)
+    act(() => items.find(el => el.querySelector('.tt')?.textContent === 'Taken to failure').click())
+    expect(stored().failure).toBeUndefined()
+    expect(stored().lp).toBe(3)
+    expect(useUI.getState().toastMsg).toBe('')
+  })
+
+  it('stays open on a done set, so partials counted after racking still go in', () => {
+    mount(entry({ done: true }), { effort: 'none', partials: 'open' })
+    expect(inc().disabled).toBe(false)
+    act(() => inc().click())
+    expect(stored()).toMatchObject({ done: true, lp: 1 })
+  })
+
+  it('a warm-up has no stepper', () => {
+    mount(entry({ phase: 'warmup' }), { effort: 'none', partials: 'fold' })
+    expect(inc()).toBeNull()
+  })
+
+  it('a set further down the list waits its turn, like its reps', () => {
+    mount({ id: SQUAT, target: { sets: 2, reps: 5, weight: 95 }, sets: [{ w: 95, r: 5, done: false }, { w: 95, r: 5, done: false }] }, { effort: 'none', partials: 'fold' })
+    act(() => container.querySelector('button[aria-label="Next set"]').click())
+    expect(inc().disabled).toBe(true)
   })
 })
 
+// Per-side partials in Focus: a Partials stepper under each side's Reps, each counting that side
+// alone, unrated and without F.
+describe('Focus workout view: per-side partials', () => {
+  const sideEntry = (L, R, row = {}) => ({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: false, ...row, sides: { L: { w: 95, r: 5, done: false, ...L }, R: { w: 95, r: 5, done: false, ...R } } }] })
+  const stored = () => useStore.getState().S.active.entries[0].sets[0]
+  const inc = side => container.querySelector(`[data-focus-side="${side}"] button[aria-label="Increase partials"]`)
+  const labels = side => [...container.querySelectorAll(`[data-focus-side="${side}"] .stp-l`)].map(el => el.textContent)
+
+  it('has a stepper right under each side\'s Reps, and stores each count on its side', () => {
+    mount(sideEntry({}, {}), { effort: 'none', partials: 'fold' })
+    expect(labels('L').slice(0, 3)).toEqual([expect.stringMatching(/^Load/), 'Reps', 'Partials'])
+    expect(labels('R').slice(0, 3)).toEqual([expect.stringMatching(/^Load/), 'Reps', 'Partials'])
+    act(() => inc('L').click()); act(() => inc('L').click())
+    act(() => inc('R').click())
+    expect(stored().sides.L.lp).toBe(2)
+    expect(stored().sides.R.lp).toBe(1)
+    expect('lp' in stored()).toBe(false)
+    expect(stored().failure).toBeUndefined()
+    expect(stored().sides.L.done).toBe(false)
+  })
+
+  it('a done side still takes them', () => {
+    mount(sideEntry({ done: true }, {}), { effort: 'none', partials: 'fold' })
+    act(() => inc('L').click())
+    expect(stored().sides.L).toMatchObject({ done: true, lp: 1 })
+  })
+
+  it('has no side stepper while Partial reps is Off, and none on a warm-up', () => {
+    mount(sideEntry({}, {}), { effort: 'rir' })
+    expect(inc('L')).toBeNull()
+    act(() => root.unmount()); container.remove()
+    mount(sideEntry({}, {}, { phase: 'warmup' }), { partials: 'fold' })
+    expect(inc('L')).toBeNull()
+  })
+
+  it('a row rating short of failure (Focus rates the row) leaves both sides\' partials', () => {
+    mount(sideEntry({ lp: 3 }, { lp: 2 }), { effort: 'rir', partials: 'fold' })
+    act(() => container.querySelector('button.focus-effort').click())
+    const sheet = useUI.getState().sheets.at(-1)
+    sheetContainer = document.createElement('div')
+    document.body.appendChild(sheetContainer)
+    sheetRoot = createRoot(sheetContainer)
+    act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
+    act(() => [...sheetContainer.querySelectorAll('.menu-item')].find(el => el.querySelector('.effpick-n')?.textContent === '2').click())
+    expect(stored().rir).toBe(2)
+    expect(stored().sides.L.lp).toBe(3)
+    expect(stored().sides.R.lp).toBe(2)
+    expect(useUI.getState().toastMsg).toBe('')
+  })
+})

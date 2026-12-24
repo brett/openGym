@@ -282,7 +282,7 @@ function sessionEffSets(workout: Workout, anchors: Map<string, number> | undefin
     const durationScale = mode === 'cardio' && Number.isFinite(minutes)
       ? Math.max(0, minutes) / CARDIO_MINUTES_PER_SET
       : 1
-    // Lengthened partials follow failure in the same set: real extra fatigue even though they
+    // Lengthened partials follow the last full rep in the same set: real extra fatigue even though they
     // are not counted as volume, at PARTIAL_REP_WEIGHT per partial rep against the set's reps
     // (workout-model partialSetsOf; drops carry none).
     const extra = row === set ? partialSetsOf(set) : 0

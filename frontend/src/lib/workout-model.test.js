@@ -7,30 +7,58 @@ import {
   nextDropWeight, nextBurstReps, splitBurstReps,
   isSideSet, makeSideSet, syncSideAggregate, setSideField, toggleSide, WEIGHT_ORIGIN_MANUAL, markWarmupEdited,
   addSideDrop, removeSideDropAt, setSideDropAt, addSideCluster, removeSideClusterAt, setSideClusterAt,
-  partialsOf, partialsRefused, partialsAllowed, settlePartials, withPartials,
+  partialsOf, partialsAllowed, withPartials, setSidePartials, sidePartialsOf, toggleFailure,
 } from './workout-model.ts'
 
-describe('lengthened partials follow failure', () => {
-  it('a set rated short of failure has none, whatever the row carries', () => {
+describe('lengthened partials: a plain count beside the reps', () => {
+  it('any work set carries them, whatever it is rated and with or without F', () => {
+    expect(partialsOf({ r: 8, lp: 4 })).toBe(4)
     expect(partialsOf({ r: 8, lp: 4, rir: 0 })).toBe(4)
-    expect(partialsOf({ r: 8, lp: 4, rpe: 10 })).toBe(4)
-    expect(partialsOf({ r: 8, lp: 4, rir: 2 })).toBe(0)
-    expect(partialsOf({ r: 8, lp: 4, rpe: 8 })).toBe(0)
-    expect(partialsRefused({ rir: 2 })).toBe(true)
-    expect(partialsAllowed({ r: 8 })).toBe(false)
-    expect(partialsAllowed({ r: 8, failure: true })).toBe(true)
-    expect(partialsAllowed({ r: 8, rir: 0 })).toBe(true)
-    expect(partialsAllowed({ r: 8, failure: true, rir: 1 })).toBe(false)
-    expect(partialsOf({ r: 8, lp: 4 })).toBe(0)
-    expect(partialsRefused({})).toBe(false)
+    expect(partialsOf({ r: 8, lp: 4, rir: 2 })).toBe(4)
+    expect(partialsOf({ r: 8, lp: 4, rpe: 8 })).toBe(4)
+    expect(partialsOf({ r: 8, lp: 4, failure: true, rir: 1 })).toBe(4)
+    expect(partialsAllowed({ r: 8 })).toBe(true)
+    expect(partialsAllowed({ r: 8, rir: 3 })).toBe(true)
   })
-  it('settlePartials drops them once failure no longer holds, and keeps them while it does', () => {
-    expect(settlePartials({ r: 8, lp: 4, rir: 2 })).toEqual({ r: 8, rir: 2 })
-    expect(settlePartials({ r: 8, lp: 4 })).toEqual({ r: 8 })
-    const failed = withPartials({ r: 8 }, 4)
-    expect(settlePartials(failed)).toBe(failed)
-    const rated = { r: 8, lp: 4, rir: 0 }
-    expect(settlePartials(rated)).toBe(rated)
+  it('a warm-up has none, and anything malformed reads as none', () => {
+    expect(partialsAllowed({ r: 8, phase: 'warmup' })).toBe(false)
+    expect(partialsOf({ r: 8, lp: 4, phase: 'warmup' })).toBe(0)
+    expect(partialsOf({ r: 8, lp: 4, warmup: true })).toBe(0)
+    for (const lp of [0, -2, 1.5, 'x', null]) expect(partialsOf({ r: 8, lp })).toBe(0)
+  })
+  it('adding them marks nothing: no F, and a rating stays as it was', () => {
+    expect(withPartials({ r: 8 }, 3)).toEqual({ r: 8, lp: 3 })
+    expect(withPartials({ r: 8, rir: 2 }, 3)).toEqual({ r: 8, rir: 2, lp: 3 })
+    expect(withPartials({ r: 8, rpe: 7 }, 3)).toEqual({ r: 8, rpe: 7, lp: 3 })
+    // An existing failure mark is the set's own and stays, whichever way the count goes.
+    expect(withPartials({ r: 8, failure: true }, 3)).toEqual({ r: 8, failure: true, lp: 3 })
+    expect(withPartials({ r: 8, failure: true, lp: 3 }, 0)).toEqual({ r: 8, failure: true })
+  })
+  it('zero or less clears the key, a fraction is floored, and a warm-up refuses them', () => {
+    expect(withPartials({ r: 8, lp: 3 }, 0)).toEqual({ r: 8 })
+    expect(withPartials({ r: 8, lp: 3 }, -1)).toEqual({ r: 8 })
+    expect(withPartials({ r: 8 }, 2.7)).toEqual({ r: 8, lp: 2 })
+    expect(withPartials({ r: 8, phase: 'warmup' }, 3)).toEqual({ r: 8, phase: 'warmup' })
+  })
+  it('a rating or the F switched off leaves them in place', () => {
+    let row = withPartials({ w: 40, r: 8, done: true, failure: true }, 3)
+    row = toggleFailure(row)
+    expect(row.failure).toBeUndefined()
+    expect(partialsOf(row)).toBe(3)
+    expect(partialsOf({ ...row, rir: 3 })).toBe(3)
+  })
+  it('per side: each side keeps its own count, unrated and without F, and a rating leaves it', () => {
+    let row = makeSideSet({ w: 20, r: 20, done: false })
+    row = setSidePartials(row, 'L', 2)
+    row = setSidePartials(row, 'R', 4)
+    expect(row.failure).toBeUndefined()
+    expect(sidePartialsOf(row, 'L')).toBe(2)
+    expect(sidePartialsOf(row, 'R')).toBe(4)
+    row = setSideField(row, 'L', 'rir', 3)
+    row = setSideField(row, 'R', 'rpe', 6)
+    expect(sidePartialsOf(row, 'L')).toBe(2)
+    expect(sidePartialsOf(row, 'R')).toBe(4)
+    expect(setSidePartials({ ...row, phase: 'warmup' }, 'L', 5).sides.L.lp).toBeUndefined()
   })
 })
 

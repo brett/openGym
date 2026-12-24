@@ -226,43 +226,56 @@ were, only each set is done in pieces.
 
 ## Lengthened partials
 
-Extra reps in the stretched half of the range, done straight after the last full rep of a failure
-set, with no rest. They are part of that set, not a set of their own: `lp: <count>` on the row,
-written only when above zero, like `drops` and `clusters`.
+Extra short reps in the stretched half of the range, done straight after the last full rep, with
+no rest. They are part of that set, not a set of their own: `lp: <count>` on the row, written only
+when above zero, like `drops` and `clusters`. Since 1.4.7-partials.2 they are entered the way
+HarambeFit enters them: a plain count beside the reps, with no effort scale, no failure rule and
+nothing marked when they are added.
 
-- Full sets only. Never on a warm-up set (`partialsAllowed` and `sidePartialsAllowed` both refuse one,
-  and the UI does not offer the chip or the menu entry there).
+- Any work set. Never on a warm-up (`partialsOf` and `sidePartialsOf` read 0 for one, `withPartials`
+  and `setSidePartials` refuse one, and the UI shows no stepper there). A work set made a warm-up
+  keeps its `lp`, unread, so making it a work set again brings the count back.
+- No gating: a set needs neither the F mark nor a RIR 0 / RPE 10 rating, adding partials never sets
+  `failure`, and a rating or switching F off never clears them. Rows that 1.4.7-partials.1 marked
+  `failure: true` when partials were added stay as they are.
+- Entry, list and Cards layouts: a "Partials" sub-row straight under the set's row, its stepper in
+  the reps column, on every work set in reps mode, done or not (`partialsRow` in Workout.jsx). A
+  tap steps from the row in the store, like the reps. The row's reps read "8 +3" in the accent
+  colour once there are some (`.pmark`). Focus: a Partials stepper straight under Reps; unlike
+  the reps it stays open on a done set (only a locked set further down waits), so partials counted
+  after racking still go in. There is no other way in: the old "+ Partials" chip, set-menu entry and
+  picker sheet are gone.
 - Per-side rows: each side carries its own `lp` in `sides.L` / `sides.R` (`setSidePartials`,
-  `sidePartialsOf`), with its own "+ Partials" under the side's row. The side's partials follow the
-  row's failure, or that side's own RIR 0 / RPE 10, and are dropped when that side is rated short
-  (`settlePartials`). Volume and recovery add both sides (`partialsTotalOf`, `sidePartialVolumeOf`).
+  `sidePartialsOf`), with its own Partials stepper under that side's reps (list and Focus), and
+  each side's reps read their own "+n". A rating on one side, or on the row, leaves both counts.
+  Volume and recovery add both sides (`partialsTotalOf`, `sidePartialVolumeOf`).
 - Drop sets: the partials count at the weight of the last drop reached (`partialLoadOf`), since the
-  partials follow the last full rep of the failure. The drops themselves never carry `lp`, and the
-  chip sits under the drops. The UI does not say this; it is documented here and in the changelog.
-- Never planned. Added live, from the set menu or the "+ Partials" chip under a done set
-  (`PartialsPicker`, `withPartials`). In the app a set must already be a failure set (F, or rated
-  RIR 0 / RPE 10) and not rated short of it (`partialsAllowed`); otherwise the chip is greyed out
-  and says why. The MCP is the exception: partials on an unrated set mark it as failure.
-- `partialsOf(set)` reads 0 for a set that is not allowed them, so every reader (label, engine,
-  MCP, coach) ignores leftovers. `settlePartials` drops `lp` when an edit ends the failure (a
-  rating above RIR 0, the F switched off).
-- `w`/`r` stay the full-ROM work: volume, records, 1RM and progression never see `lp`; they are safely set aside as saved volume. Only the recovery engine adds them back (`partialSetsOf`: 0.2 of a rep each against the set's reps, at most one extra set, `recovery.ts sessionEffSets`).
-- Shown as `F+N` on the set number, the focus card and in `setLabel` (history, export, MCP labels).
-- MCP: `log_workout` takes `lengthened_partials` per set; `get_workout` returns it.
-- Coach: `lp` is passed through on a set (`coach-context.js`, `api/coach/core/payload.js`).
-- CSV: the export has a `partials` column (after `resistance_level`); the importer reads it back, only on a
-  failure set (`partialsAllowed`). Hevy has no such field, so a Hevy import never carries them.
-- Setting: Settings → Workout → "Partial reps", right under Effort per set, with an (i) that
-  explains them. Tri-state in `S.partials`: `off` (default; no chip, no menu entry, partials left out of the displayed volume),
-  `fold` (on; a finished exercise folds as usual) and `open` (on; the exercise you just left stays
-  open, the screen does not scroll on, and the finish sheet does not come up after the last set).
-  `partialsModeOf(S)` is the one reader: it reads `off` for an absent or unknown value and while
-  Effort per set is Off, since partials follow a set judged to be at failure. The row is greyed out
-  then and the choice is kept for when an effort scale is back. This replaced the two switches
-  "Count partials in volume" and "Keep the last exercise open".
-- Volume: with the setting on (`countsPartials`), load x partials x 0.2 (`partialVolumeOf`) is added
-  wherever a volume is shown (`sessionVolume`, `workoutVolume({ partials })`, exercise history, the
-  print report, copy as text, the share card, the MCP). The saved `vol` never includes them, like the
-  warm-up switch (#719). Set counts stay whole sets: a set is a set. The recovery map reads the
-  rows' own partials whatever the setting says: it is real effort, and `off` only hides the feature and keeps partials out of displayed volume. Stored partials still earn recovery credit.
-
+  partials follow the last full rep. The drops themselves never carry `lp`; the stepper sits
+  under the set's own row, above the drops. The UI does not say this.
+- Never planned: logged with the set. `row-edit.ts` does not copy `lp` to a copied set.
+- `w`/`r` stay the full-ROM work: records, 1RM and progression never see `lp`, and the saved `vol`
+  never includes them. The recovery engine always adds them (`partialSetsOf`: PARTIAL_REP_WEIGHT of
+  a rep each against the set's reps, at most one extra set, `recovery.ts sessionEffSets`).
+- PARTIAL_REP_WEIGHT is 0.5, half a rep, HarambeFit's rule (#866 had 0.2).
+- Labels: "100×8 +3", the partials straight after the reps they followed (after the drops), then
+  the F if the set has one: "100×8 +3 F". A side's after that side's numbers:
+  "L 20×10 +2 (RIR 2) · R 20×10 +1" (`setLabel`: history, export, MCP labels).
+- MCP: `log_workout` takes `lengthened_partials` per set, with any rir/rpe or none, and does not
+  mark the set as failure (warm-ups and timed sets are still refused); `get_workout` returns it.
+- Coach: `lp` is passed through on a set and on each side (`coach-context.js`,
+  `api/coach/core/payload.js`), warm-ups excepted.
+- CSV: the export has a `partials` column (after `resistance_level`); the importer reads it back
+  on any rep work set, never on a warm-up or cardio row, and leaves the failure mark as the file
+  has it. Hevy has no such field, so a Hevy import never carries them.
+- Setting: Settings → Workout → "Partial reps" (also in the workout's settings sheet), right under
+  Effort per set, with an (i) that explains them. Tri-state in `S.partials`: `off` (default; no
+  steppers, no "+n", partials left out of the displayed volume), `fold` (on; a finished exercise
+  folds as usual) and `open` (on; the exercise you just left stays open, the screen does not scroll
+  on, and the finish sheet does not come up after the last set, for partials counted late).
+  `partialsModeOf(S)` is the one reader; an absent or unknown value reads `off`. It no longer
+  depends on Effort per set.
+- Volume: with the setting on (`countsPartials`), load x partials x PARTIAL_REP_WEIGHT
+  (`partialVolumeOf`) is added wherever a volume is shown (`sessionVolume`,
+  `workoutVolume({ partials })`, exercise history, the print report, copy as text, the share card,
+  the MCP). Set counts stay whole sets. The recovery map reads the rows' own partials whatever the
+  setting says: `off` only hides the feature and keeps partials out of displayed volume.

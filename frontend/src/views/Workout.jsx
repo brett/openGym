@@ -45,7 +45,7 @@ import { durationSheet } from '../components/DurationWheel.jsx'
 import { REST_MAX, fmtRest, restWheelValue } from '../lib/duration.js'
 import { youtubeSearchUrl } from '../lib/youtube.js'
 import { openExternal } from '../components/CustomMedia.jsx'
-import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, finishWorkout, exitWorkoutEdit, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, renameWorkoutSheet, swapActiveWorkoutExercise, barWeightSheet, menuSheet, effortPickerSheet, partialsPickerSheet, exerciseHistorySheet, addRoutineToSessionSheet, finishWorkoutSheet, finishWorkoutNow, swapActiveWorkoutToBackup, setNoteSheet } from '../sheets.jsx'
+import { startFlow, exercisePicker, exConfigSheet, exerciseDetailSheet, finishWorkout, exitWorkoutEdit, workoutCompleteSheet, confirmSheet, exerciseNoteSheet, sessionNoteSheet, renameWorkoutSheet, swapActiveWorkoutExercise, barWeightSheet, menuSheet, effortPickerSheet, exerciseHistorySheet, addRoutineToSessionSheet, finishWorkoutSheet, finishWorkoutNow, swapActiveWorkoutToBackup, setNoteSheet } from '../sheets.jsx'
 import { afterScrollRestore, scrollRestorePending } from '../components/Modals.jsx'
 import { effortColor } from '../lib/effort.ts'
 import Elapsed from '../components/Elapsed.jsx'
@@ -73,7 +73,7 @@ import { bindWatchActions, markDiscarded, watchTickRest, applyRestStep, restAtFo
 import { bestSetFor } from '../lib/exercise-history.js'
 import { bindLiveActions } from '../lib/live-activity.js'
 import { bindWidgetActions } from '../lib/widget-logger.js'
-import { isWarmupRow, isFailureSet, toggleFailure, withPartials, partialsOf, partialsRefused, partialsAllowed, settlePartials, settleRowRatedPartials, partialsLost, hasStoredPartials, sidePartialsAllowed, sidePartialsOf, setSidePartials, isDropSet, isRestPauseSet, isClusterSet, dropsOf, clustersOf, addDrop, addCluster, removeDropAt, removeClusterAt, setDropAt, setClusterAt, nextDropWeight, nextBurstReps, isSideSet, makeSideSet, setSideField, toggleSide, addSideDrop, removeSideDropAt, setSideDropAt, addSideCluster, removeSideClusterAt, setSideClusterAt, WEIGHT_ORIGIN_MANUAL, markWarmupEdited } from '../lib/workout-model.ts'
+import { isWarmupRow, isFailureSet, toggleFailure, withPartials, partialsOf, partialsTotalOf, sidePartialsOf, setSidePartials, isDropSet, isRestPauseSet, isClusterSet, dropsOf, clustersOf, addDrop, addCluster, removeDropAt, removeClusterAt, setDropAt, setClusterAt, nextDropWeight, nextBurstReps, isSideSet, makeSideSet, setSideField, toggleSide, addSideDrop, removeSideDropAt, setSideDropAt, addSideCluster, removeSideClusterAt, setSideClusterAt, WEIGHT_ORIGIN_MANUAL, markWarmupEdited } from '../lib/workout-model.ts'
 import { canMoveActiveWorkoutUnit, moveActiveWorkoutUnit, canMoveActiveWorkoutEntry, moveActiveWorkoutEntry, moveActiveWorkoutUnitTo } from '../lib/active-workout-order.js'
 import { useListReorder } from '../lib/use-list-reorder.js'
 import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
@@ -249,36 +249,17 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const e = s.active.entries[entryIdx]
     e.sets = warm ? makeWarmupAt(e.sets, i) : makeWorkAt(e.sets, i)
   }, true)
-  const toggleFailureAt = i => {
-    let lost = false
-    update(s => {
-      const e = s.active.entries[entryIdx]
-      const [start, count] = setSpanAt(e.sets, i)
-      const on = !isFailureSet(e.sets[i])
-      for (let j = start; j < start + count; j++) {
-        if (isFailureSet(e.sets[j]) !== on) e.sets[j] = toggleFailure(e.sets[j])
-        // Switching F off ends the partials too, unless a RIR 0 / RPE 10 rating still holds the failure.
-        const before = e.sets[j]
-        e.sets[j] = settlePartials(e.sets[j])
-        if (partialsLost(before, e.sets[j])) lost = true
-      }
-    }, true)
-    if (lost) useUI.getState().toast(t('Partials removed: the set is no longer taken to failure.'))
-  }
-  // Lengthened partials ride on the set's row (workout-model withPartials), which also marks it
-  // as taken to failure. A timed or side set has no single rep count to count them against.
+  const toggleFailureAt = i => update(s => {
+    const e = s.active.entries[entryIdx]
+    const [start, count] = setSpanAt(e.sets, i)
+    const on = !isFailureSet(e.sets[i])
+    for (let j = start; j < start + count; j++) if (isFailureSet(e.sets[j]) !== on) e.sets[j] = toggleFailure(e.sets[j])
+  }, true)
+  // Lengthened partials ride on the set's row (workout-model withPartials), a plain count beside
+  // the reps: the failure mark and the rating stay as they are. A per-side row keeps each side's
+  // own count (setSidePartials). Read from the store, like bump, so a quick second tap counts.
   const setPartialsAt = (i, n) => mutSet(i, row => withPartials(row, n))
-  // A per-side row logs its partials on the side they were done on (workout-model sidePartialsOf),
-  // so each limb's chip opens its own count.
-  const openSidePartials = (s, i, side) => {
-    if (!sidePartialsAllowed(s, side)) return useUI.getState().toast(t('Partials only follow a set taken to failure. Mark it as failure, or rate it RIR 0 (RPE 10), first.'))
-    partialsPickerSheet(sidePartialsOf(s, side), n => mutSet(i, row => setSidePartials(row, side, n)))
-  }
-  // Partials only follow a set taken to failure: a set rated RIR > 0 / RPE < 10 refuses them.
-  const openPartials = (s, i) => {
-    if (!partialsAllowed(s)) return useUI.getState().toast(t('Partials only follow a set taken to failure. Mark it as failure, or rate it RIR 0 (RPE 10), first.'))
-    partialsPickerSheet(partialsOf(s), n => setPartialsAt(i, n))
-  }
+  const setSidePartialsAt = (i, side, n) => mutSet(i, row => setSidePartials(row, side, n))
   // One set's own rest for this session (#609): null takes it away, 0 is "No timer". It sits on
   // the set's first row, the one the rest flow reads (ownSetRest). The wheel may outlive the
   // set it was opened for, so a Done after the rows moved or the workout changed does nothing.
@@ -339,17 +320,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // stays right. The done tick goes through onToggleSide → toggle() instead, so ticking a side
   // still fires the rest timer / auto-advance / workout-complete flow.
   const setSide = (i, side, field, v) => {
-    if (field !== 'w') {
-      // A rating that ends the failure ends this side's partials (setSideField settles them).
-      let lost = false
-      mutSet(i, row => {
-        const out = markWarmupEdited(setSideField(row, side, field, v), field)
-        lost = partialsLost(row, out)
-        return out
-      })
-      if (lost) useUI.getState().toast(t('Partials removed: the set is no longer taken to failure.'))
-      return
-    }
+    if (field !== 'w') return mutSet(i, row => markWarmupEdited(setSideField(row, side, field, v), field))
     update(s => inEntryUnit(s, entryIdx, e => {
       const prev = e.sets[i]?.sides?.[side]?.w
       const row = setSideField(e.sets[i], side, field, v)
@@ -583,14 +554,19 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // workout → Workout controls). The lean default keeps the sets and one "more" button; each
   // switch brings one of the old always-visible button rows back.
   const wc = workoutControls(S)
-  // Settings → Workout → Partial reps: the "+ Partials" chip and the set-menu entry only exist
-  // when it is Fold or Keep open (lib/history/volume.ts partialsModeOf; Effort per set Off reads as Off).
-  const partialsOn = partialsModeOf(S) !== 'off'
+  // Settings → Workout → Partial reps: a Partials stepper under the reps of every work set (each
+  // side's under its own reps on a left/right set) when it is Fold or Keep open, and the row's
+  // reps read "8 +3" once there are some (lib/history/volume.ts partialsModeOf). Reps work only:
+  // a hold or a run has no reps for partials to follow.
+  const partialsOn = partialsModeOf(S) !== 'off' && mode === 'reps'
+  // The accent "+3" beside a set's (or a side's) reps, HarambeFit's "8 +3". Said by the Partials
+  // stepper under it, so hidden from a screen reader here.
+  const partialsMark = n => (partialsOn && n > 0 ? <i className="pmark" aria-hidden="true">+{n}</i> : null)
   const cell = (s, i, col, cls) => (
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')} role="group" aria-label={inSet(s, i, col.hd)}>
       {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Decrease')))} onClick={() => bump(s, i, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} nullable={col.opt} value={viewOf(col, valueOf(col, s)) ?? ''} aria-label={inSet(s, i, col.hd)}
-        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} /></span>
+        onChange={v => onField(i, col.f, col.store ? col.store(v) : v)} />{col.f === 'r' && partialsMark(partialsTotalOf(s))}</span>
       {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Increase')))} onClick={() => bump(s, i, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -823,7 +799,6 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           // More until then, so the menu stays as it was for everyone who never uses it.
           tagHere && tagItem,
           // Only once the set is done, and never on a per-side pair: partials follow the last full rep.
-          partialsOn && !warm && mode === 'reps' && !isSideSet(s) && s.done && { icon: 'arrowDown', label: t('Lengthened partials'), sub: !partialsAllowed(s) ? t('Needs a set taken to failure') : partialsOf(s) ? t('Partials: {0}', partialsOf(s)) : t('After failure, no rest'), onClick: () => openPartials(s, i) },
         ] },
         { more: [{ items: [
           // A warm-up logged as a work set (or the other way round) changes phase here. Reps sets
@@ -903,7 +878,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     <div className={'stp ' + cls + (wc.steppers ? '' : ' plain')} role="group" aria-label={inSet(s, i, col.hd, side)}>
       {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Decrease')), side)} onClick={() => sideBump(i, side, col, -1)}><Icon name="minus" /></button>}
       <span className="val"><NumberField decimal={col.dec} value={sd[col.f] ?? ''} aria-label={inSet(s, i, col.hd, side)}
-        onChange={v => setSide(i, side, col.f, v)} /></span>
+        onChange={v => setSide(i, side, col.f, v)} />{col.f === 'r' && partialsMark(sidePartialsOf(s, side))}</span>
       {wc.steppers && <button aria-label={inSet(s, i, nameIn(col.hd, t('Increase')), side)} onClick={() => sideBump(i, side, col, 1)}><Icon name="plus" /></button>}
     </div>
   )
@@ -965,15 +940,30 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       ))}
     </>
   }
-  // A side's "+ Partials" button, under that side's row once the side is done (openSidePartials).
-  // Never on a warm-up side: partials are a work set's, the way the set-menu entry reads it.
-  const sidePartialChip = (s, i, side) => {
-    if (!partialsOn || isWarmupRow(s) || !s.sides?.[side]?.done) return null
-    const ok = sidePartialsAllowed(s, side)
-    const n = sidePartialsOf(s, side)
-    return <div className="setextra">
-      <button className="chip add" aria-disabled={!ok || undefined} style={!ok ? { opacity: 0.45 } : undefined}
-        onClick={() => openSidePartials(s, i, side)}><Icon name="arrowDown" />{n ? t('Partials: {0}', n) : t('+ Partials')}</button>
+  // The Partials stepper, straight under the reps it follows (HarambeFit's layout): a sub-row like
+  // a drop's, its stepper in the reps column. Every work set in reps mode has one while Settings →
+  // Workout → Partial reps is on, done or not, so partials go in with the reps; a left/right set
+  // has one under each side's reps (side), each counting that side alone. Never on a warm-up.
+  const partialsRow = (s, i, side) => {
+    // A left/right row shown as one line (the exercise is no longer per side) has no side to count on.
+    if (!partialsOn || isWarmupRow(s) || (!side && isSideSet(s))) return null
+    const done = side ? !!s.sides?.[side]?.done : !!s.done
+    const count = row => side ? sidePartialsOf(row, side) : partialsOf(row)
+    const n = count(s)
+    const set = v => { const k = Math.max(0, Math.floor(Number(v) || 0)); side ? setSidePartialsAt(i, side, k) : setPartialsAt(i, k) }
+    // A tap steps from the row as it is in the store, not this render's copy (see bump), so two
+    // quick taps are two partials.
+    const step = dir => set(count(liveRow(i) || s) + dir)
+    const say = x => subSay(s, i, t('Partials'), x, side)
+    return <div className={'subrow partials' + (done ? ' done' : '') + (n > 0 ? ' on' : '')} data-partials={side || 'set'}>
+      <span className="subn">{t('Partials')}</span>
+      <span className="subsp" aria-hidden="true" />
+      <div className="stp mini" role="group" aria-label={say()}>
+        <button aria-label={say(t('Decrease'))} onClick={() => step(-1)}><Icon name="minus" /></button>
+        <span className="val"><NumberField decimal={false} value={n} onChange={set} aria-label={say()} /></span>
+        <button aria-label={say(t('Increase'))} onClick={() => step(1)}><Icon name="plus" /></button>
+      </div>
+      <span className="subsp ic" aria-hidden="true" />
     </div>
   }
   // A smaller stepper for a drop's weight/reps or a burst's reps — editing what the plan (or a
@@ -991,16 +981,10 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // hold draws two of them, L then R, inside one swipe so the pair slides as the one set it is.
   // A set taken to failure wears a small "F" on its number, the button every row's menu opens
   // from. The button's own label speaks for it, so a screen reader hears it with the set number.
-  // Partials only exist on a failure set (partialsOf reads 0 otherwise), so a set rated RIR 0 or
-  // RPE 10 that carries them wears the mark too, even without the F flag.
-  const failMark = s => (isFailureSet(s) || partialsOf(s) > 0 ? <span className="failmark" aria-hidden="true">{t('F')}{partialsOf(s) ? '+' + partialsOf(s) : ''}</span> : null);
+  const failMark = s => isFailureSet(s) ? <span className="failmark" aria-hidden="true">{t('F')}</span> : null
   // The set's colour tag: its shape in its colour, beside the number; said with the number.
   const tagMark = s => { const tag = setTagOf(s); return tag ? <span className="settag" style={{ '--tag': tag.color }} aria-hidden="true">{tag.shape}</span> : null }
-  const failSay = (s, label) => {
-    const tag = setTagOf(s)
-    const l = (isFailureSet(s) ? label + ', ' + t('Taken to failure') : label) + (partialsOf(s) ? ', ' + t('Partials: {0}', partialsOf(s)) : '')
-    return tag ? l + ', ' + setTagName(tag.id) : l
-  }
+  const failSay = (s, label) => { const tag = setTagOf(s); const l = isFailureSet(s) ? label + ', ' + t('Taken to failure') : label; return tag ? l + ', ' + setTagName(tag.id) : l }
   const plainRow = (s, i) => (
     <div ref={el => onSetRowRef?.(i, el)} data-tour="set" className={'setrow' + (s.done ? ' done' : '') + (col3 ? ' eff3' : '') + (timed ? ' timed' : '')}>
       <button type="button" className="n" aria-label={inEx(trendSay(i, failSay(s, setSay(s, i))))} aria-describedby={optsId} title={t('More')} onClick={() => openSetMenu(s, i)}>{setNumOf(s, i)}{failMark(s)}{tagMark(s)}{trendMark(i)}</button>
@@ -1148,14 +1132,15 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
               <button type="button" className="n" aria-label={inEx(trendSay(i, failSay(s, warm ? t('Warm-up {0}', phaseNum) : t('Set {0}', phaseNum))))} aria-describedby={optsId} title={t('More')} onClick={() => openSetMenu(s, i)}>{phaseNum}{failMark(s)}{tagMark(s)}{trendMark(i)}</button>
               <div className="side-rows">
                 {sideRow(s, i, 'L', col1, col2, col3)}
+                {partialsRow(s, i, 'L')}
                 {sideExtras(s, i, 'L')}
-                {sidePartialChip(s, i, 'L')}
                 {sideRow(s, i, 'R', col1, col2, col3)}
+                {partialsRow(s, i, 'R')}
                 {sideExtras(s, i, 'R')}
-                {sidePartialChip(s, i, 'R')}
               </div>
             </div>
           ) : pairHead ? <>{plainRow(s, i)}{plainRow(entry.sets[i + 1], i + 1)}</> : plainRow(s, i))}
+          {!pairTail && !(perSide && isSideSet(s)) && partialsRow(s, i)}
           {/* Cardio's "how hard it felt", on the row instead of only in the set menu (Q5). Its own
               line under the inputs, so a narrow phone keeps all three columns. */}
           {!pairTail && cardio && effortOn && !isWarmupRow(s) && <div className="cardio-eff-line">
@@ -1203,10 +1188,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
                 <button className="iconbtn" aria-label={subSay(s, i, isClusterSet(s) ? t('Mini-set {0}', ci + 1) : t('Burst {0}', ci + 1), t('Remove'))} onClick={() => removeCluster(i, ci)}><Icon name="xmark" /></button>
               </div>
             ))}
-            {(wc.setShortcuts || partialsOn && s.done && !isSideSet(s)) && <div className="setextra">
-              {wc.setShortcuts && !isRestPauseSet(s) && <button className="chip add" aria-label={inSet(s, i, t('+ Drop'))} onClick={() => addDropRow(i)}><Icon name="arrowDown" />{t('+ Drop')}</button>}
-              {wc.setShortcuts && !isDropSet(s) && <button className="chip add" aria-label={inSet(s, i, isClusterSet(s) ? t('+ Mini-set') : t('+ Burst'))} onClick={() => addBurstRow(i)}><Icon name="bolt" />{isClusterSet(s) ? t('+ Mini-set') : t('+ Burst')}</button>}
-              {partialsOn && s.done && !isSideSet(s) && <button className="chip add" aria-label={inSet(s, i, t('+ Partials'))} aria-disabled={!partialsAllowed(s) || undefined} style={!partialsAllowed(s) ? { opacity: 0.45 } : undefined} onClick={() => openPartials(s, i)}><Icon name="arrowDown" />{partialsOf(s) ? t('Partials: {0}', partialsOf(s)) : t('+ Partials')}</button>}
+            {wc.setShortcuts && <div className="setextra">
+              {!isRestPauseSet(s) && <button className="chip add" aria-label={inSet(s, i, t('+ Drop'))} onClick={() => addDropRow(i)}><Icon name="arrowDown" />{t('+ Drop')}</button>}
+              {!isDropSet(s) && <button className="chip add" aria-label={inSet(s, i, isClusterSet(s) ? t('+ Mini-set') : t('+ Burst'))} onClick={() => addBurstRow(i)}><Icon name="bolt" />{isClusterSet(s) ? t('+ Mini-set') : t('+ Burst')}</button>}
             </div>}
           </>}
         </div>
@@ -1739,17 +1723,9 @@ function ActiveWorkout() {
   // Clearing an optional field drops the key rather than storing null, so a set only carries
   // what was actually logged — in the session, in history and in a backup.
   const setField = (idx, i, field, v) => {
-    let lost = false
     mutEntry(idx, e => {
       const prev = e.sets[i]?.w
       if (v == null) delete e.sets[i][field]; else e.sets[i][field] = v
-      // A rating short of failure ends the set's partials with it (workout-model settlePartials).
-      // On a per-side row (Focus rates the row as a whole) it ends both sides' partials.
-      if (field === 'rir' || field === 'rpe') {
-        const before = e.sets[i]
-        e.sets[i] = settleRowRatedPartials(e.sets[i])
-        lost = partialsLost(before, e.sets[i])
-      }
       // Typing a duration IS the new plan, the same way ticking the row ends it: a plan a displaced
       // hold put aside must not outrank what you just typed, or the field would read 45 and the ▶
       // would still hold the 30 the row was asking for before.
@@ -1769,7 +1745,6 @@ function ActiveWorkout() {
       // A warm-up you changed is yours from now on ("Your last session" carries it, #525).
       e.sets[i] = markWarmupEdited(e.sets[i], field)
     })
-    if (lost) useUI.getState().toast(t('Partials removed: the set is no longer taken to failure.'))
   }
   const modeAt = idx => modeOf({ ...(A.entries[idx].target || {}), id: A.entries[idx].id })
   const addSet = idx => mutEntry(idx, e => {

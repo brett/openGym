@@ -36,7 +36,6 @@ const mocks = vi.hoisted(() => {
     swapActiveWorkoutToBackup: vi.fn(),
     menuSheet: vi.fn(),
     effortPickerSheet: vi.fn(),
-    partialsPickerSheet: vi.fn(),
     exerciseHistorySheet: vi.fn(),
     renameWorkoutSheet: vi.fn(),
     durationSheet: vi.fn(),
@@ -112,7 +111,6 @@ vi.mock('../sheets.jsx', () => ({
   sessionNoteSheet: vi.fn(),
   renameWorkoutSheet: mocks.renameWorkoutSheet,
   effortPickerSheet: mocks.effortPickerSheet,
-  partialsPickerSheet: mocks.partialsPickerSheet,
   exerciseHistorySheet: mocks.exerciseHistorySheet,
   addRoutineToSessionSheet: vi.fn(),
 }))
@@ -616,52 +614,88 @@ describe('Workout set completion flow', () => {
 })
 
 describe('Settings → Workout → Partial reps', () => {
-  const chips = () => [...container.querySelectorAll('button.chip')].filter(b => /Partials/.test(b.textContent))
-  const sets = () => [{ w: 60, r: 5, done: true }, { w: 60, r: 5, done: true, failure: true }]
-  const on = (partials, effort = 'rir') => ({ effort, partials })
+  // HarambeFit's entry: a Partials stepper straight under the reps of every work set, and the
+  // row's reps reading "5 +3". No effort scale, no failure mark, nothing marked when added.
+  const steppers = () => [...container.querySelectorAll('.subrow.partials')]
+  const plus = row => row.querySelectorAll('.stp button')[1]
+  const minus = row => row.querySelectorAll('.stp button')[0]
+  const marks = () => [...container.querySelectorAll('.pmark')].map(m => m.textContent)
+  const on = (partials, effort = 'none') => ({ effort, partials })
+  const set = i => mocks.S.active.entries[0].sets[i]
 
-  it('has no chip while it is Off, which is the default, nor while Effort per set is Off', async () => {
-    await mount([exercise('pr-a', [], { sets: sets() })], 0, on('off'))
-    expect(chips()).toHaveLength(0)
+  it('has no stepper while it is Off, which is the default', async () => {
+    await mount([exercise('pr-a', [true, false])], 0, on('off'))
+    expect(steppers()).toHaveLength(0)
     await unmount()
-    await mount([exercise('pr-b', [], { sets: sets() })], 0, { effort: 'rir' })
-    expect(chips()).toHaveLength(0)
-    await unmount()
-    await mount([exercise('pr-c', [], { sets: sets() })], 0, on('open', 'none'))
-    expect(chips()).toHaveLength(0)
+    await mount([exercise('pr-b', [true, false])], 0, { effort: 'rir' })
+    expect(steppers()).toHaveLength(0)
   })
 
-  it.each(['fold', 'open'])('%s: a chip under each done set, greyed until the set is at failure', async mode => {
-    await mount([exercise('pr-d', [], { sets: sets() })], 0, on(mode))
-    const [plain, failed] = chips()
-    expect(plain.getAttribute('aria-disabled')).toBe('true')
-    expect(failed.getAttribute('aria-disabled')).toBeNull()
-    await click(plain)
-    expect(mocks.toast).toHaveBeenCalledWith(expect.stringMatching(/^Partials only follow a set taken to failure/))
-    expect(mocks.partialsPickerSheet).not.toHaveBeenCalled()
-    await click(failed)
-    expect(mocks.partialsPickerSheet).toHaveBeenCalledWith(0, expect.any(Function))
+  it.each([['fold', 'none'], ['open', 'none'], ['fold', 'rir'], ['open', 'rpe']])('%s with Effort per set %s: a stepper under every work set, done or not, and none under a warm-up', async (mode, effort) => {
+    await mount([exercise('pr-c', [], { sets: [{ w: 40, r: 8, done: true, phase: 'warmup' }, { w: 60, r: 5, done: true }, { w: 60, r: 5, done: false }] })], 0, on(mode, effort))
+    expect(steppers()).toHaveLength(2)
+    expect(steppers().every(r => r.querySelector('.subn').textContent === 'Partials')).toBe(true)
   })
 
-  it('needs no "Drop and burst shortcuts" switch for its chip, and does not bring those back', async () => {
-    await mount([exercise('pr-e', [], { sets: sets() })], 0, on('fold'))
-    expect(chips()).toHaveLength(2)
-    expect([...container.querySelectorAll('button')].some(b => b.textContent.trim() === '+ Drop')).toBe(false)
+  it('adds partials to an unrated set without marking it as failure, and shows them beside its reps', async () => {
+    await mount([exercise('pr-d', [true, false])], 0, on('fold'))
+    await click(plus(steppers()[0]))
+    await click(plus(steppers()[0]))
+    await click(plus(steppers()[0]))
+    expect(set(0)).toMatchObject({ r: 5, lp: 3 })
+    expect(set(0).failure).toBeUndefined()
+    expect(set(1).lp).toBeUndefined()
+    await rerender()
+    expect(marks()).toEqual(['+3'])
+    // and no F on the set number for it
+    expect(container.querySelectorAll('.failmark')).toHaveLength(0)
+    await click(minus(steppers()[0]))
+    expect(set(0).lp).toBe(2)
+    await click(minus(steppers()[0])); await click(minus(steppers()[0])); await click(minus(steppers()[0]))
+    expect('lp' in set(0)).toBe(false)
+    await rerender()
+    expect(marks()).toEqual([])
   })
 
-  it.each([['RIR 0', { rir: 0 }], ['RPE 10', { rpe: 10 }], ['F', { failure: true }]])('a set rated %s with partials wears F+N on its number', async (_, rating) => {
-    await mount([exercise('pr-badge', [], { sets: [{ w: 60, r: 5, done: true, lp: 3, ...rating }] })], 0, on('fold', 'rpe' in rating ? 'rpe' : 'rir'))
-    const marks = [...container.querySelectorAll('.failmark')].map(m => m.textContent)
-    expect(marks).toEqual(['F+3'])
+  it('goes in before the set is ticked, like the reps', async () => {
+    await mount([exercise('pr-e', [false])], 0, on('fold'))
+    await click(plus(steppers()[0]))
+    expect(set(0)).toMatchObject({ done: false, lp: 1 })
   })
 
-  it('a set that is not done has no chip yet', async () => {
-    await mount([exercise('pr-f', [false, true])], 0, on('fold'))
-    expect(chips()).toHaveLength(1)
+  it.each([['RIR 2', { rir: 2 }, 'rir'], ['RPE 7', { rpe: 7 }, 'rpe'], ['F', { failure: true }, 'rir']])('a set rated %s takes them and keeps its rating', async (_, rating, effort) => {
+    await mount([exercise('pr-f', [], { sets: [{ w: 60, r: 5, done: true, ...rating }] })], 0, on('fold', effort))
+    await click(plus(steppers()[0]))
+    expect(set(0)).toEqual({ w: 60, r: 5, done: true, ...rating, lp: 1 })
   })
 
-  it('the finish sheet still comes up after the last set on Off and Fold, and Keep open holds it back', async () => {
-    const last = () => [exercise('pr-g', [false])]
+  it('a rating picked afterwards, or the F switched off, leaves the partials alone and says nothing', async () => {
+    await mount([exercise('pr-g', [], { sets: [{ w: 60, r: 5, done: true, failure: true, lp: 3 }] })], 0, on('fold', 'rir'))
+    await click(container.querySelector('.setrow .n'))
+    const menu = mocks.menuSheet.mock.calls.at(-1)[0]
+    const failure = menuItemsOf(menu).find(item => item?.label === 'Taken to failure')
+    await act(async () => { failure.onClick() })
+    expect(set(0).failure).toBeUndefined()
+    expect(set(0).lp).toBe(3)
+    expect(mocks.toast).not.toHaveBeenCalled()
+    expect(marks()).toEqual(['+3'])
+  })
+
+  it('has no "+ Partials" chip and no partials entry in the set menu: the stepper is the one way in', async () => {
+    await mount([exercise('pr-h', [true])], 0, on('fold'))
+    expect([...container.querySelectorAll('button')].some(b => /Partials/.test(b.textContent))).toBe(false)
+    await click(container.querySelector('.setrow .n'))
+    const labels = menuItemsOf(mocks.menuSheet.mock.calls.at(-1)[0]).map(item => item?.label)
+    expect(labels.some(l => /partial/i.test(String(l)))).toBe(false)
+  })
+
+  it('a hold has no reps and so no stepper', async () => {
+    await mount([exercise('pr-i', [], { target: { mode: 'time', sec: 30 }, sets: [{ sec: 30, done: true }] })], 0, on('fold'))
+    expect(steppers()).toHaveLength(0)
+  })
+
+  it('the finish sheet still comes up after the last set on Off and Fold, and Keep open holds it back, effort or not', async () => {
+    const last = () => [exercise('pr-j', [false])]
     const finishOpens = async state => {
       mocks.workoutCompleteSheet.mockClear()
       await mount(last(), 0, state)
@@ -672,9 +706,57 @@ describe('Settings → Workout → Partial reps', () => {
     }
     expect(await finishOpens(on('off'))).toBe(1)
     expect(await finishOpens(on('fold'))).toBe(1)
-    // Effort per set Off reads as Off, so a stored Keep open does not hold anything back
-    expect(await finishOpens(on('open', 'none'))).toBe(1)
-    expect(await finishOpens(on('open'))).toBe(0)
+    expect(await finishOpens(on('open', 'none'))).toBe(0)
+    expect(await finishOpens(on('open', 'rir'))).toBe(0)
+  })
+})
+
+describe('Partial reps on a left and right set', () => {
+  const side = (extra = {}) => ({ w: 20, r: 20, done: false, ...extra, sides: { L: { w: 20, r: 10, done: false, ...extra.L }, R: { w: 20, r: 10, done: false, ...extra.R } } })
+  const lunge = (sets, extra = {}) => exercise('split-squat', [], { target: { mode: 'reps', reps: 10, weight: 20, side: true, ...extra }, sets })
+  const steppers = () => [...container.querySelectorAll('.subrow.partials')]
+  const of = s => steppers().filter(r => r.dataset.partials === s)
+  const plus = row => row.querySelectorAll('.stp button')[1]
+  const marks = () => [...container.querySelectorAll('.pmark')].map(m => m.textContent)
+  const row = () => mocks.S.active.entries[0].sets[0]
+
+  it('has a stepper under each side\'s reps, L then R, and none for the set as a whole', async () => {
+    await mount([lunge([side(), side()])], 0, { partials: 'fold' })
+    expect(steppers().map(r => r.dataset.partials)).toEqual(['L', 'R', 'L', 'R'])
+    // each sits straight after its side's row
+    const rows = [...container.querySelector('.side-rows').children]
+    expect(rows.map(el => el.classList.contains('partials') ? 'P' : el.classList.contains('side') ? 'S' : '?').slice(0, 4)).toEqual(['S', 'P', 'S', 'P'])
+  })
+
+  it('counts each side on its own, stored on that side, and marks neither side nor the set', async () => {
+    await mount([lunge([side()])], 0, { partials: 'fold' })
+    await click(plus(of('L')[0]))
+    await click(plus(of('L')[0]))
+    await click(plus(of('R')[0]))
+    expect(row().sides.L.lp).toBe(2)
+    expect(row().sides.R.lp).toBe(1)
+    expect('lp' in row()).toBe(false)
+    expect(row().failure).toBeUndefined()
+    expect(row().sides.L.done).toBe(false)
+    await rerender()
+    expect(marks()).toEqual(['+2', '+1'])
+  })
+
+  it('a side rated short of failure keeps its count, and the other side keeps its own', async () => {
+    await mount([lunge([side({ L: { rir: 3, lp: 2 }, R: { lp: 4 } })])], 0, { partials: 'fold', effort: 'rir' })
+    expect(marks()).toEqual(['+2', '+4'])
+    await click(plus(of('R')[0]))
+    expect(row().sides).toMatchObject({ L: { rir: 3, lp: 2 }, R: { lp: 5 } })
+  })
+
+  it('a warm-up side set has no steppers', async () => {
+    await mount([lunge([side({ phase: 'warmup' }), side()])], 0, { partials: 'open' })
+    expect(steppers().map(r => r.dataset.partials)).toEqual(['L', 'R'])
+  })
+
+  it('Off has none', async () => {
+    await mount([lunge([side()])], 0, { partials: 'off' })
+    expect(steppers()).toHaveLength(0)
   })
 })
 

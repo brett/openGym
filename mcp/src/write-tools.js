@@ -127,7 +127,7 @@ const setSchema = z.looseObject({
   speed: z.number().min(0).optional().describe('Cardio: average speed in speed_unit. Omit when nobody said it.'),
   distance: z.number().positive().optional().describe('Cardio: distance covered, km (or miles with speed_unit mph), instead of the speed. Not with speed.'),
   incline: z.number().min(0).max(LOG_LIMITS.maxIncline).optional().describe('Cardio on foot (treadmill, stairs): grade in percent. Refused on a bike or rower.'),
-  lengthened_partials: z.number().int().min(1).max(LOG_LIMITS.maxReps).optional().describe('Lengthened partial reps (extra reps in the stretched half of the range) done right after the last full rep, with no rest. Only for a set taken to failure: it is marked as failure automatically, and a rir above 0 or rpe below 10 is refused. Count only the partials, not the full reps. They add a little effort. They never change the saved volume; the volume shown follows the profile\'s partials setting (see volume_counts). Not for warm-ups or timed sets.'),
+  lengthened_partials: z.number().int().min(1).max(LOG_LIMITS.maxReps).optional().describe('Lengthened partial reps (extra reps in the stretched half of the range) done right after the last full rep, with no rest. Any work set, with any rir or rpe or none; it does not mark the set as failure (set failure only if the user said so). Count only the partials, not the full reps. They add a little effort. They never change the saved volume; the volume shown follows the profile\'s partials setting (see volume_counts). Not for warm-ups or timed sets.'),
 })
 
 export const logWorkout = {
@@ -139,7 +139,7 @@ export const logWorkout = {
     'Exercises are matched against the user\'s library by name or id. A common name resolves to the library\'s default variant ("shoulder press" is the barbell one): when the reply\'s `name` differs from `you_said` and the variant matters (dumbbell vs barbell, machine vs cable), confirm with the user, or pass an id. If a name matches several exercises, or none, nothing is saved and `problems` lists candidates: ask the user which one, then call again with its id.',
     'Only set create_custom for an exercise the user confirms is not in the library.',
     'Call with dry_run: true first when you had to interpret anything, show the user the preview, and log it once they agree.',
-    'Lengthened partials only happen after a set has been taken to failure; if the user mentions partials, log them on that set with lengthened_partials (the set is marked as failure for them).',
+    'If the user mentions partial reps on a set ("8 plus 3 partials"), log the full reps as reps and the partials as lengthened_partials on that set; it is not marked as failure for them.',
     'Cardio is minutes per set plus speed or distance and an optional incline: "20 min treadmill walk at 3.5 mph, incline 7" is {exercise: "treadmill", sets: [{minutes: 20, speed: 3.5, incline: 7}]} with speed_unit "mph".',
     'Calling again with the same description does not log it twice. Supersets are not supported here.',
   ].join(' '),

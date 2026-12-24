@@ -61,9 +61,9 @@ function setLabelText(id: string | undefined, s: SetRow, cfg?: ExerciseCfg | nul
   if (mode === 'cardio') return `${s.min || 0} min @ ${fmtSpeed(s.speed || 0, speedUnit)}` + (hasIncline(s) ? ' · ' + t('{0}% incline', fmtNum(Number(s.incline))) : '') + (hasLevel(s) ? ' · ' + t('Level {0}', fmtNum(Number(s.level))) : '')
   // A set taken to failure carries its "F" behind the numbers, the mark lifting logs use for it;
   // the history, the text export and the set menu all read it from here.
-  // Lengthened partials follow it ("F+4"): they only exist after failure, so they ride on the mark.
-  const lp = partialsOf(s)
-  const fail = isFailureSet(s) || lp ? ' ' + t('F') + (lp ? '+' + lp : '') : ''
+  const fail = isFailureSet(s) ? ' ' + t('F') : ''
+  // Lengthened partials ride on the reps they followed, as the workout row shows them: "60×8 +3".
+  const partials = (n: number): string => (n > 0 ? ' +' + n : '')
   // Hold each rep (lib/rep-hold.ts): " · hold 5 s" after a rep set done with one, the set's own
   // or the plan's it was logged under. A warm-up is not held; a set without a hold reads as before.
   const hold = mode === 'reps' && !isWarmupRow(s) ? holdTail(repHoldOf(cfg, s)) : ''
@@ -97,20 +97,19 @@ function setLabelText(id: string | undefined, s: SetRow, cfg?: ExerciseCfg | nul
     const partial = s.sides.L.done !== s.sides.R.done
     return (['L', 'R'] as const).map(key => {
       const side = s.sides[key]
-      // A side's partials ride on its own numbers ("L 38×6 F+2 (RIR 0)"), counted on that side.
-      const lp = sidePartialsOf(s, key)
-      return `${t(key)} ${partial && !side.done ? '–' : oneSide(side) + (lp ? ' ' + t('F') + '+' + lp : '') + effortTail(side)}`
+      // A side's partials ride on its own numbers ("L 38×6 +2 (RIR 0)"), counted on that side.
+      return `${t(key)} ${partial && !side.done ? '–' : oneSide(side) + partials(sidePartialsOf(s, key)) + effortTail(side)}`
     }).join(' · ') + (setBandsOf(s).length ? ' · ' + bandText(setBandsOf(s)) : '') + fail + hold
   }
   // Bands (lib/bands.js, Reddit): "15 × Red + Yellow", or "20×15 + Red" with a weight as well.
   const bands = setBandsOf(s)
   if (bands.length && !isSideSet(s)) {
     const names = bandText(bands)
-    return (Number(s.w) > 0 && !bw ? `${load(s.w, repsOf(s))} + ${names}` : `${repsOf(s)} × ${names}`) + fail + effortTail(s) + hold
+    return (Number(s.w) > 0 && !bw ? `${load(s.w, repsOf(s))}${partials(mode === 'reps' ? partialsOf(s) : 0)} + ${names}` : `${repsOf(s)}${partials(mode === 'reps' ? partialsOf(s) : 0)} × ${names}`) + fail + effortTail(s) + hold
   }
   // Bodyweight reads as what you did — "12", or "+10 × 12" once there is a belt involved —
   // rather than "0×12", which says a set was performed with no weight and means nothing.
-  return oneSide(s) + fail + effortTail(s) + hold
+  return oneSide(s) + partials(mode === 'reps' ? partialsOf(s) : 0) + fail + effortTail(s) + hold
 }
 
 /**

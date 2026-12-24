@@ -511,40 +511,38 @@ describe('the pages', () => {
     expect('collapseCompleted' in mocks.S.active).toBe(false)
   })
 
-  it('Partial reps sits under Effort per set, greyed out and unchangeable while effort is Off', () => {
+  it('Partial reps sits under Effort per set and works with Effort per set Off', () => {
     mount('workout')
     const row = rowTitled('Partial reps')
     expect(titles().indexOf('Partial reps')).toBe(titles().indexOf('Effort per set') + 1)
-    expect(row.classList.contains('dis')).toBe(true)
-    expect(row.querySelector('.lrow-s').textContent).toBe('Needs Effort per set (RIR or RPE) to be on.')
+    expect(row.classList.contains('dis')).toBe(false)
+    expect(row.querySelector('.lrow-s').textContent).toBe('No partials steppers, and none are counted.')
     expect([...row.querySelectorAll('.seg button')].map(b => b.textContent)).toEqual(['Off', 'Fold', 'Keep open'])
+    expect([...row.querySelectorAll('.seg button')].some(b => b.disabled)).toBe(false)
     act(() => [...row.querySelectorAll('.seg button')].find(b => b.textContent === 'Keep open').click())
-    expect(mocks.S.partials).toBeUndefined()
+    expect(mocks.S.partials).toBe('open')
   })
 
-  it('Partial reps is a tri-state with a line for each, kept when effort goes Off', () => {
-    mocks.S.effort = 'rir'
-    mount('workout')
-    const pick = label => act(() => [...rowTitled('Partial reps').querySelectorAll('.seg button')].find(b => b.textContent === label).click())
-    const sub = () => rowTitled('Partial reps').querySelector('.lrow-s').textContent
-    expect(rowTitled('Partial reps').classList.contains('dis')).toBe(false)
-    expect(sub()).toBe('No partial reps button, and none are counted.')
-    pick('Fold')
-    expect(mocks.S.partials).toBe('fold')
-    mount('workout')
-    expect(sub()).toBe('Counted in volume. The exercise folds as usual when its last set is done.')
-    pick('Keep open')
-    expect(mocks.S.partials).toBe('open')
-    mount('workout')
-    expect(sub()).toMatch(/^Counted in volume\. The exercise stays open after its last set/)
-    pick('Off')
-    expect(mocks.S.partials).toBe('off')
-    // the choice survives Effort per set going Off, and shows again when it comes back
-    mocks.S.partials = 'open'
-    mocks.S.effort = 'none'
-    mount('workout')
-    expect([...rowTitled('Partial reps').querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Keep open')
-    expect(mocks.S.partials).toBe('open')
+  it('Partial reps is a tri-state with a line for each, whatever Effort per set says', () => {
+    for (const effort of ['none', 'rir']) {
+      mocks.S.effort = effort
+      delete mocks.S.partials
+      mount('workout')
+      const pick = label => act(() => [...rowTitled('Partial reps').querySelectorAll('.seg button')].find(b => b.textContent === label).click())
+      const sub = () => rowTitled('Partial reps').querySelector('.lrow-s').textContent
+      expect(sub()).toBe('No partials steppers, and none are counted.')
+      pick('Fold')
+      expect(mocks.S.partials).toBe('fold')
+      mount('workout')
+      expect(sub()).toBe('Counted in volume. The exercise folds as usual when its last set is done.')
+      pick('Keep open')
+      expect(mocks.S.partials).toBe('open')
+      mount('workout')
+      expect(sub()).toMatch(/^Counted in volume\. The exercise stays open after its last set/)
+      expect([...rowTitled('Partial reps').querySelectorAll('.seg button')].find(b => b.getAttribute('aria-pressed') === 'true').textContent).toBe('Keep open')
+      pick('Off')
+      expect(mocks.S.partials).toBe('off')
+    }
   })
 
   it('the (i) beside Partial reps opens its own explanation', () => {
@@ -556,7 +554,10 @@ describe('the pages', () => {
     const r = createRoot(sheet)
     act(() => r.render(mocks.sheets[0](() => {})))
     expect(sheet.querySelector('h3').textContent).toBe('Partial reps')
-    expect(sheet.textContent).toMatch(/Each one counts 20% of a rep in the volume/)
+    expect(sheet.textContent).toMatch(/Each one counts 50% of a rep in the volume/)
+    expect(sheet.textContent).toMatch(/Partials stepper under the reps, no effort rating or failure mark needed/)
+    expect(sheet.textContent).toMatch(/A left and right set counts each side on its own/)
+    expect(sheet.textContent).not.toMatch(/F\+4|RIR 0/)
     act(() => r.unmount()); sheet.remove()
   })
 

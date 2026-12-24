@@ -15,11 +15,11 @@ import { progressionGuidance } from '../lib/progression-copy.js'
 import {
   addCluster, addDrop, addSideCluster, addSideDrop, clustersOf, dropsOf, isClusterSet,
   isFailureSet, isSideSet, isWarmupRow, nextBurstReps, toggleFailure, nextDropWeight, setClusterAt,
-  setDropAt, setSideClusterAt, setSideDropAt, setSideField, partialsOf, partialsTotalOf, sidePartialsAllowed, sidePartialsOf, setSidePartials, partialsLost, partialsAllowed, settlePartials, withPartials,
+  setDropAt, setSideClusterAt, setSideDropAt, setSideField, partialsOf, sidePartialsOf, setSidePartials, withPartials,
 } from '../lib/workout-model.ts'
 import { weightIncrement, stepWeight } from '../lib/progression.ts'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
-import { effortPickerSheet, partialsPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
+import { effortPickerSheet, exerciseDetailSheet, exerciseHistorySheet, exerciseNoteSheet, menuSheet, barWeightSheet } from '../sheets.jsx'
 import { baseWeightFor, inventoryFor, loadKindFor, rowLoad } from '../lib/plates.ts'
 import { usesBar } from '../lib/bar.ts'
 import { plateText } from '../lib/plate-text.js'
@@ -200,17 +200,14 @@ export default function FocusView({
   const drops = set ? (dropsOf(set).length ? dropsOf(set) : Array.isArray(set.drops) ? set.drops : []) : []
   const bursts = set ? (clustersOf(set).length ? clustersOf(set) : Array.isArray(set.clusters) ? set.clusters : []) : []
 
-  // A side's own partials, once that side is done (the list's "+ Partials" under each side).
-  const sidePartials = side => {
-    if (partialsModeOf(S) === 'off' || mode !== 'reps' || isWarmupRow(set) || !set.sides[side]?.done) return null
-    const ok = sidePartialsAllowed(set, side)
-    const n = sidePartialsOf(set, side)
-    const open = () => ok
-      ? partialsPickerSheet(n, value => onMutateSet(setIdx, row => setSidePartials(row, side, value)))
-      : useUI.getState().toast(t('Partials only follow a set taken to failure. Mark it as failure, or rate it RIR 0 (RPE 10), first.'))
-    return <button className="chip add" aria-disabled={!ok || undefined} style={!ok ? { opacity: 0.45 } : undefined}
-      onClick={open}><Icon name="arrowDown" />{n ? t('Partials: {0}', n) : t('+ Partials')}</button>
-  }
+  // Settings → Workout → Partial reps: a Partials stepper straight under the Reps one (HarambeFit's
+  // layout), on a work set in reps mode; a left/right set has one under each side's reps, counting
+  // that side alone. Unlike the reps it stays open once the set is done, so partials counted after
+  // racking the weight still go in; only a set further down the list waits its turn (locked).
+  const partialsOn = !!set && partialsModeOf(S) !== 'off' && mode === 'reps' && !isWarmupRow(set)
+  const partialsStepper = side => partialsOn && <Stepper label={t('Partials')} ariaLabel="partials" step={1} decimal={false} disabled={locked}
+    value={side ? sidePartialsOf(set, side) : partialsOf(set)}
+    onChange={value => onMutateSet(setIdx, row => side ? setSidePartials(row, side, value) : withPartials(row, value))} />
   const sideFields = side => {
     const sideSet = set.sides[side]
     const change = (field, value) => onMutateSet(setIdx, row => setSideField(row, side, field, value))
@@ -228,6 +225,7 @@ export default function FocusView({
         onChange={value => change('w', value)} />
       <Stepper label={t('Reps')} ariaLabel="reps" value={sideSet.r || 0} step={1} decimal={false} disabled={readOnly || sideSet.done}
         onChange={value => change('r', value)} />
+      {partialsStepper(side)}
       <div className="focus-extras">
         {sideDrops.map((drop, index) => <div className="focus-extra" key={`drop-${index}`}>
           <span>{t('Drop {0}', index + 1)}</span>
@@ -242,7 +240,6 @@ export default function FocusView({
             onChange={value => onMutateSet(setIdx, row => setSideClusterAt(row, side, index, value))} />
           <span className="dim small">{burst.restSec}s</span>
         </div>)}
-        {sidePartials(side)}
       </div>
     </section>
   }
@@ -311,32 +308,20 @@ export default function FocusView({
 
   // In the same order as the Cards layout's set menu: effort, then what goes on top of the set,
   // the phase under More, Delete last.
-  // Runs an edit on the set and says so when it took the set's partials with it (a set that is no
-  // longer taken to failure, or has become a warm-up, cannot carry them).
-  const mutateSettling = (fn, why) => {
-    let lost = false
-    onMutateSet(setIdx, row => { const out = settlePartials(fn(row)); lost = partialsLost(row, out); return out })
-    if (lost) useUI.getState().toast(why)
-  }
   const openSetMenu = () => {
     if (!set) return
     menuSheet({
     title: t('Set {0}', setIdx + 1),
     sections: [
       { items: [
-        !isWarmupRow(set) && mode !== 'cardio' && { icon: 'gauge', label: t('Taken to failure'), sub: t('Nothing left in the tank'), on: isFailureSet(set), onClick: () => mutateSettling(toggleFailure, t('Partials removed: the set is no longer taken to failure.')) },
-        partialsModeOf(S) !== 'off' && !isWarmupRow(set) && mode === 'reps' && !isSideSet(set) && set.done && { icon: 'arrowDown', label: t('Lengthened partials'), sidePartialControls: true,
-          sub: !partialsAllowed(set) ? t('Needs a set taken to failure') : partialsOf(set) ? t('Partials: {0}', partialsOf(set)) : t('After failure, no rest'),
-          onClick: () => !partialsAllowed(set)
-            ? useUI.getState().toast(t('Partials only follow a set taken to failure. Mark it as failure, or rate it RIR 0 (RPE 10), first.'))
-            : partialsPickerSheet(partialsOf(set), n => onMutateSet(setIdx, row => withPartials(row, n))) },
+        !isWarmupRow(set) && mode !== 'cardio' && { icon: 'gauge', label: t('Taken to failure'), sub: t('Nothing left in the tank'), on: isFailureSet(set), onClick: () => onMutateSet(setIdx, toggleFailure) },
         // Cardio rates in RPE from here, as in the list's set menu (Workout.jsx): no column to spare.
         !isWarmupRow(set) && mode === 'cardio' && { icon: 'gauge', label: t('How hard it felt'), sub: set.rpe != null ? t(EFFORT.rpe.hd) + ' ' + fmtNum(set.rpe) : t('Not rated yet'), onClick: () => effortPickerSheet('rpe', set.rpe ?? null, value => onField(setIdx, 'rpe', value), { cardio: true }) },
         { icon: 'arrowDown', label: t('Add drop set'), onClick: () => onMutateSet(setIdx, row => addDropTo(row, entry.target)) },
         { icon: 'bolt', label: t('Add burst'), onClick: () => onMutateSet(setIdx, row => addBurstTo(row, ['restpause', 'cluster'].includes(entry.target?.intensifier?.type) ? entry.target.intensifier.restSec : (S.restPauseSec || 15))) },
       ] },
       { more: [{ items: [
-        { icon: 'flame', label: isWarmupRow(set) ? t('Mark as work set') : t('Mark as warm-up'), onClick: () => mutateSettling(toggleWarmup, t('Partials removed: a warm-up set cannot have partials.')) },
+        { icon: 'flame', label: isWarmupRow(set) ? t('Mark as work set') : t('Mark as warm-up'), onClick: () => onMutateSet(setIdx, toggleWarmup) },
       ] }] },
       { items: [
         { icon: 'trash', label: t('Delete set'), danger: true, disabled: sets.length <= 1, onClick: () => onRemoveSetAt(setIdx, onProgress) },
@@ -361,8 +346,7 @@ export default function FocusView({
         <h2 className={exerciseNameClass(ex)}>{exerciseNameFor(ex)}</h2>
         <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex)}><Icon name="info" /></button>
         {set && isWarmupRow(set) && <Glyph icon="flame" emoji="🔥" className="focus-warmup" label={t('Warm-up')} />}
-        {set && (isFailureSet(set) || partialsTotalOf(set) > 0) && <span className="focus-failure" role="img"
-          aria-label={partialsTotalOf(set) > 0 ? t('Taken to failure, {0} partial reps', partialsTotalOf(set)) : t('Taken to failure')}>{t('F')}{partialsTotalOf(set) > 0 ? '+' + partialsTotalOf(set) : ''}</span>}
+        {set && isFailureSet(set) && <span className="focus-failure" role="img" aria-label={t('Taken to failure')}>{t('F')}</span>}
         <button className="iconbtn" aria-label={t('More')} onClick={openExerciseMenu}><Icon name="more" /></button>
       </header>
 
@@ -413,8 +397,8 @@ export default function FocusView({
               onClick={() => onStartTimed(setIdx, onProgress)}>{t('Start')}</Button>
           </div> : mode === 'distance' ? <Stepper label={t('Metres')} ariaLabel="metres" value={set.m || 0} step={5} decimal={false} disabled={readOnly}
             onChange={value => onField(setIdx, 'm', value)} />
-            : <Stepper label={t('Reps')} ariaLabel="reps" value={set.r || 0} step={1} decimal={false} disabled={readOnly}
-            onChange={value => onField(setIdx, 'r', value)} />}</>}
+            : <><Stepper label={t('Reps')} ariaLabel="reps" value={set.r || 0} step={1} decimal={false} disabled={readOnly}
+            onChange={value => onField(setIdx, 'r', value)} />{partialsStepper()}</>}</>}
         </>}
         <div className="focus-extras">
           {drops.map((drop, index) => <div className="focus-extra" key={`drop-${index}`}>
