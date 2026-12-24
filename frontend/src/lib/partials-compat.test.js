@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { csvField, workoutsCSV, WORKOUT_COLUMNS } from './export-csv.js'
 import { parseCSV, parseWorkoutCSV, parseImport, mergeImport } from './import-csv.js'
 import { sessionVolume, workoutVolume } from './history.ts'
-import { partialsOf, partialSetsOf, partialVolumeOf, completedVolumeOf } from './workout-model.ts'
+import { partialsOf, partialSetsOf, partialVolumeOf, completedVolumeOf, sidePartialsOf } from './workout-model.ts'
 
 const at = (d, h) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00`).getTime()
 
@@ -73,6 +73,16 @@ describe('imports without the partials column', () => {
   it('a file from another app, with no such column, gets no partials', () => {
     const other = 'Date,Exercise,Weight,Reps,Set Type\n2026-08-08,Bench Press,80,5,Working\n2026-08-08,Bench Press,85,3,Working'
     expect(sets(parseWorkoutCSV(other, { unit: 'kg' })).some(s => 'lp' in s)).toBe(false)
+  })
+})
+
+describe('per-side partials through the importer', () => {
+  it('keeps the second side\'s partials when effort is left out and only its RIR 0 holds the failure', () => {
+    const row = (side, rir, lp) => `2026-03-02,2026-03-02 18:00,,X,,Barbell Bench Press,0025,chest,,1,normal,${side},20,kg,10,,${rir},,,,,${lp},`
+    const csv = WORKOUT_COLUMNS.join(',') + '\n' + [row('L', 2, ''), row('R', 0, 3)].join('\n')
+    const [set] = sets(parseWorkoutCSV(csv, { unit: 'kg', effort: false }))
+    expect(set.sides.R.lp).toBe(3)
+    expect(sidePartialsOf(set, 'R')).toBe(3)
   })
 })
 

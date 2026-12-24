@@ -78,4 +78,20 @@ describe('per-side partials', () => {
     expect(out.entries[0].sets[0].sides.L.lp).toBe(2)
     expect(out.entries[0].sets[0].sides.R.lp).toBeUndefined()
   })
+
+  it('hands the Coach no partials the model does not count', () => {
+    const side = { ...failed(), failure: undefined, sides: { L: { w: 20, r: 10, done: true, rir: 2, lp: 3 }, R: { w: 20, r: 10, done: true, rir: 0, lp: 2 } } }
+    const sets = [
+      { w: 20, r: 10, done: true, rir: 2, lp: 4 },
+      { w: 10, r: 10, done: true, phase: 'warmup', failure: true, lp: 4 },
+      { w: 20, r: 10, done: true, rpe: 10, lp: 4 },
+      side,
+    ]
+    const out = todayForCoach({ active: { entries: [{ id: 'x', sets }] } }).entries[0].sets
+    expect(out[0].lp).toBeUndefined()
+    expect(out[1].lp).toBeUndefined()
+    expect(out[2].lp).toBe(4)
+    expect(out[3].sides.L.lp).toBeUndefined()
+    expect(out[3].sides.R.lp).toBe(2)
+  })
 })

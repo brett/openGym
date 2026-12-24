@@ -974,6 +974,9 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (prev && prev._sides && prev._no === setNo && !prev._sides.includes(side)) {
         prev.sides[side] = half
         if (set.bands && !prev.bands) prev.bands = set.bands
+        // The failure this side showed (a failure row, or a rating dropped with effort left out)
+        // is the set's, as on the first side: without it the side's partials read as none.
+        if (set.failure) prev.failure = true
         prev._sides.push(side)
         continue
       }

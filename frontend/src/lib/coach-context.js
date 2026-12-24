@@ -7,13 +7,18 @@
 // leaves it out), so a question asked mid-workout ("how long between these sets?") would
 // otherwise be answered without the workout it is about. Only the numbers go: exercise ids,
 // planned or extra, targets and logged sets — no notes, media or device bookkeeping.
-import { isWarmupRow } from './workout-model.ts'
+import { isWarmupRow, partialsOf, sidePartialsOf } from './workout-model.ts'
 
-const SET_KEYS = ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe', 'lp']
-const SIDE_KEYS = ['w', 'r', 'rir', 'rpe', 'lp']
-const sideOut = x => {
+const SET_KEYS = ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe']
+const SIDE_KEYS = ['w', 'r', 'rir', 'rpe']
+// Partials only as the model counts them (partialsOf / sidePartialsOf): none on a warm-up or a
+// set rated short of failure, whatever the row still carries.
+const sideOut = (row, key) => {
+  const x = row.sides[key]
   const o = { done: !!x?.done }
   for (const k of SIDE_KEYS) if (Number.isFinite(x?.[k])) o[k] = x[k]
+  const lp = sidePartialsOf(row, key)
+  if (lp > 0) o.lp = lp
   return o
 }
 
@@ -35,8 +40,9 @@ export function todayForCoach(S, now = Date.now()) {
         if (isWarmupRow(s)) o.warmup = true
         else if (s.failure === true) o.failure = true
         for (const k of SET_KEYS) if (Number.isFinite(s[k])) o[k] = s[k]
+        if (partialsOf(s) > 0) o.lp = partialsOf(s)
         // A unilateral set's sides, each with its own numbers and partials.
-        if (s.sides && typeof s.sides === 'object') o.sides = { L: sideOut(s.sides.L), R: sideOut(s.sides.R) }
+        if (s.sides && typeof s.sides === 'object') o.sides = { L: sideOut(s, 'L'), R: sideOut(s, 'R') }
         return o
       }),
     })),

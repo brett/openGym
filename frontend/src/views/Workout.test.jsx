@@ -649,6 +649,12 @@ describe('Settings → Workout → Partial reps', () => {
     expect([...container.querySelectorAll('button')].some(b => b.textContent.trim() === '+ Drop')).toBe(false)
   })
 
+  it.each([['RIR 0', { rir: 0 }], ['RPE 10', { rpe: 10 }], ['F', { failure: true }]])('a set rated %s with partials wears F+N on its number', async (_, rating) => {
+    await mount([exercise('pr-badge', [], { sets: [{ w: 60, r: 5, done: true, lp: 3, ...rating }] })], 0, on('fold', 'rpe' in rating ? 'rpe' : 'rir'))
+    const marks = [...container.querySelectorAll('.failmark')].map(m => m.textContent)
+    expect(marks).toEqual(['F+3'])
+  })
+
   it('a set that is not done has no chip yet', async () => {
     await mount([exercise('pr-f', [false, true])], 0, on('fold'))
     expect(chips()).toHaveLength(1)

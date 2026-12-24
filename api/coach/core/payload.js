@@ -480,18 +480,21 @@ export const ASK_LIBRARY = 90;
 // A per-side set keeps each side's own count in sides.L.lp / sides.R.lp, so the total is both sides'.
 const failureRated = x => x.failure === true || x.rir === 0 || x.rpe === 10;
 const ratedShort = x => (x.rir != null && num(x.rir) > 0) || (x.rpe != null && num(x.rpe) < 10);
-function partialsTotal(s) {
-  if (isWarmupSet(s)) return 0;
-  if (s.sides && typeof s.sides === 'object') {
-    let n = 0;
-    for (const k of ['L', 'R']) {
-      const sd = s.sides[k];
-      if (!sd || typeof sd !== 'object' || ratedShort(sd)) continue;
-      if (s.failure === true || sd.rir === 0 || sd.rpe === 10) n += Math.max(0, num(sd.lp) || 0);
-    }
-    return n;
-  }
+// The partials one side of a per-side set counts (the app's sidePartialsOf): the set is taken to
+// failure or that side was rated RIR 0 / RPE 10, and the side is not rated short of it.
+function sidePartials(s, k) {
+  const sd = s.sides && typeof s.sides === 'object' ? s.sides[k] : null;
+  if (isWarmupSet(s) || !sd || typeof sd !== 'object' || ratedShort(sd)) return 0;
+  return s.failure === true || sd.rir === 0 || sd.rpe === 10 ? Math.max(0, num(sd.lp) || 0) : 0;
+}
+// The partials a straight set counts (the app's partialsOf); 0 for a per-side set, whose are its sides'.
+function rowPartials(s) {
+  if (isWarmupSet(s) || (s.sides && typeof s.sides === 'object')) return 0;
   return failureRated(s) && !ratedShort(s) ? Math.max(0, num(s.lp) || 0) : 0;
+}
+function partialsTotal(s) {
+  if (s.sides && typeof s.sides === 'object') return sidePartials(s, 'L') + sidePartials(s, 'R');
+  return rowPartials(s);
 }
 
 // A set taken to failure (the app's "F", `failure: true`) is RIR 0 when nothing was rated.
@@ -509,17 +512,21 @@ function cleanSet(s) {
   const o = { done: !!s.done };
   if (isWarmupSet(s)) o.warmup = true;
   else if (s.failure === true) o.failure = true;
-  for (const k of ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe', 'lp']) if (num(s[k]) !== undefined) o[k] = s[k];
+  for (const k of ['w', 'r', 'sec', 'min', 'speed', 'rir', 'rpe']) if (num(s[k]) !== undefined) o[k] = s[k];
+  // Partials only as the app counts them: none on a warm-up or a set rated short of failure.
+  const lp = rowPartials(s);
+  if (lp > 0) o.lp = lp;
   // A unilateral set carries each side's own numbers, partials included (a side's `lp` is its own).
   if (s.sides && typeof s.sides === 'object') {
     o.sides = {};
-    for (const k of ['L', 'R']) if (s.sides[k] && typeof s.sides[k] === 'object') o.sides[k] = cleanSide(s.sides[k]);
+    for (const k of ['L', 'R']) if (s.sides[k] && typeof s.sides[k] === 'object') o.sides[k] = cleanSide(s.sides[k], sidePartials(s, k));
   }
   return o;
 }
-function cleanSide(x) {
+function cleanSide(x, lp) {
   const o = { done: !!x.done };
-  for (const k of ['w', 'r', 'rir', 'rpe', 'lp']) if (num(x[k]) !== undefined) o[k] = x[k];
+  for (const k of ['w', 'r', 'rir', 'rpe']) if (num(x[k]) !== undefined) o[k] = x[k];
+  if (lp > 0) o.lp = lp;
   return o;
 }
 const entriesOf = w => list(w.entries).filter(en => en && typeof en === 'object');

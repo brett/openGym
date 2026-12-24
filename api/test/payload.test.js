@@ -255,6 +255,27 @@ test('lengthened partials reach the coach as a count on the set', () => {
   assert.equal('lp' in sets[1], false);
 });
 
+test('partials the model does not count never reach the coach', () => {
+  const S = debriefState();
+  const w2 = S.workouts.find(w => w.id === 'w2');
+  const [a, b, c] = w2.entries[0].sets;
+  Object.assign(a, { failure: true, rir: 2, lp: 4 });
+  Object.assign(b, { phase: 'warmup', failure: true, lp: 4 });
+  Object.assign(c, { rpe: 10, lp: 3 });
+  delete c.rir; delete c.failure;
+  w2.entries[0].sets.push({ w: 20, r: 20, done: true, sides: {
+    L: { w: 20, r: 10, done: true, rir: 2, lp: 3 },
+    R: { w: 20, r: 10, done: true, rir: 0, lp: 2 },
+  } });
+  const p = payload.build(S, { handle: handleFor('u'), kind: 'debrief', workoutId: 'w2' });
+  const sets = p.session.entries[0].sets;
+  assert.equal('lp' in sets[0], false);
+  assert.equal('lp' in sets[1], false);
+  assert.equal(sets[2].lp, 3);
+  assert.equal('lp' in sets[4].sides.L, false);
+  assert.equal(sets[4].sides.R.lp, 2);
+});
+
 test('an unknown workout id falls back to the latest session', () => {
   const p = payload.build(debriefState(), { handle: handleFor('u'), kind: 'debrief', workoutId: 'nope' });
   assert.equal(p.session.id, 'w2');
