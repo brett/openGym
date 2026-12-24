@@ -17,7 +17,7 @@ import { repHoldOf } from './rep-hold.ts'
 import { EXIDX } from './exercises.ts'
 import { capWords } from './format.ts'
 import { MEASUREMENT_FIELDS, builtinCsvColumn, customCsvColumn, customDisplayValue } from './measurements.js'
-import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf } from './workout-model.ts'
+import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf, partialsOf, sidePartialsOf } from './workout-model.ts'
 import { bandsCell, bandsOf } from './bands.js'
 import { workoutDay } from './history.ts'
 import { setNoteOf } from './set-notes.js'
@@ -27,7 +27,7 @@ import { hasLevel } from './incline.js'
 export const WORKOUT_COLUMNS = [
   'date', 'start_time', 'end_time', 'workout', 'workout_note', 'exercise', 'exercise_id', 'body_part',
   'superset_id', 'set', 'set_type', 'side', 'weight', 'unit', 'reps', 'rpe', 'rir', 'distance_km',
-  'seconds', 'incline', 'resistance_level', 'note', 'set_note', 'tempo', 'bands', 'set_color', 'rep_hold_sec',
+  'seconds', 'incline', 'resistance_level', 'partials', 'note', 'set_note', 'tempo', 'bands', 'set_color', 'rep_hold_sec',
 ]
 
 /** One CSV field, RFC 4180: quoted when it holds a comma, a quote or a line break. */
@@ -119,7 +119,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
         let setNote = setNoteOf(s)
         tagNow = setTagCell(s)
         if (cardio(s)) {
-          push([no, type, '', '', unit, '', '', '', distanceKm(s), n(Math.round((Number(s.min) || 0) * 60)), s.incline != null ? n(s.incline) : '', hasLevel(s) ? n(s.level) : ''], setNote)
+          push([no, type, '', '', unit, '', '', '', distanceKm(s), n(Math.round((Number(s.min) || 0) * 60)), s.incline != null ? n(s.incline) : '', hasLevel(s) ? n(s.level) : '', ''], setNote)
           continue
         }
         const effort = x => [x.rpe != null ? n(x.rpe) : '', x.rir != null ? n(x.rir) : '']
@@ -127,14 +127,16 @@ export function workoutRows(S, { from = null, to = null } = {}) {
           if (side && !x.done) return
           // A carry or a sled (Reddit, #1011): its metres as distance_km, a load, no reps and no seconds.
           if (x.m > 0 && !(x.r > 0) && !(x.sec > 0)) {
-            push([no, type, side, n(x.w || 0), unit, '', ...effort(x), n(Math.round(x.m) / 1000), '', '', ''], setNote)
+            push([no, type, side, n(x.w || 0), unit, '', ...effort(x), n(Math.round(x.m) / 1000), '', '', '', ''], setNote)
             setNote = ''
             return
           }
-          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '')
+          // A side's partials are counted on that side (sidePartialsOf); a straight set's on the set.
+          const lp = isSideSet(s) ? sidePartialsOf(s, side) : partialsOf(x)
+          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', '', lp > 0 ? n(lp) : ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '')
           setNote = ''
           // A drop-set's drops follow as rows of their own under the same set number.
-          for (const d of dropsOf(x)) push([no, 'drop', side, n(d.w || 0), unit, n(d.r || 0), '', '', '', '', '', ''])
+          for (const d of dropsOf(x)) push([no, 'drop', side, n(d.w || 0), unit, n(d.r || 0), '', '', '', '', '', '', ''])
         }
         if (isSideSet(s)) { one(s.sides.L, 'L'); one(s.sides.R, 'R') }
         else one(s, s.side === 'L' || s.side === 'R' ? s.side : '')

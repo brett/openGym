@@ -3,6 +3,7 @@
 import { isoOf } from '../format.ts'
 import { modeForSet, isWarmupRow, completedVolumeOf, isSideSet } from '../workout-model.ts'
 import { volumeFactor } from '../dumbbells.ts'
+import { effortOf } from './effort.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
 import { setBandLoad, bandsOf, bandsHelp } from '../bands.js'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
@@ -13,7 +14,7 @@ type WorkoutLike = Partial<Workout> | null | undefined
 // The lifter's bands and the unit the sets are in, for counting what bands add (see workoutVolume).
 export type BandCount = { list: unknown[]; unit?: string }
 
-export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0, bands = null }: { warmups?: boolean; bodyweight?: number; bands?: BandCount | null } = {}): number {
+export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0, bands = null, partials = false }: { warmups?: boolean; bodyweight?: number; bands?: BandCount | null; partials?: boolean } = {}): number {
   let v = 0
   // Count each completed limb at its own load, including drops. A rest-pause side's r already
   // includes its bursts. Unchecked limbs and warm-ups contribute no volume.
@@ -47,11 +48,11 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
       const band = bands && reps ? Number(setBandLoad(s, bands.unit, bands.list)) || 0 : 0
       if (body && reps) {
         v += body.assisted
-          ? completedVolumeOf(withLoad(s, x => Math.max(0, own - x - band)))
-          : completedVolumeOf(s) * f + completedVolumeOf(withLoad(s, () => own + band))
+          ? completedVolumeOf(withLoad(s, x => Math.max(0, own - x - band)), { partials })
+          : completedVolumeOf(s, { partials }) * f + completedVolumeOf(withLoad(s, () => own + band), { partials })
       } else {
-        v += completedVolumeOf(s) * f
-        if (band > 0 && !helped) v += completedVolumeOf(withLoad(s, () => band))
+        v += completedVolumeOf(s, { partials }) * f
+        if (band > 0 && !helped) v += completedVolumeOf(withLoad(s, () => band), { partials })
       }
     })
   })
@@ -72,6 +73,21 @@ export { countsBodyweight }
 // work sets only whatever it says, so the switch only changes what screens show and can be
 // flipped back without rewriting a single workout.
 export const countsWarmups = (S: State | null | undefined): boolean => S?.volumeWarmups === true
+// Settings → Workout → "Partial reps" (lengthened partials): off / fold / open. Off is the
+// default and also what an Effort per set of Off reads as, since partials only follow a set taken
+// to failure and that is judged by the effort scale. 'fold' counts them and lets a finished
+// exercise fold as usual; 'open' counts them and keeps the last exercise open (no fold, no
+// scroll on, no finish sheet) so a late addition is easy. Anything else reads as off.
+export type PartialsMode = 'off' | 'fold' | 'open'
+export const PARTIALS_MODES: readonly PartialsMode[] = Object.freeze(['off', 'fold', 'open'] as const)
+export const partialsModeOf = (S: Partial<State> | null | undefined): PartialsMode => {
+  if (effortOf(S) === 'none') return 'off'
+  return S?.partials === 'fold' || S?.partials === 'open' ? S.partials : 'off'
+}
+// Partials add load x partial reps x 0.2 (workout-model partialVolumeOf) to the volume screens
+// show whenever the feature is on. The saved `vol` never includes them, so switching it off again
+// loses nothing; the recovery map reads the rows' own partials either way.
+export const countsPartials = (S: Partial<State> | null | undefined): boolean => partialsModeOf(S) !== 'off'
 // What sessionVolume counts bands with: the profile's bands in the profile's unit (sets are stored
 // in it). Null without any bands, so a profile that never set one up counts exactly as before.
 export function bandCountOf(S: State | null | undefined): BandCount | null {
@@ -85,7 +101,7 @@ export function bandCountOf(S: State | null | undefined): BandCount | null {
 export function sessionVolume(w: WorkoutLike, S: State | null | undefined): number {
   if (Array.isArray(w?.entries)) {
     const bodyweight = countsBodyweight(S) ? bodyweightFor(w, S) : 0
-    return Math.max(0, Number(workoutVolume(w, { warmups: countsWarmups(S), bodyweight, bands: bandCountOf(S) })) || 0)
+    return Math.max(0, Number(workoutVolume(w, { warmups: countsWarmups(S), bodyweight, bands: bandCountOf(S), partials: countsPartials(S) })) || 0)
   }
   const v = Number(w?.vol)
   return Number.isFinite(v) ? Math.max(0, v) : 0

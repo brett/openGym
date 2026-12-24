@@ -44,6 +44,9 @@ export interface SetRow {
   rir?: number | null
   rpe?: number | null
   failure?: boolean
+  /** Lengthened partial reps after a set taken to failure (lib/workout-model.ts partialsOf); on a
+   *  per-side row each side carries its own. Written only when above zero; never in `r` or volume. */
+  lp?: number
   /** A per-side (unilateral) row's two limbs (lib/workout-model.ts isSideSet). */
   sides?: { L?: SetRow | null; R?: SetRow | null } | null
   /** Cardio: minutes, and the speed in km/h (lib/speed.js). */
@@ -207,5 +210,7 @@ export interface State {
   warmupEffort?: boolean
   /** Count warm-ups in volume (#719). */
   volumeWarmups?: boolean
+  /** Settings → Workout → Partial reps: 'off' (default), 'fold' or 'open' (lib/history/volume.ts partialsModeOf). */
+  partials?: string
   [key: string]: unknown
 }

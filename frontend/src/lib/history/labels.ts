@@ -5,7 +5,7 @@ import { fmtSpeed } from '../speed.js'
 import { fmtDist, fmtPace } from '../distance.js'
 import { setBandsOf, bandText } from '../bands.js'
 import { hasIncline, hasLevel } from '../incline.js'
-import { isFailureSet, isSideSet, isWarmupRow, dropsOf, clustersOf } from '../workout-model.ts'
+import { isFailureSet, partialsOf, sidePartialsOf, isSideSet, isWarmupRow, dropsOf, clustersOf } from '../workout-model.ts'
 import { backoffStepOf, backoffWeights, backoffPctOf, backoffPctAt, backoffRepsOf } from '../backoff.js'
 import { dbLoadOf, bellsIn } from '../dumbbells.ts'
 // i18n-core, not i18n: this file is imported by mcp/, which is plain Node with no Vite and no
@@ -61,7 +61,9 @@ function setLabelText(id: string | undefined, s: SetRow, cfg?: ExerciseCfg | nul
   if (mode === 'cardio') return `${s.min || 0} min @ ${fmtSpeed(s.speed || 0, speedUnit)}` + (hasIncline(s) ? ' · ' + t('{0}% incline', fmtNum(Number(s.incline))) : '') + (hasLevel(s) ? ' · ' + t('Level {0}', fmtNum(Number(s.level))) : '')
   // A set taken to failure carries its "F" behind the numbers, the mark lifting logs use for it;
   // the history, the text export and the set menu all read it from here.
-  const fail = isFailureSet(s) ? ' ' + t('F') : ''
+  // Lengthened partials follow it ("F+4"): they only exist after failure, so they ride on the mark.
+  const lp = partialsOf(s)
+  const fail = isFailureSet(s) || lp ? ' ' + t('F') + (lp ? '+' + lp : '') : ''
   // Hold each rep (lib/rep-hold.ts): " · hold 5 s" after a rep set done with one, the set's own
   // or the plan's it was logged under. A warm-up is not held; a set without a hold reads as before.
   const hold = mode === 'reps' && !isWarmupRow(s) ? holdTail(repHoldOf(cfg, s)) : ''
@@ -95,7 +97,9 @@ function setLabelText(id: string | undefined, s: SetRow, cfg?: ExerciseCfg | nul
     const partial = s.sides.L.done !== s.sides.R.done
     return (['L', 'R'] as const).map(key => {
       const side = s.sides[key]
-      return `${t(key)} ${partial && !side.done ? '–' : oneSide(side) + effortTail(side)}`
+      // A side's partials ride on its own numbers ("L 38×6 F+2 (RIR 0)"), counted on that side.
+      const lp = sidePartialsOf(s, key)
+      return `${t(key)} ${partial && !side.done ? '–' : oneSide(side) + (lp ? ' ' + t('F') + '+' + lp : '') + effortTail(side)}`
     }).join(' · ') + (setBandsOf(s).length ? ' · ' + bandText(setBandsOf(s)) : '') + fail + hold
   }
   // Bands (lib/bands.js, Reddit): "15 × Red + Yellow", or "20×15 + Red" with a weight as well.

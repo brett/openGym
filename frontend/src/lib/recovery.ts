@@ -1,7 +1,7 @@
 import { EXIDX, isAssisted } from './exercises.ts'
 import { modeOf, workoutAt } from './history.ts'
 import { MUSCLES, musclesOf } from './muscles.ts'
-import { isWarmupRow, dropsOf, isSideSet } from './workout-model.ts'
+import { isWarmupRow, dropsOf, isSideSet, partialSetsOf } from './workout-model.ts'
 import { estimate1RM, REP_CAP } from './onerm.ts'
 import { rirOf, HARD_RIR } from './effort.ts'
 import type { Entry, Millis, SetRow, Workout } from '../types/model.ts'
@@ -282,8 +282,12 @@ function sessionEffSets(workout: Workout, anchors: Map<string, number> | undefin
     const durationScale = mode === 'cardio' && Number.isFinite(minutes)
       ? Math.max(0, minutes) / CARDIO_MINUTES_PER_SET
       : 1
+    // Lengthened partials follow failure in the same set: real extra fatigue even though they
+    // are not counted as volume, at PARTIAL_REP_WEIGHT per partial rep against the set's reps
+    // (workout-model partialSetsOf; drops carry none).
+    const extra = row === set ? partialSetsOf(set) : 0
     for (const [slug, weight] of Object.entries(weights)) {
-      if (Object.prototype.hasOwnProperty.call(MUSCLES_BY_SLUG, slug)) sums[slug]! += count * durationScale * weight
+      if (Object.prototype.hasOwnProperty.call(MUSCLES_BY_SLUG, slug)) sums[slug]! += (count + extra) * durationScale * weight
     }
   }
   for (const entry of workout?.entries || []) {
