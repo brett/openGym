@@ -384,6 +384,17 @@ export function partialsLost(before: unknown, after: unknown): boolean {
   }
   return Number(was.lp) > 0 && !(Number(now.lp) > 0)
 }
+/**
+ * After a rating written on a per-side row as a whole (Focus rates the row, not a side): one short
+ * of failure ends both sides' partials, as the same rating on each side would. Only for that
+ * write: a row's own rating otherwise mirrors its sides (syncSideAggregate) and settlePartials
+ * judges each side by its own. Anything else goes through settlePartials.
+ */
+export function settleRowRatedPartials<T>(set: T): T | SetRow {
+  const row = objectOf(set)
+  if (!isSideSet(row) || !partialsRefused(row) || !hasStoredPartials(row)) return settlePartials(set)
+  return setSidePartials(setSidePartials(row, 'L', 0), 'R', 0)
+}
 /** Sets one side's partial count (0 or less clears it). Like withPartials, the row is not marked. */
 export function setSidePartials(row: unknown, side: string, count: unknown): SetRow {
   const n = Math.floor(Number(count))

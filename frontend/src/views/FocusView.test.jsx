@@ -330,3 +330,48 @@ describe('Focus workout view: the Partial reps setting', () => {
     expect(partialsItem().textContent).toMatch(/Needs a set taken to failure/)
   })
 })
+
+// Per-side partials in Focus: each side gets its own "+ Partials" once it is done, as in the list,
+// and a row rating short of failure (Focus rates the row) takes both sides' partials with it.
+describe('Focus workout view: per-side partials', () => {
+  const sideEntry = (L, R, row = {}) => ({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: false, failure: true, ...row, sides: { L: { w: 95, r: 5, done: true, ...L }, R: { w: 95, r: 5, done: false, ...R } } }] })
+  const stored = () => useStore.getState().S.active.entries[0].sets[0]
+  const renderSheet = () => {
+    const sheet = useUI.getState().sheets.at(-1)
+    sheetContainer = document.createElement('div')
+    document.body.appendChild(sheetContainer)
+    sheetRoot = createRoot(sheetContainer)
+    act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
+    return sheetContainer
+  }
+  const chip = side => [...container.querySelectorAll(`[data-focus-side="${side}"] button`)].find(b => /Partials/.test(b.textContent))
+
+  it('offers a side its own partials once that side is done, and stores them on the side', () => {
+    mount(sideEntry({}, {}), { effort: 'rir', partials: 'fold' })
+    expect(chip('R')).toBeUndefined()
+    act(() => chip('L').click())
+    const sheet = renderSheet()
+    const inc = sheet.querySelector('button[aria-label="Increase"]')
+    act(() => inc.click()); act(() => inc.click())
+    act(() => [...sheet.querySelectorAll('button')].find(b => b.textContent === 'Done').click())
+    expect(stored().sides.L.lp).toBe(2)
+    expect(stored().sides.R.lp).toBeUndefined()
+  })
+
+  it('has no side chip while Partial reps is Off', () => {
+    mount(sideEntry({}, {}), { effort: 'rir' })
+    expect(chip('L')).toBeUndefined()
+  })
+
+  it('a row rating short of failure clears both sides\' partials and says so', () => {
+    mount(sideEntry({ lp: 3 }, { lp: 2 }), { effort: 'rir', partials: 'fold' })
+    act(() => container.querySelector('button.focus-effort').click())
+    const sheet = renderSheet()
+    const two = [...sheet.querySelectorAll('.menu-item')].find(el => el.querySelector('.effpick-n')?.textContent === '2')
+    act(() => two.click())
+    expect(stored().sides.L.lp).toBeUndefined()
+    expect(stored().sides.R.lp).toBeUndefined()
+    expect(useUI.getState().toastMsg).toMatch(/^Partials removed/)
+  })
+})
+

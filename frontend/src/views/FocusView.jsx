@@ -15,7 +15,7 @@ import { progressionGuidance } from '../lib/progression-copy.js'
 import {
   addCluster, addDrop, addSideCluster, addSideDrop, clustersOf, dropsOf, isClusterSet,
   isFailureSet, isSideSet, isWarmupRow, nextBurstReps, toggleFailure, nextDropWeight, setClusterAt,
-  setDropAt, setSideClusterAt, setSideDropAt, setSideField, partialsOf, partialsTotalOf, partialsLost, partialsAllowed, settlePartials, withPartials,
+  setDropAt, setSideClusterAt, setSideDropAt, setSideField, partialsOf, partialsTotalOf, sidePartialsAllowed, sidePartialsOf, setSidePartials, partialsLost, partialsAllowed, settlePartials, withPartials,
 } from '../lib/workout-model.ts'
 import { weightIncrement, stepWeight } from '../lib/progression.ts'
 import { speedUnitOf, toSpeed, fromSpeed } from '../lib/speed.js'
@@ -200,6 +200,17 @@ export default function FocusView({
   const drops = set ? (dropsOf(set).length ? dropsOf(set) : Array.isArray(set.drops) ? set.drops : []) : []
   const bursts = set ? (clustersOf(set).length ? clustersOf(set) : Array.isArray(set.clusters) ? set.clusters : []) : []
 
+  // A side's own partials, once that side is done (the list's "+ Partials" under each side).
+  const sidePartials = side => {
+    if (partialsModeOf(S) === 'off' || mode !== 'reps' || isWarmupRow(set) || !set.sides[side]?.done) return null
+    const ok = sidePartialsAllowed(set, side)
+    const n = sidePartialsOf(set, side)
+    const open = () => ok
+      ? partialsPickerSheet(n, value => onMutateSet(setIdx, row => setSidePartials(row, side, value)))
+      : useUI.getState().toast(t('Partials only follow a set taken to failure. Mark it as failure, or rate it RIR 0 (RPE 10), first.'))
+    return <button className="chip add" aria-disabled={!ok || undefined} style={!ok ? { opacity: 0.45 } : undefined}
+      onClick={open}><Icon name="arrowDown" />{n ? t('Partials: {0}', n) : t('+ Partials')}</button>
+  }
   const sideFields = side => {
     const sideSet = set.sides[side]
     const change = (field, value) => onMutateSet(setIdx, row => setSideField(row, side, field, value))
@@ -231,6 +242,7 @@ export default function FocusView({
             onChange={value => onMutateSet(setIdx, row => setSideClusterAt(row, side, index, value))} />
           <span className="dim small">{burst.restSec}s</span>
         </div>)}
+        {sidePartials(side)}
       </div>
     </section>
   }
