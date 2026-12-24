@@ -657,6 +657,13 @@ describe('Settings → Workout → Partial reps', () => {
     expect(marks()).toEqual([])
   })
 
+  it('two taps before a re-render are two partials', async () => {
+    await mount([exercise('pr-k', [true])], 0, on('fold'))
+    const b = plus(steppers()[0])
+    await act(async () => { b.dispatchEvent(new dom.Event('click', { bubbles: true })); b.dispatchEvent(new dom.Event('click', { bubbles: true })) })
+    expect(set(0).lp).toBe(2)
+  })
+
   it('goes in before the set is ticked, like the reps', async () => {
     await mount([exercise('pr-e', [false])], 0, on('fold'))
     await click(plus(steppers()[0]))

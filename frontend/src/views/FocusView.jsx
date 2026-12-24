@@ -205,8 +205,12 @@ export default function FocusView({
   // that side alone. Unlike the reps it stays open once the set is done, so partials counted after
   // racking the weight still go in; only a set further down the list waits its turn (locked).
   const partialsOn = !!set && partialsModeOf(S) !== 'off' && mode === 'reps' && !isWarmupRow(set)
+  const countOf = (row, side) => side ? sidePartialsOf(row, side) : partialsOf(row)
+  // A tap steps from the row in the store, not the last render's value, so two quick taps are two
+  // partials (as Workout.jsx's partialsRow does through liveRow).
+  const liveCount = side => countOf(useStore.getState().S.active?.entries?.[entryIdx]?.sets?.[setIdx] || set, side)
   const partialsStepper = side => partialsOn && <Stepper label={t('Partials')} ariaLabel="partials" step={1} decimal={false} disabled={locked}
-    value={side ? sidePartialsOf(set, side) : partialsOf(set)}
+    value={countOf(set, side)} onStep={(_v, _step, dir) => liveCount(side) + dir}
     onChange={value => onMutateSet(setIdx, row => side ? setSidePartials(row, side, value) : withPartials(row, value))} />
   const sideFields = side => {
     const sideSet = set.sides[side]

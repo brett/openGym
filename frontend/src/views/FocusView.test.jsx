@@ -329,6 +329,19 @@ describe('Focus workout view: the Partial reps stepper', () => {
     expect('lp' in stored()).toBe(false)
   })
 
+  it('two taps before a re-render are two partials, on a straight set and on each side', () => {
+    mount(entry({}), { effort: 'none', partials: 'fold' })
+    const b = inc()
+    act(() => { b.click(); b.click() })
+    expect(stored().lp).toBe(2)
+    act(() => root.unmount()); container.remove()
+    mount({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: false, sides: { L: { w: 95, r: 5, done: false }, R: { w: 95, r: 5, done: false } } }] }, { effort: 'none', partials: 'fold' })
+    const l = container.querySelector('[data-focus-side="L"] button[aria-label="Increase partials"]')
+    act(() => { l.click(); l.click(); l.click() })
+    expect(stored().sides.L.lp).toBe(3)
+    expect(stored().sides.R.lp).toBeUndefined()
+  })
+
   it('a set rated short of failure takes them and keeps its rating', () => {
     mount(entry({ rir: 3 }), { effort: 'rir', partials: 'fold' })
     act(() => inc().click())
