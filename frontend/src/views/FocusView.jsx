@@ -350,7 +350,7 @@ export default function FocusView({
         <button className="iconbtn" aria-label={t('Details')} onClick={() => exerciseDetailSheet(ex)}><Icon name="info" /></button>
         {set && isWarmupRow(set) && <Glyph icon="flame" emoji="🔥" className="focus-warmup" label={t('Warm-up')} />}
         {set && (isFailureSet(set) || partialsTotalOf(set) > 0) && <span className="focus-failure" role="img"
-          aria-label={partialsTotalOf(set) > 0 ? t('Taken to failure, {0} partial reps', partialsTotalOf(set)) : t('Taken to failure')}>{t('F')}{partialsOf(set) ? '+' + partialsOf(set) : ''}</span>}
+          aria-label={partialsTotalOf(set) > 0 ? t('Taken to failure, {0} partial reps', partialsTotalOf(set)) : t('Taken to failure')}>{t('F')}{partialsTotalOf(set) > 0 ? '+' + partialsTotalOf(set) : ''}</span>}
         <button className="iconbtn" aria-label={t('More')} onClick={openExerciseMenu}><Icon name="more" /></button>
       </header>
 

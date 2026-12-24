@@ -313,6 +313,14 @@ describe('Focus workout view: the Partial reps setting', () => {
     expect(partialsItem()).toBeUndefined()
   })
 
+  it('a per-side set shows both sides\' partials on its F badge, as it says them', () => {
+    const sides = { L: { w: 95, r: 5, done: true, lp: 2 }, R: { w: 95, r: 5, done: true, lp: 3 } }
+    mount({ id: SQUAT, target: { sets: 1, reps: 10, weight: 95 }, sets: [{ w: 95, r: 10, done: true, failure: true, sides }] }, { effort: 'rir', partials: 'fold' })
+    const badge = container.querySelector('.focus-failure')
+    expect(badge.getAttribute('aria-label')).toBe('Taken to failure, 5 partial reps')
+    expect(badge.textContent).toBe('F+5')
+  })
+
   it.each(['fold', 'open'])('%s: offers it on a done set, saying what a set still needs', mode => {
     mount(entry({ failure: true }), { effort: 'rir', partials: mode })
     expect(partialsItem().textContent).toMatch(/After failure, no rest/)

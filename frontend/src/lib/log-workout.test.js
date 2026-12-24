@@ -138,6 +138,8 @@ describe('the numbers', () => {
     expect(build(profile(), sets({ reps: 8, weight: 100, warmup: true, lengthenedPartials: 3 })).problems).toBeDefined()
     expect(build(profile(), sets({ reps: 8, weight: 100, lengthenedPartials: 0 })).problems).toBeDefined()
     expect(build(profile(), { date: TODAY, exercises: [{ exercise: '0463', sets: [{ seconds: 30, lengthenedPartials: 3 }] }] }).problems).toBeDefined()
+    // Cardio has no reps to add partials to: refused, never dropped in silence.
+    expect(build(profile(), { date: TODAY, exercises: [{ exercise: 'treadmill', sets: [{ minutes: 10, lengthenedPartials: 4 }] }] }).problems).toBeDefined()
   })
 
   it('a set with nothing measured, a mix of reps and seconds, or half a rep is refused, all at once', () => {

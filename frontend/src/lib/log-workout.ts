@@ -298,6 +298,7 @@ function cardioRows(sets: LoggedSetInput[], at: string, ex: unknown, speedUnit: 
     const where = `${at}.sets[${j}]`
     for (const k of ['reps', 'seconds', 'weight', 'rir']) if (s?.[k] != null) { problems.push({ field: where, problem: `a cardio set is minutes (and speed or distance), not ${k}` }); return }
     if (s?.warmup === true || s?.failure === true) { problems.push({ field: where, problem: 'a cardio set is not a warm-up or taken to failure' }); return }
+    if (s?.lengthenedPartials != null) { problems.push({ field: where + '.lengthenedPartials', problem: 'lengthened partials are counted on rep sets only' }); return }
     const min = num(s?.minutes)
     if (!Number.isInteger(min) || min! < 1 || min! > LOG_LIMITS.maxCardioMin) { problems.push({ field: where + '.minutes', problem: `whole minutes, 1–${LOG_LIMITS.maxCardioMin}` }); return }
     if (s.speed != null && s.distance != null) { problems.push({ field: where, problem: 'give the speed or the distance, not both' }); return }
