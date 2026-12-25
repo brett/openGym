@@ -1,14 +1,14 @@
 import { TempoTag, tempoGuideSheet, RepHoldTag, repHoldGuideSheet } from '../components/Tempo.jsx'
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, guideReps } from '../lib/tempo.js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { exOr } from '../lib/exercises.ts'
 import { clampIncline, INCLINE_MAX, INCLINE_STEP, clampLevel, LEVEL_MAX, cardioCol } from '../lib/incline.js'
 import { exerciseNameClass, exerciseNameFor, t, tn } from '../lib/i18n.js'
 import { fmtDate, fmtNum, fmtPlate, exerciseNameText, capFirst } from '../lib/format.ts'
-import { EFFORT, effortOf, warmupEffortOn, modeOf, partialsModeOf } from '../lib/history.ts'
+import { EFFORT, effortOf, warmupEffortOn, modeOf, partialsModeOf, isBw } from '../lib/history.ts'
 import { lastEntryFor, pinnedNoteFor, entryPlan } from '../lib/history.ts'
 import { effortColor, rirOf } from '../lib/effort.ts'
 import { progressionGuidance } from '../lib/progression-copy.js'
@@ -28,7 +28,7 @@ import { sessionGymView } from '../lib/gym-inventory.ts'
 import { exView } from '../lib/ex-unit.js'
 import Icon from '../components/Icon.jsx'
 import { BandChips } from '../components/Bands.jsx'
-import { usesBands, setBandsOf, toggleSetBand } from '../lib/bands.js'
+import { usesBands, setBandsOf, toggleSetBand, anyLoadIn } from '../lib/bands.js'
 import Glyph from '../components/Glyph.jsx'
 import { Button, Stepper } from '../components/ui.jsx'
 import './FocusView.css'
@@ -197,6 +197,30 @@ export default function FocusView({
     })
     onSelectEntry(item.entryIdx)
   }
+  // A band exercise's load is a vest or a held weight on top of the bands, so it folds behind one
+  // "+ Extra weight" until a set has some, as in the list (Workout.jsx bandExtra). Opened stays open
+  // for the entry, keyed like the set pointers so a moved or removed entry does not inherit it.
+  const bandsHere = mode === 'reps' && usesBands(S, entry.id, entry.target)
+  const bandExtra = bandsHere && isBw({ ...(entry.target || {}), id: entry.id })
+  const [extraState, setExtraState] = useState(() => ({ epoch: pointerEpoch, open: new Set() }))
+  const extraOpen = extraState.epoch === pointerEpoch && extraState.open.has(entryIdx)
+  const openExtra = () => setExtraState(current => {
+    const open = new Set(current.epoch === pointerEpoch ? current.open : [])
+    open.add(entryIdx)
+    return { epoch: pointerEpoch, open }
+  })
+  const loaded = bandExtra && anyLoadIn(sets)
+  useEffect(() => { if (loaded && !extraOpen) openExtra() }, [loaded, extraOpen])
+  const hideLoad = bandExtra && !loaded && !extraOpen
+  const loadLabel = bandExtra ? t('Extra ({0})', S.unit) : t('Load ({0})', S.unit)
+  // The "+" leaves as the field arrives where it stood: focus goes to the field.
+  const extraFocus = useRef(false)
+  const setRef = useRef(null)
+  useEffect(() => {
+    if (!extraOpen || !extraFocus.current) return
+    extraFocus.current = false
+    setRef.current?.querySelector('input[aria-label="load"]')?.focus()
+  }, [extraOpen])
   const drops = set ? (dropsOf(set).length ? dropsOf(set) : Array.isArray(set.drops) ? set.drops : []) : []
   const bursts = set ? (clustersOf(set).length ? clustersOf(set) : Array.isArray(set.clusters) ? set.clusters : []) : []
 
@@ -225,8 +249,8 @@ export default function FocusView({
           onClick={() => onToggleSide(setIdx, side,
             !sideSet.done && (set.sides.L.done || set.sides.R.done) ? onProgress : undefined)}><Icon name="check" /></button>
       </div>
-      <Stepper label={t('Load ({0})', S.unit)} ariaLabel="load" value={sideSet.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly || sideSet.done}
-        onChange={value => change('w', value)} />
+      {!hideLoad && <Stepper label={loadLabel} ariaLabel="load" value={sideSet.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly || sideSet.done}
+        onChange={value => change('w', value)} />}
       <Stepper label={t('Reps')} ariaLabel="reps" value={sideSet.r || 0} step={1} decimal={false} disabled={readOnly || sideSet.done}
         onChange={value => change('r', value)} />
       {partialsStepper(side)}
@@ -377,7 +401,9 @@ export default function FocusView({
       {locked && <p className="focus-lock-note" role="status">{t('Complete set {0} to edit this one.', firstOpenSet + 1)}</p>}
 
       {set ? <>
-        <div data-testid="focus-set" data-tour="set" className={'focus-set' + (set.done ? ' complete' : '') + (locked ? ' locked' : '')}>
+        <div ref={setRef} data-testid="focus-set" data-tour="set" className={'focus-set' + (set.done ? ' complete' : '') + (locked ? ' locked' : '')}>
+        {hideLoad && <button type="button" className="chip add focus-extra-weight" onClick={() => { extraFocus.current = true; openExtra() }}>
+          <Icon name="plate" />{t('+ Extra weight')}</button>}
         {isSideSet(set) ? <div className="focus-sides">{sideFields('L')}{sideFields('R')}</div> : <>
           {mode === 'cardio' ? <>
             <Stepper label={t('Duration (min)')} ariaLabel="duration" value={set.min || 0} step={1} decimal={false} disabled={readOnly}
@@ -393,8 +419,8 @@ export default function FocusView({
             {cardioCol(ex, entry.sets) === 'level' && <Stepper label={t('Level')} ariaLabel="level" value={set.level || 0} step={1} decimal={false} max={LEVEL_MAX} disabled={readOnly}
               onChange={value => onField(setIdx, 'level', clampLevel(value))} />}
           </> : <>
-            <Stepper label={t('Load ({0})', S.unit)} ariaLabel="load" value={set.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly}
-              onChange={value => onField(setIdx, 'w', value)} />
+            {!hideLoad && <Stepper label={loadLabel} ariaLabel="load" value={set.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly}
+              onChange={value => onField(setIdx, 'w', value)} />}
           {mode === 'time' ? <div className="focus-timed">
             <strong>{t('{0}s hold', set.sec || entry.target?.sec || 45)}</strong>
             <Button icon="play" aria-label={t('Start set')} disabled={readOnly || busy}
@@ -423,7 +449,7 @@ export default function FocusView({
           </div>)}
         </div>
         {/* The bands this set is done with, as on the list (TestFlight 11-08: missing here). */}
-        {mode === 'reps' && usesBands(S, entry.id, entry.target) && <BandChips className="focus-bands" value={setBandsOf(set)}
+        {bandsHere && <BandChips className="focus-bands" value={setBandsOf(set)}
           label={t('Bands for set {0}', setIdx + 1)} onToggle={id => { if (!locked) onMutateSet(setIdx, row => toggleSetBand(row, id)) }} />}
         {mode === 'reps' && effortField && (warmupEffortOn(S) || !isWarmupRow(set)) && <button className={'effcell focus-effort' + (effortValue == null ? ' is-empty' : '')}
           style={effortTint ? { color: effortTint, borderColor: effortTint, background: `color-mix(in srgb, ${effortTint} 20%, var(--surface-2))` } : undefined}

@@ -6090,4 +6090,7 @@ export default {
   "Hold each rep (s)": "החזקה בכל חזרה (ש׳)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "כל חזרה: לתנוחה, החזק {0} ש׳, חזרה למנוחה. באימון מדריך סופר בשבילך.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "לשיקום ולעבודה מבוקרת: עצור בתנוחה בכל חזרה. 0 זה כבוי.",
+  "Extra ({0})": "תוספת ({0})",
+  "+ Extra weight": "+ משקל נוסף",
+  "A vest or a held weight. The bands are picked per set.": "אפוד או משקל ביד. הגומיות נבחרות לכל סט.",
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanBands, starterBands, setBandsOf, toggleSetBand, withSetBands, bandText, bandResistanceKg, bandRank, nextBandsUp, usesBands, withBandEx, bandsCell, bandsFromCell, newBandId, MAX_SET_BANDS, cleanBand, bandLabel, bandColourName, BAND_PALETTE } from './bands.js'
+import { cleanBands, starterBands, setBandsOf, toggleSetBand, withSetBands, bandText, bandResistanceKg, bandRank, nextBandsUp, usesBands, anyLoadIn, withBandEx, bandsCell, bandsFromCell, newBandId, MAX_SET_BANDS, cleanBand, bandLabel, bandColourName, BAND_PALETTE } from './bands.js'
 import { _setLangState } from './i18n-core.ts'
 import de from '../locales/de.js'
 
@@ -120,5 +120,14 @@ describe('bandColourName', () => {
   it('in the app\'s language', () => {
     _setLangState('de', de)
     try { expect(bandColourName('#f5a3a3')).toBe('Rot (hell)') } finally { _setLangState('en', {}) }
+  })
+})
+
+describe('weight on a band exercise', () => {
+  it('reads a set\'s weight and a side\'s, and nothing from bare rows', () => {
+    expect(anyLoadIn([{ w: 0, r: 10 }, { r: 8 }])).toBe(false)
+    expect(anyLoadIn([{ w: 0, r: 10 }, { w: 5, r: 8 }])).toBe(true)
+    expect(anyLoadIn([{ w: 0, sides: { L: { w: 0 }, R: { w: 2.5 } } }])).toBe(true)
+    expect(anyLoadIn(undefined)).toBe(false)
   })
 })

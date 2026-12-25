@@ -6183,4 +6183,7 @@ export default {
   "Hold each rep (s)": "Maintien par répétition (s)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "À chaque répétition : en position, tenir {0} s, retour au repos. Pendant la séance, un guide compte pour toi.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Pour la rééducation et le travail contrôlé : tiens la position à chaque répétition. 0 = désactivé.",
+  "Extra ({0})": "Supplément ({0})",
+  "+ Extra weight": "+ Poids supplémentaire",
+  "A vest or a held weight. The bands are picked per set.": "Un gilet ou un poids tenu en main. Les élastiques se choisissent à chaque série.",
 }

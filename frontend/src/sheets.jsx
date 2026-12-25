@@ -2852,6 +2852,19 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
   const bandsByEq = usesBands({}, ex.id)
   const bandsOn = mode === 'reps' && usesBands(live, ex.id)
   const setBandsOn = on => update(s => { s.bandEx = withBandEx(s.bandEx, ex.id, on, bandsByEq) })
+  // A band exercise's planned weight is a vest or a held plate on top of the bands, so at 0 it folds
+  // behind "+ Extra weight", as in the workout (Workout.jsx bandExtra). Once shown it stays while the
+  // sheet is open, so stepping back to 0 does not take the stepper away mid-tap.
+  const bandExtra = bw && bandsOn
+  const [extraOpen, setExtraOpen] = useState(() => c.weight > 0)
+  const extraShown = !bandExtra || extraOpen || c.weight > 0
+  const extraRef = useRef(null)
+  const extraFocus = useRef(false)
+  useEffect(() => {
+    if (!extraOpen || !extraFocus.current) return
+    extraFocus.current = false
+    extraRef.current?.querySelector('input')?.focus()
+  }, [extraOpen])
   // What a warm-up rests without one of its own, for its wheel to open on (#735): the profile's,
   // else the work sets' (lib/supersetFlow.js warmupRestSecFor).
   const warmApplies = warmAll !== null ? warmAll : ownExerciseRest(c) ?? st.restSec
@@ -3373,13 +3386,17 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     {/* A stepper is too wide to sit in a list row next to a label — it squeezes the text to
         one word per line — so added weight gets the same full-width treatment as sets and
         reps, with its explanation underneath. */}
-    {bw && <>
-      <div className="row cfgrow" style={{ marginBottom: 8 }}>
-        <Stepper label={t('Added ({0})', st.unit)} value={c.weight || 0} {...loadStepper}
-          onChange={v => setC(x => ({ ...x, weight: v }))} />
+    {bw && !extraShown && <div className="row cfgrow" style={{ marginBottom: 18 }}>
+      <button type="button" className="chip add cfg-extra-weight" onClick={() => { extraFocus.current = true; setExtraOpen(true) }}>
+        <Icon name="plate" />{t('+ Extra weight')}</button>
+    </div>}
+    {bw && extraShown && <>
+      <div ref={extraRef} className="row cfgrow" style={{ marginBottom: 8 }}>
+        <Stepper label={bandExtra ? t('Extra ({0})', st.unit) : t('Added ({0})', st.unit)} value={c.weight || 0} {...loadStepper}
+          onChange={v => { if (v > 0) setExtraOpen(true); setC(x => ({ ...x, weight: v })) }} />
       </div>
       <div className="small dim" style={{ marginBottom: 18 }}>
-        {t('For dips or pull-ups with a belt. Progression then follows the weight.')}
+        {bandExtra ? t('A vest or a held weight. The bands are picked per set.') : t('For dips or pull-ups with a belt. Progression then follows the weight.')}
       </div>
     </>}
     {/* The rep ceiling only means something when there is no load to add instead. */}

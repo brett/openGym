@@ -6149,4 +6149,7 @@ export default {
   "Hold each rep (s)": "Výdrž v každém opakování (s)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "Každé opakování: do pozice, výdrž {0} s, zpět do klidu. Při tréninku za tebe počítá průvodce.",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "Pro rehabilitaci a kontrolovaný pohyb: v každém opakování zůstaň v pozici. 0 je vypnuto.",
+  "Extra ({0})": "Navíc ({0})",
+  "+ Extra weight": "+ Závaží navíc",
+  "A vest or a held weight. The bands are picked per set.": "Vesta nebo závaží v ruce. Gumy se vybírají u každé série.",
 }

@@ -2233,6 +2233,9 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 .setextra .chip.add{display:inline-flex;align-items:center;gap:4px;color:var(--acc-ink)}
 .setextra .chip.add svg{width:13px;height:13px}
 .setextra .chip.add:disabled{opacity:.35}
+/* A band exercise's folded extra weight (Workout.jsx bandExtra, the exercise sheet): as quiet as "+ Drop". */
+.chip.cfg-extra-weight{display:inline-flex;align-items:center;gap:4px;color:var(--acc-ink)}
+.chip.cfg-extra-weight svg{width:13px;height:13px}
 /* why the next target is what it is (issue #17) */
 .progline{
   width:100%;display:flex;align-items:flex-start;gap:7px;margin:6px 0 2px;padding:0;

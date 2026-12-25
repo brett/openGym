@@ -98,7 +98,7 @@ import CardioEffortChip from '../components/CardioEffortChip.jsx'
 import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } from '../components/Tempo.jsx'
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
-import { usesBands, setBandsOf, toggleSetBand, bandsOf } from '../lib/bands.js'
+import { usesBands, setBandsOf, toggleSetBand, bandsOf, anyLoadIn } from '../lib/bands.js'
 import { BandChips } from '../components/Bands.jsx'
 import { isoDir } from '../lib/bidi.js'
 
@@ -482,6 +482,23 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   const perSide = mode === 'reps' && isPerSide(cfg)
   // Resistance bands per set (lib/bands.js): band equipment, or switched on in the exercise's settings.
   const bandsHere = mode === 'reps' && usesBands(S, entry.id, entry.target)
+  // On a band exercise the bands are the resistance, so its bodyweight load field (a vest or a held
+  // weight) folds behind one "+ Extra weight" until a set has some (Brett: it was a 0 kg field on
+  // every row). Once shown it stays for this card, so stepping back to 0 does not pull the field
+  // out from under the finger. A dip or a pull-up keeps its "Added" column as it always was.
+  const bandExtra = bw && bandsHere
+  const [extraOpen, setExtraOpen] = useState(false)
+  const loaded = bandExtra && anyLoadIn(entry.sets)
+  useEffect(() => { if (loaded) setExtraOpen(true) }, [loaded])
+  const hideLoad = bandExtra && !loaded && !extraOpen
+  // The "+" goes away as the column comes in: focus moves to the first set's new field, not to the page.
+  const extraFocus = useRef(false)
+  const cardRef = useRef(null)
+  useEffect(() => {
+    if (!extraOpen || !extraFocus.current) return
+    extraFocus.current = false
+    cardRef.current?.querySelector('.stp.w input')?.focus()
+  }, [extraOpen])
   const loadStep = mode === 'reps' ? weightIncrement(cfg, S.unit) : 2.5
   // With the dumbbells you own listed (issue #376), + and − walk from bell to bell — 9, 11, 13 —
   // instead of along the increment's grid; an off-list weight goes to the nearest bell that way.
@@ -492,7 +509,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // The weight column says what a dumbbell weight means when the exercise has said (#474): one
   // bell or both together. A one-arm exercise holds one bell, so its plain heading is already true.
   const bells = !bw && bellsIn(cfg) === 2 ? meaning : 'as'
-  const loadCol = { f: 'w', step: loadStep, dec: true, hd: bw ? t('Added ({0})', S.unit)
+  const loadCol = { f: 'w', step: loadStep, dec: true, hd: bandExtra ? t('Extra ({0})', S.unit) : bw ? t('Added ({0})', S.unit)
     : bells === 'each' ? t('Each ({0})', S.unit) : bells === 'total' ? t('Both ({0})', S.unit) : t('Weight ({0})', S.unit) }
   // The reps column is the total in every mode, unilateral included — the stepper walks in
   // twos there so the number you land on is one you can actually split evenly.
@@ -910,7 +927,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const sd = (s.sides && s.sides[side]) || { w: 0, r: 0, done: false }
     return <div className={'setrow side' + (sd.done ? ' done' : '') + (col3 ? ' eff3' : '')}>
       <span className="sidetag" aria-hidden="true">{side === 'L' ? t('L') : t('R')}</span>
-      {sideCell(s, sd, i, side, col1, 'w')}
+      {!hideLoad && sideCell(s, sd, i, side, col1, 'w')}
       {col2 && sideCell(s, sd, i, side, col2, 'r')}
       {col3 && sideEffortCell(s, sd, i, side, col3)}
       <Check checked={sd.done} label={doneSay(s, i, side)} onChange={() => onToggleSide(i, side)} />
@@ -992,7 +1009,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           Right are as wide as the longer of the two in every language and the inputs
           after them line up (#322). */}
       {sideTagOf(s) && <span className="tag acc nocap sidepill" data-l={t('Left')} data-r={t('Right')}><span className="full">{sideTagOf(s)}</span><span className="short" aria-hidden="true">{s.side === 'L' ? t('L') : t('R')}</span></span>}
-      {cell(s, i, col1, 'w')}
+      {!hideLoad && cell(s, i, col1, 'w')}
       {col2 && cell(s, i, col2, col2.dec ? 'r dec' : 'r')}
       {col3 && (col3.eff ? effortCell(s, i, col3) : cell(s, i, col3, 'r inc'))}
       {/* A timed set is started, not typed: the timer counts the hold down and checks the
@@ -1095,10 +1112,10 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     {/* The skill ladder (lib/ladders.js): the next rung, and one tap to put it in the routine. */}
     {plan?.kind === 'ladder' && plan.next && EXIDX[plan.next] && <LadderNext entry={entry} next={plan.next} />}
     </>}
-    <div className="card" style={{ marginTop: 12, marginBottom: 0 }}>
+    <div ref={cardRef} className="card" style={{ marginTop: 12, marginBottom: 0 }}>
       {/* the header carries the same eff3/timed sizing as the rows, or the labels drift off their
           columns; over L/R rows it also has to skip the side badge that sits in front of the weight cell */}
-      <div className={'sethead' + (col3 ? ' eff3' : '') + (timed ? ' timed' : '') + (perSide ? ' per-side' : '') + (wc.steppers ? '' : ' plain')}><span className="n-sp" /><span className="w-sp">{col1.hd}</span>{col2 && <span className={col2.dec ? 'r-sp dec' : 'r-sp'}>{cardio && !editing
+      <div className={'sethead' + (col3 ? ' eff3' : '') + (timed ? ' timed' : '') + (perSide ? ' per-side' : '') + (wc.steppers ? '' : ' plain')}><span className="n-sp" />{!hideLoad && <span className="w-sp">{col1.hd}</span>}{col2 && <span className={col2.dec ? 'r-sp dec' : 'r-sp'}>{cardio && !editing
         ? <button type="button" className="hd-swap" onClick={switchCardioBy} aria-label={byDist ? t('Log speed instead') : t('Log distance instead')}
           title={byDist ? t('Log speed instead') : t('Log distance instead')}>{col2.hd}<Icon name="swap" /></button>
         : col2.hd}</span>}{col3 && <span className={col3.eff ? 'eff-sp' : 'r-sp inc-sp'}>{col3.hd}</span>}{timed && <span className="ck-sp" />}<span className="ck-sp" /></div>
@@ -1195,6 +1212,10 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           </>}
         </div>
       })}
+      {hideLoad && <div className="setextra extra-weight">
+        <button type="button" className="chip add" aria-label={several ? inEx(t('+ Extra weight')) : undefined}
+          onClick={() => { extraFocus.current = true; setExtraOpen(true) }}><Icon name="plate" />{t('+ Extra weight')}</button>
+      </div>}
       <div style={{ height: 8 }} />
       {wc.setShortcuts ? <div className="row" style={{ flexWrap: 'wrap' }}>
         <Button className="wk-add" size="sm" icon="sunrise" aria-label={several ? inEx(t('Add warm-up set')) : undefined} onClick={onAddWarmup}>{t('Add warm-up set')}</Button>

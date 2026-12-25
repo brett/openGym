@@ -240,6 +240,16 @@ export function usesBands(S, exId, cfg = null) {
   return eq === 'band' || eq === 'resistance band'
 }
 
+/**
+ * Whether any row of an entry carries weight, a left/right set's sides included. On a band
+ * exercise the bands are the resistance, so its Extra weight field (a vest, a held plate) stays
+ * folded behind a "+" until a set has some.
+ */
+export function anyLoadIn(sets) {
+  return (Array.isArray(sets) ? sets : []).some(s => Number(s?.w) > 0
+    || Number(s?.sides?.L?.w) > 0 || Number(s?.sides?.R?.w) > 0)
+}
+
 /** S.bandEx with the lifter's choice for `exId`; the equipment's own default takes the key away. */
 export function withBandEx(map, exId, on, byDefault = false) {
   const out = { ...(isMap(map) ? map : {}) }

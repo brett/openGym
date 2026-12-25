@@ -6183,4 +6183,7 @@ export default {
   "Hold each rep (s)": "हर रेप में होल्ड (सेकंड)",
   "Every rep: into position, hold {0} s, back to rest. The workout has a guide that counts it.": "हर रेप: पोज़िशन में जाएँ, {0} सेकंड होल्ड करें, फिर आराम पर लौटें। वर्कआउट में गाइड आपके लिए गिनती करता है।",
   "For rehab and control work: stop in the position on every rep. 0 is off.": "रीहैब और नियंत्रित एक्सरसाइज़ के लिए: हर रेप में पोज़िशन में रुकें। 0 का मतलब बंद।",
+  "Extra ({0})": "अतिरिक्त ({0})",
+  "+ Extra weight": "+ अतिरिक्त वज़न",
+  "A vest or a held weight. The bands are picked per set.": "एक वेस्ट या हाथ में पकड़ा वज़न। बैंड हर सेट के लिए चुने जाते हैं।",
 }
