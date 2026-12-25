@@ -130,4 +130,10 @@ describe('weight on a band exercise', () => {
     expect(anyLoadIn([{ w: 0, sides: { L: { w: 0 }, R: { w: 2.5 } } }])).toBe(true)
     expect(anyLoadIn(undefined)).toBe(false)
   })
+
+  it('reads a drop\'s weight too, a side\'s drops included', () => {
+    expect(anyLoadIn([{ w: 0, r: 10, drops: [{ w: 0, r: 6 }] }])).toBe(false)
+    expect(anyLoadIn([{ w: 0, r: 10, drops: [{ w: 0, r: 6 }, { w: 2.5, r: 4 }] }])).toBe(true)
+    expect(anyLoadIn([{ w: 0, sides: { L: { w: 0 }, R: { w: 0, drops: [{ w: 1, r: 5 }] } } }])).toBe(true)
+  })
 })

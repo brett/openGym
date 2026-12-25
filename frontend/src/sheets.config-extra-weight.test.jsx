@@ -51,6 +51,16 @@ describe('exercise settings: extra weight on a band exercise', () => {
     expect(host.textContent).toContain('Extra (kg)')
   })
 
+  // The workout and Focus count a plan's bands (usesBands with the entry's target): so does the sheet.
+  it('counts a pull-up whose plan has bands as a band exercise, as the workout does', () => {
+    const pullup = EXDB.find(e => e.id === '0652')
+    const host = open(pullup, { sets: 3, reps: 8, weight: 0, mode: 'reps', bands: ['r'] })
+    expect(plus(host)).toBeTruthy()
+    expect(host.textContent).not.toContain('Added (kg)')
+    act(() => plus(host).click())
+    expect(host.textContent).toContain('Extra (kg)')
+  })
+
   it('leaves a dip with Added and the belt hint, as before', () => {
     const host = open(dip, { sets: 3, reps: 10, weight: 0, mode: 'reps' })
     expect(plus(host)).toBeUndefined()

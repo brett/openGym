@@ -241,13 +241,14 @@ export function usesBands(S, exId, cfg = null) {
 }
 
 /**
- * Whether any row of an entry carries weight, a left/right set's sides included. On a band
- * exercise the bands are the resistance, so its Extra weight field (a vest, a held plate) stays
- * folded behind a "+" until a set has some.
+ * Whether any row of an entry carries weight: a left/right set's sides and every drop (a straight
+ * set's or a side's) included. On a band exercise the bands are the resistance, so its Extra
+ * weight field (a vest, a held plate) stays folded behind a "+" until a set or a drop has some.
  */
 export function anyLoadIn(sets) {
-  return (Array.isArray(sets) ? sets : []).some(s => Number(s?.w) > 0
-    || Number(s?.sides?.L?.w) > 0 || Number(s?.sides?.R?.w) > 0)
+  const loaded = row => Number(row?.w) > 0
+    || (Array.isArray(row?.drops) && row.drops.some(d => Number(d?.w) > 0))
+  return (Array.isArray(sets) ? sets : []).some(s => loaded(s) || loaded(s?.sides?.L) || loaded(s?.sides?.R))
 }
 
 /** S.bandEx with the lifter's choice for `exId`; the equipment's own default takes the key away. */

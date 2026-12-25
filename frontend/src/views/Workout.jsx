@@ -219,7 +219,7 @@ function LadderNext ({ entry, next }) {
   </div>
 }
 
-function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy }) {
+function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy, extraOpen = false, onOpenExtra }) {
   // The block reads the state as its exercise sees it (lib/ex-unit.js): in the exercise's own
   // weight unit when it has one (#657), so its rows, steppers, plates, owned weights, "last time"
   // and records all speak that unit. Every change goes through inEntryUnit or the parent's
@@ -486,10 +486,12 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // weight) folds behind one "+ Extra weight" until a set has some (Brett: it was a 0 kg field on
   // every row). Once shown it stays for this card, so stepping back to 0 does not pull the field
   // out from under the finger. A dip or a pull-up keeps its "Added" column as it always was.
+  // Whether it is shown lives in Workout, keyed by the exercise's occurrence (extraOpen,
+  // onOpenExtra): one block is reused for whatever entry Cards mode lands on, and a swiped-in
+  // preview is a block of its own, so state here would follow the block, not the exercise.
   const bandExtra = bw && bandsHere
-  const [extraOpen, setExtraOpen] = useState(false)
   const loaded = bandExtra && anyLoadIn(entry.sets)
-  useEffect(() => { if (loaded) setExtraOpen(true) }, [loaded])
+  useEffect(() => { if (loaded && !extraOpen) onOpenExtra?.() }, [loaded, extraOpen])
   const hideLoad = bandExtra && !loaded && !extraOpen
   // The "+" goes away as the column comes in: focus moves to the first set's new field, not to the page.
   const extraFocus = useRef(false)
@@ -942,7 +944,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       {dropsOf(sd).map((d, di) => (
         <div className={'subrow' + (sd.done ? ' done' : '')} key={'d' + di}>
           <span className="subn">{t('Drop {0}', di + 1)}</span>
-          {miniStepper(d.w, loadStep, true, v => setDropField(i, di, 'w', v, side), true, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col1.hd, x), side))}
+          {!hideLoad && miniStepper(d.w, loadStep, true, v => setDropField(i, di, 'w', v, side), true, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col1.hd, x), side))}
           {miniStepper(d.r, 1, false, v => setDropField(i, di, 'r', v, side), false, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col2?.hd, x), side))}
           <button className="iconbtn" aria-label={subSay(s, i, t('Drop {0}', di + 1), t('Remove'), side)} onClick={() => removeDrop(i, di)}><Icon name="xmark" /></button>
         </div>
@@ -1192,7 +1194,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
             {dropsOf(s).map((d, di) => (
               <div className={'subrow' + (s.done ? ' done' : '')} key={'d' + di}>
                 <span className="subn">{t('Drop {0}', di + 1)}</span>
-                {miniStepper(d.w, loadStep, true, v => setDropField(i, di, 'w', v), true, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col1.hd, x)))}
+                {!hideLoad && miniStepper(d.w, loadStep, true, v => setDropField(i, di, 'w', v), true, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col1.hd, x)))}
                 {miniStepper(d.r, 1, false, v => setDropField(i, di, 'r', v), false, x => subSay(s, i, t('Drop {0}', di + 1), nameIn(col2?.hd, x)))}
                 <button className="iconbtn" aria-label={subSay(s, i, t('Drop {0}', di + 1), t('Remove'))} onClick={() => removeDrop(i, di)}><Icon name="xmark" /></button>
               </div>
@@ -1214,7 +1216,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
       })}
       {hideLoad && <div className="setextra extra-weight">
         <button type="button" className="chip add" aria-label={several ? inEx(t('+ Extra weight')) : undefined}
-          onClick={() => { extraFocus.current = true; setExtraOpen(true) }}><Icon name="plate" />{t('+ Extra weight')}</button>
+          onClick={() => { extraFocus.current = true; onOpenExtra?.() }}><Icon name="plate" />{t('+ Extra weight')}</button>
       </div>}
       <div style={{ height: 8 }} />
       {wc.setShortcuts ? <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -1979,8 +1981,17 @@ function ActiveWorkout() {
     if (coachOk) swapActiveWorkoutExercise(idx, { askCoach: () => workoutCoachSheet(idx, 'busy') })
     else swapActiveWorkoutExercise(idx)
   }
+  // Band exercises' "+ Extra weight", once tapped, by occurrence (ExerciseBlock bandExtra): Cards
+  // mode reuses one block for every exercise and renders the preview in another, so the block
+  // cannot hold it.
+  const [extraShown, setExtraShown] = useState(() => new Set())
   const blockProps = idx => ({
     editing,
+    extraOpen: extraShown.has(keyAt(idx)),
+    onOpenExtra: () => {
+      const key = keyAt(idx)
+      if (key != null) setExtraShown(current => current.has(key) ? current : new Set(current).add(key))
+    },
     onSwap: () => swapExercise(idx),
     onSwapBackup: id => {
       if (focusMode) focusPointerEpoch.current++

@@ -2849,8 +2849,11 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
     onStep: owned ? stepLoad : undefined,
   }
   // Bands per set (lib/bands.js): the exercise's own say lives in S.bandEx, for every slot of it.
+  // Without one, a plan that carries bands counts, as the workout and Focus read it (they pass the
+  // entry's target): the plan as the sheet opened, so un-ticking its last chip here does not turn
+  // the switch off under the finger.
   const bandsByEq = usesBands({}, ex.id)
-  const bandsOn = mode === 'reps' && usesBands(live, ex.id)
+  const bandsOn = mode === 'reps' && usesBands(live, ex.id, seedStored)
   const setBandsOn = on => update(s => { s.bandEx = withBandEx(s.bandEx, ex.id, on, bandsByEq) })
   // A band exercise's planned weight is a vest or a held plate on top of the bands, so at 0 it folds
   // behind "+ Extra weight", as in the workout (Workout.jsx bandExtra). Once shown it stays while the
