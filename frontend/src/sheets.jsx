@@ -53,6 +53,7 @@ import { cleanCircuit, defaultCircuit, RUNWALK, RUNWALK_WARM, applyProgramAdvanc
 import { modeName, MODE_HINT } from './lib/circuit-copy.js'
 import { REST_MAX, fmtRest, restWheelValue, fmtDuration } from './lib/duration.js'
 import Icon from './components/Icon.jsx'
+import { isArchive, folderOf } from './lib/routine-folders.js'
 import CommunityBits from './components/CommunityBits.jsx'
 import './views/Community.css'
 import { SeasonDeco } from './components/Seasonal.jsx'
@@ -3757,6 +3758,13 @@ function DayOverride({ iso, close }) {
     const names = ids.map(id => now.routines.find(r => r.id === id)?.name).filter(Boolean)
     toast(!dayOverridden(now, iso) ? t('Back to weekly plan') : !names.length ? t('{0} set to rest', fmtDate(iso)) : t('{0} planned for {1}', deriveSessionName(names), fmtDate(iso)))
   }
+  // Routines in the Archive folder (lib/routine-folders.js isArchive) stay out of the pick list,
+  // folded under one Archive row, as they start folded on the Routines screen; one already picked
+  // for this day stays in view so it can be unpicked.
+  const [showArchive, setShowArchive] = useState(false)
+  const others = st.routines.filter(r => !remaining.includes(r.id))
+  const archivedRow = r => isArchive(folderOf(r)) && !effIds.includes(r.id)
+  const archivedOthers = others.filter(archivedRow)
   const row = r => <div key={r.id} className="item" aria-pressed={effIds.includes(r.id)} {...tappable(() => toggle(r.id))}>
     <span className="lrow-i"><Icon name={glyphOf(r.emoji)} /></span>
     <div className="grow"><div className="tt">{r.name}</div><div className="ss">{pinnedOn[r.id] && pinnedOn[r.id] !== iso ? fmtDate(pinnedOn[r.id], true) : exCount(r.ex.length)}</div></div>
@@ -3808,9 +3816,14 @@ function DayOverride({ iso, close }) {
     </>}
     {/* The routines outside the loop (or the coach's week) under a heading of their own, not as
         if they were part of it. */}
-    {coach.length > 0 && st.routines.some(r => !remaining.includes(r.id)) && <h4 className="sec day-other-h">{t('Other routines')}</h4>}
+    {coach.length > 0 && others.length > 0 && <h4 className="sec day-other-h">{t('Other routines')}</h4>}
     <div className="list">
-      {st.routines.filter(r => !remaining.includes(r.id)).map(row)}
+      {others.filter(r => !archivedRow(r)).map(row)}
+      {archivedOthers.length > 0 && <div className="item" aria-expanded={showArchive} {...tappable(() => setShowArchive(v => !v))}>
+        <span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="folder" /></span>
+        <div className="grow"><div className="tt">{t('Archive')}</div><div className="ss">{tn('{0} routine', '{0} routines', archivedOthers.length)}</div></div>
+        <Icon name={showArchive ? 'chevronUp' : 'chevronDown'} className="chev" /></div>}
+      {showArchive && archivedOthers.map(row)}
       <div className="item" {...tappable(() => set('rest'))}><span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="moon" /></span><div className="grow"><div className="tt">{t('Rest / skip this day')}</div></div>{effIds.length === 0 && <Icon name="check" className="accent" />}</div>
       {hasOvr && <div className="item" {...tappable(() => set(''))}><span className="lrow-i" style={{ background: 'var(--surface-3)' }}><Icon name="reset" /></span><div className="grow"><div className="tt">{t('Back to weekly plan')}</div></div></div>}
     </div>

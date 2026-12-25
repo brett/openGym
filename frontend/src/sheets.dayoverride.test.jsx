@@ -167,3 +167,30 @@ describe('Day sheet list in a coach week', () => {
     expect(lists(host)).toEqual([['US W1 D1', 'US W1 D2', 'Core', 'Rest / skip this day']])
   })
 })
+
+describe('Day sheet and the Archive folder', () => {
+  const arch = [
+    { id: 'live', name: 'Push', emoji: null, ex: [{ id: '0025' }] },
+    { id: 'old1', name: 'Phase 1 Day 1', emoji: null, folder: 'Archive', ex: [{ id: '0025' }] },
+    { id: 'old2', name: 'Phase 1 Day 2', emoji: null, folder: 'Archive', ex: [{ id: '0025' }] },
+  ]
+  it('folds archived routines under one Archive row, shown on a tap', () => {
+    setS({ routines: arch, queue: null })
+    dayOverrideSheet(todayISO())
+    const host = renderTop()
+    const names = () => lists(host).flat()
+    expect(names()).toContain('Push')
+    expect(names()).not.toContain('Phase 1 Day 1')
+    const fold = rowOf(host, 'Archive')
+    expect(fold.querySelector('.ss').textContent).toBe('2 routines')
+    act(() => { fold.click() })
+    expect(names()).toEqual(expect.arrayContaining(['Phase 1 Day 1', 'Phase 1 Day 2']))
+  })
+  it('keeps an archived routine already picked for the day in view', () => {
+    setS({ routines: arch, queue: null, dayPlan: { [todayISO()]: 'old1' } })
+    dayOverrideSheet(todayISO())
+    const host = renderTop()
+    expect(lists(host).flat()).toContain('Phase 1 Day 1')
+    expect(rowOf(host, 'Archive').querySelector('.ss').textContent).toBe('1 routine')
+  })
+})
