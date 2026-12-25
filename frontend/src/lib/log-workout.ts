@@ -25,6 +25,8 @@ import { stampWorkout } from './sync-merge.ts'
 import { exerciseMuscleSnapshot, MUSCLES, inMuscleOrder, MUSCLE_MODEL } from './muscles.ts'
 import { fromSpeed, speedUnitOf, KMH_PER_MPH } from './speed.js'
 import { clampIncline, inclineFits } from './incline.js'
+import { bandsOf } from './bands.js'
+import { countsFromNames, withBandCounts, withDoubled } from './band-setup.ts'
 import type { Entry, ISODate, SetRow, State, WeightUnit, Workout } from '../types/model.ts'
 
 /** One of the profile's own exercises (S.customEx). */
@@ -62,6 +64,10 @@ export interface LoggedSetInput {
   incline?: number | null
   /** Lengthened partial reps after the set's last full rep; never marks the set as failure. */
   lengthenedPartials?: number | null
+  /** The profile's bands by name or id, a name repeated for a count (lib/band-setup.ts). */
+  bands?: unknown
+  /** The bands doubled. */
+  doubled?: unknown
   [key: string]: unknown
 }
 
@@ -88,6 +94,7 @@ export interface LoggedWorkoutInput {
 export interface LogProblem {
   field: string
   problem: string
+  input?: unknown
   exercise?: unknown
   candidates?: unknown[]
 }
@@ -283,6 +290,33 @@ function rowOf(set: LoggedSetInput, mode: string, toProfile: ProfileUnit): { row
   return { row }
 }
 
+// A described set's band setup as the set stores it (lib/band-setup.ts): `bands` by the profile's
+// names or ids, a name repeated for a count ("Red", "Red" is two reds), `doubled` true when
+// doubled. Null with the problems pushed: a name the profile does not have is a question for the
+// user, never a new band, since this writes a workout and not the profile's bands.
+function setupOf(S: LogProfile, set: LoggedSetInput, mode: string, exId: string, where: string, problems: LogProblem[]): SetRow | null {
+  if (mode === 'time') { problems.push({ field: where + '.bands', problem: 'bands are logged on rep sets only' }); return null }
+  if ((S as { bandEx?: Record<string, unknown> }).bandEx?.[exId] === false) { problems.push({ field: where + '.bands', problem: 'bands are switched off for this exercise in the app' }); return null }
+  if (set.doubled != null && typeof set.doubled !== 'boolean') { problems.push({ field: where + '.doubled', problem: 'true or false' }); return null }
+  const names: unknown[] = set.bands == null ? [] : Array.isArray(set.bands) ? set.bands : [set.bands]
+  const list: { id: string; name: string; kg?: number }[] = bandsOf(S)
+  const got = countsFromNames(names, list)
+  if (got.unknown.length) {
+    for (const k of got.unknown) {
+      problems.push({
+        field: `${where}.bands[${k}]`, input: names[k] ?? null,
+        problem: list.length ? 'not one of the profile\'s bands' : 'this profile has no bands yet; add them in the app (Settings, Bands) first',
+        ...(list.length ? { candidates: list.map(b => ({ id: b.id, name: b.name, ...(b.kg ? { kg: b.kg } : {}) })) } : {}),
+      })
+    }
+    return null
+  }
+  if (got.problem) { problems.push({ field: where + '.bands', problem: got.problem }); return null }
+  if (set.doubled === true && !got.counts.length) { problems.push({ field: where + '.doubled', problem: 'doubled needs the bands it doubles' }); return null }
+  const out = withBandCounts({}, got.counts)
+  return set.doubled === true ? withDoubled(out, true) : out
+}
+
 // A cardio exercise's described sets as the rows the app stores: { min, speed (km/h), km?, incline?,
 // rpe?, done }, as a cardio set finished on the phone. Minutes are whole, as the app's stepper is;
 // a distance stands in for the speed (and is kept, lib/distance.js); no weight, reps or RIR.
@@ -292,7 +326,7 @@ function cardioRows(sets: LoggedSetInput[], at: string, ex: unknown, speedUnit: 
   const distUnit = speedUnit === 'mph' ? 'mi' : 'km'
   sets.forEach((s, j) => {
     const where = `${at}.sets[${j}]`
-    for (const k of ['reps', 'seconds', 'weight', 'rir']) if (s?.[k] != null) { problems.push({ field: where, problem: `a cardio set is minutes (and speed or distance), not ${k}` }); return }
+    for (const k of ['reps', 'seconds', 'weight', 'rir', 'bands', 'doubled']) if (s?.[k] != null) { problems.push({ field: where, problem: `a cardio set is minutes (and speed or distance), not ${k}` }); return }
     if (s?.warmup === true || s?.failure === true) { problems.push({ field: where, problem: 'a cardio set is not a warm-up or taken to failure' }); return }
     if (s?.lengthenedPartials != null) { problems.push({ field: where + '.lengthenedPartials', problem: 'lengthened partials are counted on rep sets only' }); return }
     const min = num(s?.minutes)
@@ -426,8 +460,14 @@ export function buildLoggedWorkout(S: LogProfile, input: LoggedWorkoutInput | nu
         return
       }
       const { row, problem } = rowOf(s, mode, toProfile)
-      if (problem) problems.push({ field: where, problem })
-      else rows.push(mode === 'time' ? { ...row, sec: Math.round(v!) } : row!)
+      if (problem) { problems.push({ field: where, problem }); return }
+      let out: SetRow = mode === 'time' ? { ...row, sec: Math.round(v!) } : row!
+      if (s?.bands != null || s?.doubled != null) {
+        const setup = setupOf(S, s, mode, hit.id!, where, problems)
+        if (!setup) return
+        out = { ...out, ...setup }
+      }
+      rows.push(out)
     })
     // The meaning of a dumbbell weight is stamped the way a freestyle entry gets it (sheets.jsx
     // swapActiveWorkoutExercise): the exercise's own default, so "20 each" stays 20 each.
@@ -490,10 +530,12 @@ export function buildLoggedWorkout(S: LogProfile, input: LoggedWorkoutInput | nu
     date, input!.start ?? null, dur ?? null, input!.name ?? null, input!.note ?? null, input!.unit ?? null,
     exercises.map(ex => [ex.exercise, ex.createCustom === true, ex.note ?? null,
       ex.sets.map(s => {
-        const row = [s.reps ?? null, s.seconds ?? null, s.weight ?? null, s.warmup === true, s.failure === true, s.rir ?? null, s.rpe ?? null]
+        const row: unknown[] = [s.reps ?? null, s.seconds ?? null, s.weight ?? null, s.warmup === true, s.failure === true, s.rir ?? null, s.rpe ?? null]
         // Lengthened partials join only when given, the same way: a lifting description without them
         // keeps the id it always had, so a retry across versions still finds its workout.
         if (s.lengthenedPartials != null) row.push(s.lengthenedPartials)
+        // Bands likewise, only when given (band setups).
+        if (s.bands != null || s.doubled != null) row.push(['bands', s.bands ?? null, s.doubled ?? null])
         // Cardio's fields join only when there are any: every lifting description keeps the id it
         // always had, so a retry across versions still finds its workout.
         const cardio = [s.minutes, s.speed, s.distance, s.incline]

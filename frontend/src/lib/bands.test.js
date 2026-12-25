@@ -95,7 +95,8 @@ describe('the CSV column', () => {
     expect(back.added).toHaveLength(1)
     expect(back.added[0].name).toBe('Mint')
     expect(back.ids[2]).toBe(back.added[0].id)
-    expect(bandsFromCell('', LIST)).toEqual({ ids: [], added: [] })
+    expect(bandsFromCell('', LIST)).toEqual({ ids: [], added: [], matched: [] })
+    expect(back.matched).toEqual(['r', 'y', back.added[0].id])
   })
 })
 

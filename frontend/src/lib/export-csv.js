@@ -19,6 +19,7 @@ import { capWords } from './format.ts'
 import { MEASUREMENT_FIELDS, builtinCsvColumn, customCsvColumn, customDisplayValue } from './measurements.js'
 import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf, partialsOf, sidePartialsOf } from './workout-model.ts'
 import { bandsCell, bandsOf } from './bands.js'
+import { setBandCounts, isDoubled } from './band-setup.ts'
 import { workoutDay } from './history.ts'
 import { setNoteOf } from './set-notes.js'
 import { setTagCell } from './set-tags.js'
@@ -28,6 +29,8 @@ export const WORKOUT_COLUMNS = [
   'date', 'start_time', 'end_time', 'workout', 'workout_note', 'exercise', 'exercise_id', 'body_part',
   'superset_id', 'set', 'set_type', 'side', 'weight', 'unit', 'reps', 'rpe', 'rir', 'distance_km',
   'seconds', 'incline', 'resistance_level', 'partials', 'note', 'set_note', 'tempo', 'bands', 'set_color', 'rep_hold_sec',
+  // Appended, so no column an older importer reads moves (band setups PR 2).
+  'band_counts', 'doubled',
 ]
 
 /** One CSV field, RFC 4180: quoted when it holds a comma, a quote or a line break. */
@@ -109,8 +112,15 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       // The bands a set was done with (lib/bands.js), by name: "Red + Yellow"; blank without any.
       // The set's colour tag (lib/set-tags.js) on every row of that set, drops and sides too.
       // Hold each rep (lib/rep-hold.ts): the seconds every rep of a rep set was held; blank without.
+      // The band setup's counts, "2 + 1" in the order of the bands cell (blank when each band is
+      // once), and doubled, "yes" or blank (lib/band-setup.ts): the bands cell keeps its distinct
+      // names, so an older importer still reads the right bands at one of each.
       let tagNow = ''
-      const push = (cells, setNote = '', tempo = '', bands = '', hold = '') => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold]); noteLeft = '' }
+      const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', ''])]); noteLeft = '' }
+      const setupCells = x => {
+        const counts = setBandCounts(x)
+        return [counts.some(c => c.count > 1) ? counts.map(c => c.count).join(' + ') : '', isDoubled(x) ? 'yes' : '']
+      }
       const cardio = s => !(s.r > 0) && (s.min > 0 || s.speed > 0)
       for (const s of e.sets || []) {
         if (!hasCompletedWork(s)) continue
@@ -133,7 +143,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
           }
           // A side's partials are counted on that side (sidePartialsOf); a straight set's on the set.
           const lp = isSideSet(s) ? sidePartialsOf(s, side) : partialsOf(x)
-          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', '', lp > 0 ? n(lp) : ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '')
+          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', '', lp > 0 ? n(lp) : ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '', setupCells(x.bands ? x : s))
           setNote = ''
           // A drop-set's drops follow as rows of their own under the same set number.
           for (const d of dropsOf(x)) push([no, 'drop', side, n(d.w || 0), unit, n(d.r || 0), '', '', '', '', '', '', ''])

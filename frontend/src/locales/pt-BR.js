@@ -4588,6 +4588,18 @@ export const PT_BR_OVERRIDES = {
   "Extra ({0})": "Extra ({0})",
   "+ Extra weight": "+ Peso extra",
   "A vest or a held weight. The bands are picked per set.": "Um colete ou um peso na mão. As bandas são escolhidas em cada série.",
+  "Set {0} · Bands": "Série {0} · Bandas",
+  "+ Bands": "+ Bandas",
+  "DBL": "DUP",
+  "{0}, {1} picked": "{0}, {1} escolhidas",
+  "One {0} fewer": "Menos uma {0}",
+  "No bands yet. Add yours, then pick them here.": "Ainda não há bandas. Adicione as suas e depois escolha aqui.",
+  "At most {0} bands, {1} of one band, {2} in all.": "No máximo {0} bandas, {1} da mesma e {2} no total.",
+  "Tap a band to add one. Hold it, or tap the minus, to take one away.": "Toque em uma banda para adicionar uma. Segure, ou toque no menos, para tirar uma.",
+  "Singled": "Simples",
+  "Doubled": "Dobrada",
+  "Apply to the remaining sets": "Aplicar às séries restantes",
+  "doubled": "dobrada",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

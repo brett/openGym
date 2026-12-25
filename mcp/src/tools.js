@@ -38,6 +38,8 @@ import { MEASUREMENT_FIELDS, MEASUREMENT_KEYS, builtinUnit, normalizeMeasurement
 import { cleanRepHold } from '../../frontend/src/lib/rep-hold.ts'
 import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
+import { bandsOf } from '../../frontend/src/lib/bands.js'
+import { setBandCounts, isDoubled } from '../../frontend/src/lib/band-setup.ts'
 import { t } from './i18n.js'
 
 /* ---------- helpers ---------- */
@@ -95,6 +97,18 @@ export function partialsNote(w) {
     : null
 }
 
+/**
+ * A band set's setup (frontend lib/band-setup.ts): its bands by name with how many of each, and
+ * whether they were doubled. Null for a set without bands. A band since deleted reads "band", as
+ * the app says it.
+ */
+export function setupView(s, bands) {
+  const counts = setBandCounts(s)
+  if (!counts.length && !isDoubled(s)) return null
+  const names = new Map(bands.map(b => [b.id, b.name]))
+  return { bands: counts.map(c => ({ name: names.get(c.id) || 'band', count: c.count })), doubled: isDoubled(s) }
+}
+
 export function entryView(e, S, speedUnit = speedUnitOf(S)) {
   const ex = exerciseOf(e.id, S)
   // Spread id into the cfg the way every call site in the app does (Workout.jsx, Stats.jsx,
@@ -102,6 +116,7 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
   // mode, so modeOf needs the id to fall through to isCardio(id).
   const cfg = { ...(e.target || {}), id: e.id }
   const mode = modeOf(cfg)
+  const bands = bandsOf(S)
   return {
     id: e.id,
     name: ex.n,
@@ -116,6 +131,8 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
       ...(isFailureSet(s) ? { failure: true } : {}),
       // A per-side row adds up its two sides' partials (workout-model partialsTotalOf).
       ...(partialsTotalOf(s) ? { lengthened_partials: partialsTotalOf(s) } : {}),
+      // The bands it was done with, counts and doubling (band setups).
+      ...(setupView(s, bands) ? { setup: setupView(s, bands) } : {}),
       w: Number(s.w) || 0,
       r: Number(s.r) || 0,
       sec: Number(s.sec) || 0,
@@ -899,6 +916,8 @@ export const previewSession = {
             phase: isWarmupRow(s) ? 'warmup' : 'work',
             type: s.type || 'straight',
             ...(isFailureSet(s) ? { failure: true } : {}),
+            // The bands the set opens with, counts and doubling (band setups).
+            ...(setupView(s, bandsOf(S)) ? { setup: setupView(s, bandsOf(S)) } : {}),
             label: setLabel(cfg.id, { ...s, done: undefined }, { ...cfg, id: cfg.id }, speedUnit),
             w: Number(s.w) || 0,
             r: Number(s.r) || 0,

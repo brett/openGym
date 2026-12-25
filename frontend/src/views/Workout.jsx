@@ -98,8 +98,8 @@ import CardioEffortChip from '../components/CardioEffortChip.jsx'
 import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } from '../components/Tempo.jsx'
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
-import { usesBands, setBandsOf, toggleSetBand, bandsOf, anyLoadIn } from '../lib/bands.js'
-import { BandChips } from '../components/Bands.jsx'
+import { usesBands, bandsOf, anyLoadIn } from '../lib/bands.js'
+import { SetupChip, setupSheet } from '../components/BandSetup.jsx'
 import { isoDir } from '../lib/bidi.js'
 
 // How long after a key starts a hold the same key is not yet its "Done" (#133). A USB button
@@ -1171,10 +1171,11 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
             </button>
           </div>}
           {loadLine(String(i))}
-          {/* The bands this set is done with (lib/bands.js, Reddit): "15 × Red + Yellow". */}
+          {/* The bands this set is done with (lib/bands.js, Reddit): "15 × Red + Yellow", as one
+              setup chip (components/BandSetup.jsx) that opens the editor for counts and doubling. */}
           {/* Per-side sets too (TestFlight 11-08): one band choice for the pair, both sides use it. */}
-          {!pairTail && bandsHere && <BandChips value={setBandsOf(s)} label={t('Bands for set {0}', setNumOf(s, i))}
-            onToggle={id => mutSet(i, row => toggleSetBand(row, id))} />}
+          {!pairTail && bandsHere && <SetupChip set={s} label={t('Bands for set {0}', setNumOf(s, i))}
+            onOpen={() => setupSheet({ entryIdx, setIdx: i, title: t('Set {0} · Bands', setNumOf(s, i)) })} />}
           {/* The trophy a set earned, and how close the next one is (lib/set-records.js), under its plates. */}
           {!pairTail && recordLine(i)}
           {/* The set's own note (lib/set-notes.js): a quiet line under the row, a tap edits it. */}

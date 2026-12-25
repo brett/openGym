@@ -1,0 +1,203 @@
+// @vitest-environment happy-dom
+// Band setups PR 2 (mockup A2): one setup chip per set, and the sheet it opens, where bands are
+// picked with counts, singled or doubled, and copied to the remaining sets.
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEF, useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { SetupChip, setupSheet } from './BandSetup.jsx'
+import Workout from '../views/Workout.jsx'
+
+vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
+vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+
+const clone = v => JSON.parse(JSON.stringify(v))
+const BAND_ROW = '1003'
+const BANDS = [
+  { id: 'r', name: 'Red', color: '#eb5757' },
+  { id: 'y', name: 'Yellow', color: '#f2c94c' },
+  { id: 'hg', name: 'Hv Green', color: '#27ae60' },
+  { id: 'x', name: 'X3 Orange', color: '#f2994a' },
+  { id: 'k', name: 'Black', color: '#333333' },
+]
+const SPECS = { r: { kit: 'harambe' }, y: { kit: 'harambe' }, hg: { kit: 'harambe', lo: 36, hi: 73, mid: 54.5 }, x: { kit: 'x3' } }
+
+let roots = []
+const mount = el => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  act(() => root.render(el))
+  roots.push([root, host])
+  return host
+}
+beforeEach(() => { useUI.setState({ sheets: [], toastMsg: '', timer: null, work: null }) })
+afterEach(() => { for (const [root, host] of roots) { act(() => root.unmount()); host.remove() } roots = [] })
+
+function activeWith(sets, patch = {}) {
+  const S = clone(DEF)
+  Object.assign(S, { unit: 'kg', bands: BANDS, bandSpecs: SPECS }, patch)
+  S.active = { id: 'a', d: '2026-12-25', start: Date.now(), routineId: null, name: 'Bands', bw: null, cur: 0, workoutView: 'list', entries: [{ id: BAND_ROW, target: { mode: 'reps', sets: sets.length, reps: 10 }, sets }] }
+  useStore.setState({ S, user: null })
+}
+const liveSets = () => useStore.getState().S.active.entries[0].sets
+// Renders the sheet on top, as the app's sheet host would.
+function openSheet(setIdx = 0) {
+  setupSheet({ entryIdx: 0, setIdx, title: `Set ${setIdx + 1} · Bands` })
+  const sheet = useUI.getState().sheets.at(-1)
+  return mount(<Sheet id={sheet.id} />)
+}
+function Sheet({ id }) {
+  const sheet = useUI(s => s.sheets.find(x => x.id === id))
+  return sheet ? sheet.render(() => useUI.getState().closeSheet(id)) : null
+}
+const tile = (host, name) => [...host.querySelectorAll('.setup-tile')].find(t => t.querySelector('.setup-tile-name').textContent === name)
+const tap = (host, name) => act(() => tile(host, name).querySelector('.setup-tile-main').click())
+const button = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent === text)
+
+describe('the setup chip', () => {
+  it('without bands reads + Bands and opens the editor', () => {
+    activeWith([{ w: 0, r: 10 }])
+    const opened = []
+    const host = mount(<SetupChip set={{ w: 0 }} label="Bands for set 1" onOpen={() => opened.push(1)} />)
+    const b = host.querySelector('button')
+    expect(b.textContent).toBe('+ Bands')
+    expect(b.getAttribute('aria-label')).toBe('Bands for set 1: + Bands')
+    act(() => b.click())
+    expect(opened).toEqual([1])
+  })
+
+  it('shows DBL, a pill per band in its colour with 2× for a count, and short names', () => {
+    activeWith([{ w: 0, r: 10 }])
+    const host = mount(<SetupChip set={{ bands: ['r', 'y'], rig: { n: { y: 2 }, dbl: true } }} label="Bands for set 1" onOpen={() => {}} />)
+    const chip = host.querySelector('.chip.setupchip')
+    expect(chip.querySelector('.setup-dbl').textContent).toBe('DBL')
+    const pills = [...chip.querySelectorAll('.setup-pill')]
+    expect(pills.map(p => p.style.getPropertyValue('--band'))).toEqual(['#eb5757', '#f2c94c'])
+    expect([...chip.querySelectorAll('.setup-n')].map(n => n.textContent)).toEqual(['2×'])
+    expect(chip.querySelector('.setup-names').textContent).toBe('Red + Yellow')
+    expect(chip.getAttribute('aria-label')).toBe('Bands for set 1: Red + 2× Yellow · doubled')
+  })
+
+  it('leaves the names out when they would not fit, the pills say it alone', () => {
+    activeWith([{ w: 0, r: 10 }])
+    const host = mount(<SetupChip set={{ bands: ['hg', 'x', 'k'] }} onOpen={() => {}} />)
+    expect(host.querySelectorAll('.setup-pill')).toHaveLength(3)
+    expect(host.querySelector('.setup-names')).toBe(null)
+    expect(host.querySelector('.setup-dbl')).toBe(null)
+  })
+})
+
+describe('the setup editor', () => {
+  it('is titled for the set, with kit tabs, opening on the kit of the set\'s bands', () => {
+    activeWith([{ w: 0, r: 10, bands: ['x'] }])
+    const host = openSheet()
+    expect(host.querySelector('h3').textContent).toBe('Set 1 · Bands')
+    expect([...host.querySelectorAll('.setup-kits button')].map(b => b.textContent)).toEqual(['harambe', 'x3', 'All'])
+    expect([...host.querySelectorAll('.setup-tile-name')].map(n => n.textContent)).toEqual(['X3 Orange'])
+    act(() => button(host, 'All').click())
+    expect(host.querySelectorAll('.setup-tile')).toHaveLength(5)
+    act(() => button(host, 'harambe').click())
+    expect([...host.querySelectorAll('.setup-tile-name')].map(n => n.textContent)).toEqual(['Red', 'Yellow', 'Hv Green'])
+    // The slot the range readout will fill (PR 3) is there and empty.
+    expect(host.querySelector('[data-slot="range"]').childElementCount).toBe(0)
+  })
+
+  it('has no tabs when no band has a kit, and opens on All for a set without bands', () => {
+    activeWith([{ w: 0, r: 10 }], { bandSpecs: undefined })
+    let host = openSheet()
+    expect(host.querySelector('.setup-kits')).toBe(null)
+    expect(host.querySelectorAll('.setup-tile')).toHaveLength(5)
+    activeWith([{ w: 0, r: 10 }])
+    host = openSheet()
+    expect(host.querySelector('.setup-kits button.on').textContent).toBe('All')
+  })
+
+  it('adds one per tap with a tick, a count past one, and the minus takes one away', () => {
+    activeWith([{ w: 0, r: 10 }])
+    const host = openSheet()
+    tap(host, 'Red')
+    expect(liveSets()[0].bands).toEqual(['r'])
+    expect(tile(host, 'Red').querySelector('.setup-tick svg')).toBeTruthy()
+    tap(host, 'Red')
+    expect(liveSets()[0].rig).toEqual({ n: { r: 2 } })
+    expect(tile(host, 'Red').querySelector('.setup-tick').textContent).toBe('2×')
+    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10, bands: ['r'] })
+    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
+    expect(tile(host, 'Red').querySelector('.setup-minus')).toBe(null)
+  })
+
+  it('a long press takes one away and is not also a tap', () => {
+    vi.useFakeTimers()
+    try {
+      activeWith([{ w: 0, r: 10, bands: ['r'], rig: { n: { r: 3 } } }])
+      const host = openSheet()
+      const main = tile(host, 'Red').querySelector('.setup-tile-main')
+      act(() => { main.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
+      act(() => { vi.advanceTimersByTime(600) })
+      act(() => { main.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); main.click() })
+      expect(liveSets()[0].rig).toEqual({ n: { r: 2 } })
+    } finally { vi.useRealTimers() }
+  })
+
+  it('stops at the limits and says why', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 4, y: 4 } } }])
+    const host = openSheet()
+    act(() => button(host, 'All').click())
+    tap(host, 'Black')
+    expect(liveSets()[0].bands).toEqual(['r', 'y'])
+    expect(host.querySelector('.setup-hint').textContent).toBe('At most 4 bands, 4 of one band, 8 in all.')
+  })
+
+  it('switches singled and doubled, keeping the bands', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'] }])
+    const host = openSheet()
+    act(() => button(host, 'Doubled').click())
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10, bands: ['r'], rig: { dbl: true } })
+    act(() => button(host, 'Singled').click())
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10, bands: ['r'] })
+  })
+
+  it('applies the setup to the remaining sets that are not done, and closes', () => {
+    activeWith([
+      { w: 0, r: 10, done: true, bands: ['k'] },
+      { w: 0, r: 10, bands: ['r'], rig: { n: { r: 2 }, dbl: true } },
+      { w: 0, r: 10, done: true, bands: ['k'] },
+      { w: 0, r: 8 },
+    ])
+    const host = openSheet(1)
+    act(() => button(host, 'Apply to the remaining sets').click())
+    const sets = liveSets()
+    expect(sets[3]).toEqual({ w: 0, r: 8, bands: ['r'], rig: { n: { r: 2 }, dbl: true } })
+    expect(sets[2].bands).toEqual(['k'])
+    expect(sets[0].bands).toEqual(['k'])
+    expect(useUI.getState().sheets).toHaveLength(0)
+  })
+
+  it('cannot apply from the last set', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'] }])
+    const host = openSheet()
+    expect(button(host, 'Apply to the remaining sets').disabled).toBe(true)
+  })
+})
+
+describe('on the workout list', () => {
+  it('each set shows one setup chip instead of a chip per band, and it opens that set\'s editor', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'], rig: { dbl: true } }, { w: 0, r: 10 }])
+    const host = mount(<MemoryRouter><Workout /></MemoryRouter>)
+    expect(host.querySelectorAll('.chip.band')).toHaveLength(0)
+    const chips = [...host.querySelectorAll('.setupchip-row button')]
+    expect(chips.map(c => c.getAttribute('aria-label'))).toEqual(['Bands for set 1: Red · doubled', 'Bands for set 2: + Bands'])
+    act(() => chips[1].click())
+    const sheet = useUI.getState().sheets.at(-1)
+    const s = mount(<Sheet id={sheet.id} />)
+    expect(s.querySelector('h3').textContent).toBe('Set 2 · Bands')
+    // The extra-weight fold of a band exercise is untouched.
+    expect([...host.querySelectorAll('button')].some(b => b.textContent.includes('+ Extra weight'))).toBe(true)
+  })
+})

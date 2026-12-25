@@ -57,7 +57,7 @@ const inputOf = p => ({
     createCustom: ex.create_custom,
     bodyPart: ex.body_part,
     note: ex.note,
-    sets: (ex.sets || []).map(s => ({ reps: s.reps, seconds: s.seconds, weight: s.weight, warmup: s.warmup, failure: s.failure, rir: s.rir, rpe: s.rpe, minutes: s.minutes, speed: s.speed, distance: s.distance, incline: s.incline, lengthenedPartials: s.lengthened_partials })),
+    sets: (ex.sets || []).map(s => ({ reps: s.reps, seconds: s.seconds, weight: s.weight, warmup: s.warmup, failure: s.failure, rir: s.rir, rpe: s.rpe, minutes: s.minutes, speed: s.speed, distance: s.distance, incline: s.incline, lengthenedPartials: s.lengthened_partials, bands: s.bands, doubled: s.doubled })),
   })),
 })
 
@@ -108,6 +108,7 @@ function viewOf(w, S, resolved, speedUnit = speedUnitOf(S)) {
           ...(row.rir != null ? { rir: row.rir } : {}),
           ...(row.rpe != null ? { rpe: row.rpe } : {}),
           ...(row.lp ? { lengthened_partials: row.lp } : {}),
+          ...(v.sets[i].setup ? { setup: v.sets[i].setup } : {}),
         })),
         ...(e.note ? { note: e.note } : {}),
       }
@@ -127,6 +128,8 @@ const setSchema = z.looseObject({
   speed: z.number().min(0).optional().describe('Cardio: average speed in speed_unit. Omit when nobody said it.'),
   distance: z.number().positive().optional().describe('Cardio: distance covered, km (or miles with speed_unit mph), instead of the speed. Not with speed.'),
   incline: z.number().min(0).max(LOG_LIMITS.maxIncline).optional().describe('Cardio on foot (treadmill, stairs): grade in percent. Refused on a bike or rower.'),
+  bands: z.array(z.string().min(1).max(40)).max(8).optional().describe('The resistance bands of this set, by the profile\'s band names or ids, a name repeated once per band of it: two reds and a yellow is ["Red", "Red", "Yellow"]. At most 4 different bands, 4 of one band, 8 in all. A name the profile does not have comes back as a problem with the profile\'s bands as candidates; bands are never created here. Rep sets only.'),
+  doubled: z.boolean().optional().describe('The bands were doubled (each band looped twice, HarambeFit style). Only with bands.'),
   lengthened_partials: z.number().int().min(1).max(LOG_LIMITS.maxReps).optional().describe('Lengthened partial reps (extra reps in the stretched half of the range) done right after the last full rep, with no rest. Any work set, with any rir or rpe or none; it does not mark the set as failure (set failure only if the user said so). Count only the partials, not the full reps. They add a little effort. They never change the saved volume; the volume shown follows the profile\'s partials setting (see volume_counts). Not for warm-ups or timed sets.'),
 })
 
@@ -140,6 +143,7 @@ export const logWorkout = {
     'Only set create_custom for an exercise the user confirms is not in the library.',
     'Call with dry_run: true first when you had to interpret anything, show the user the preview, and log it once they agree.',
     'If the user mentions partial reps on a set ("8 plus 3 partials"), log the full reps as reps and the partials as lengthened_partials on that set; it is not marked as failure for them.',
+    'Resistance bands go on each set by name, repeated for a count: "2 reds, doubled, 10 reps" is {reps: 10, bands: ["Red", "Red"], doubled: true}.',
     'Cardio is minutes per set plus speed or distance and an optional incline: "20 min treadmill walk at 3.5 mph, incline 7" is {exercise: "treadmill", sets: [{minutes: 20, speed: 3.5, incline: 7}]} with speed_unit "mph".',
     'Calling again with the same description does not log it twice. Supersets are not supported here.',
   ].join(' '),

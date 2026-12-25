@@ -121,6 +121,15 @@ export function toggleSetBand(set, id) {
   const out = { ...(isMap(set) ? set : {}) }
   if (next.length) out.bands = next
   else delete out.bands
+  // An unpicked band's count (lib/band-setup.ts rig.n) goes with it; the rest of the rig stays.
+  if (!next.includes(id) && isMap(out.rig) && isMap(out.rig.n) && Object.hasOwn(out.rig.n, id)) {
+    const { [id]: _gone, ...n } = out.rig.n
+    const rig = { ...out.rig }
+    if (Object.keys(n).length) rig.n = n
+    else delete rig.n
+    if (Object.keys(rig).length) out.rig = rig
+    else delete out.rig
+  }
   return out
 }
 
@@ -272,7 +281,7 @@ export function bandsCell(set, list = known) {
 export function bandsFromCell(text, list, now = Date.now()) {
   const bands = cleanBands(list)
   const names = String(text || '').split('+').map(s => s.trim()).filter(Boolean).slice(0, MAX_SET_BANDS)
-  const ids = [], added = []
+  const ids = [], added = [], matched = []
   const key = s => s.toLocaleLowerCase().replace(/\s+/g, ' ')
   for (const name of names) {
     let b = [...bands, ...added].find(x => key(x.name) === key(name))
@@ -281,6 +290,9 @@ export function bandsFromCell(text, list, now = Date.now()) {
       if (b) added.push(b)
     }
     if (b && !ids.includes(b.id)) ids.push(b.id)
+    matched.push(b ? b.id : null)
   }
-  return { ids, added }
+  // `matched`: each name's band id in the cell's order, null for one left out at the band limit,
+  // so a column that follows the names (band_counts) can tell a complete match from a lossy one.
+  return { ids, added, matched }
 }

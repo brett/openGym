@@ -3,7 +3,8 @@
 import { fmtNum } from '../format.ts'
 import { fmtSpeed } from '../speed.js'
 import { fmtDist, fmtPace } from '../distance.js'
-import { setBandsOf, bandText } from '../bands.js'
+import { setBandsOf, knownBands } from '../bands.js'
+import { setupText } from '../band-setup.ts'
 import { hasIncline, hasLevel } from '../incline.js'
 import { isFailureSet, partialsOf, sidePartialsOf, isSideSet, isWarmupRow, dropsOf, clustersOf } from '../workout-model.ts'
 import { backoffStepOf, backoffWeights, backoffPctOf, backoffPctAt, backoffRepsOf } from '../backoff.js'
@@ -99,12 +100,13 @@ function setLabelText(id: string | undefined, s: SetRow, cfg?: ExerciseCfg | nul
       const side = s.sides[key]
       // A side's partials ride on its own numbers ("L 38×6 +2 (RIR 0)"), counted on that side.
       return `${t(key)} ${partial && !side.done ? '–' : oneSide(side) + partials(sidePartialsOf(s, key)) + effortTail(side)}`
-    }).join(' · ') + (setBandsOf(s).length ? ' · ' + bandText(setBandsOf(s)) : '') + fail + hold
+    }).join(' · ') + (setBandsOf(s).length ? ' · ' + setupText(s, knownBands()) : '') + fail + hold
   }
-  // Bands (lib/bands.js, Reddit): "15 × Red + Yellow", or "20×15 + Red" with a weight as well.
+  // Bands (lib/bands.js, Reddit): "15 × Red + Yellow", or "20×15 + Red" with a weight as well; a
+  // count and doubling as the setup says them (lib/band-setup.ts): "10 × 2× Red · doubled".
   const bands = setBandsOf(s)
   if (bands.length && !isSideSet(s)) {
-    const names = bandText(bands)
+    const names = setupText(s, knownBands())
     return (Number(s.w) > 0 && !bw ? `${load(s.w, repsOf(s))}${partials(mode === 'reps' ? partialsOf(s) : 0)} + ${names}` : `${repsOf(s)}${partials(mode === 'reps' ? partialsOf(s) : 0)} × ${names}`) + fail + effortTail(s) + hold
   }
   // Bodyweight reads as what you did — "12", or "+10 × 12" once there is a belt involved —

@@ -24,6 +24,7 @@
 import { normalizeTempo } from './tempo.js'
 import { cleanRepHold } from './rep-hold.ts'
 import { cleanBands, bandsFromCell } from './bands.js'
+import { withBandCounts, withDoubled } from './band-setup.ts'
 import { EXDB, EXIDX, canonicalExId, isCardio as isCardioEx } from './exercises.ts'
 import { uid } from './format.ts'
 import { addWeighIn, readingsOf, hashId } from './weigh-ins.js'
@@ -145,8 +146,11 @@ const COLUMNS = [
   ['tempo', ['tempo']],
   // Hold each rep, in seconds (ours writes it, lib/rep-hold.ts).
   ['repHold', ['rep hold sec']],
-  // The bands of a set, by name (ours writes it, lib/bands.js).
+  // The bands of a set, by name (ours writes it, lib/bands.js), and its setup's counts and
+  // doubling (ours writes them, lib/band-setup.ts).
   ['bands', ['bands']],
+  ['bandCounts', ['band counts']],
+  ['doubled', ['doubled']],
   // A set's own note and its colour tag (ours writes them: lib/set-notes.js, lib/set-tags.js).
   ['setNote', ['set note']],
   ['setColor', ['set color', 'set colour']],
@@ -876,7 +880,15 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (b.ids.length) set.bands = b.ids
       bandList.push(...b.added)
       addedBands.push(...b.added)
+      // The counts, "2 + 1" in the order of the names (lib/band-setup.ts rig.n). Read only when
+      // there is one per name and every name found a band of its own; else one of each.
+      const counts = cell(r, 'bandCounts').split('+').map(x => x.trim()).filter(Boolean)
+      if (counts.length && b.matched.length === counts.length && b.matched.every((id, k) => id && b.matched.indexOf(id) === k)) {
+        const n = counts.map(Number)
+        if (n.every(c => Number.isInteger(c) && c >= 1)) Object.assign(set, withBandCounts(set, b.matched.map((id, k) => ({ id, count: n[k] }))))
+      }
     }
+    if (own && !timed && !isCardio && /^(yes|true|1)$/i.test(cell(r, 'doubled').trim())) Object.assign(set, withDoubled(set, true))
     if (own) {
       const tag = cell(r, 'setColor').trim().toLowerCase()
       if (SET_TAG_IDS.has(tag)) set.tag = tag
@@ -965,7 +977,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       // The other side of the set the previous row started: same set number, side not yet filled.
       if (prev && prev._sides && prev._no === setNo && !prev._sides.includes(side)) {
         prev.sides[side] = half
-        if (set.bands && !prev.bands) prev.bands = set.bands
+        if (set.bands && !prev.bands) { prev.bands = set.bands; if (set.rig) prev.rig = set.rig }
         // The failure this side showed is the set's, as on the first side.
         if (set.failure) prev.failure = true
         prev._sides.push(side)
@@ -976,6 +988,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (set.tempo) row.tempo = set.tempo
       if (set.repHold) row.repHold = set.repHold
       if (set.bands) row.bands = set.bands
+      if (set.rig) row.rig = set.rig
       if (set.phase) row.phase = set.phase
       if (set.failure) row.failure = true
       if (set.tag) row.tag = set.tag

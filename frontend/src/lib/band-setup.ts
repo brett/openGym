@@ -1,0 +1,210 @@
+// A set's band setup beyond which bands (lib/bands.js): how many of each band, and whether the
+// bands are doubled (HarambeFit's model, band setups design PR 2). Both live in the set's `rig`,
+// an optional object beside `bands`:
+//
+//   rig.n    { [bandId]: 2..4 }, only for a band used more than once; missing means one of each
+//   rig.dbl  true when doubled; missing means singled
+//
+// `bands` keeps its exact meaning (distinct ids, at most four), so an older app reads the right
+// bands at one of each. A count for an id not in `bands` is ignored: an older app that unpicks a
+// band leaves its count behind harmlessly. Writers spread the rig they read and change only their
+// own keys, deleting a key rather than writing false or 1, so keys a later version adds (gear,
+// spacers) survive this one's edits. Limits: four distinct bands (unchanged), four of one band,
+// eight in all.
+import { t } from './i18n-core.ts'
+import { setBandsOf, MAX_SET_BANDS } from './bands.js'
+import { isWarmupRow } from './workout-model.ts'
+import type { SetRow } from '../types/model.ts'
+
+export const MAX_BAND_COUNT = 4
+export const MAX_SETUP_BANDS = 8
+
+export interface SetRig {
+  n?: Record<string, number>
+  dbl?: true
+  [key: string]: unknown
+}
+export interface BandCount { id: string; count: number }
+interface Band { id: string; name: string; color?: string; [key: string]: unknown }
+
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** The set's rig as stored, or null without one. */
+export const rigOf = (set: unknown): SetRig | null => (isMap(set) && isMap(set.rig) ? set.rig as SetRig : null)
+
+/** Whether the set's bands are doubled. */
+export const isDoubled = (set: unknown): boolean => rigOf(set)?.dbl === true
+
+/**
+ * Each band of the set with how many of it, in the order picked. A count out of 2..4 reads as one;
+ * past eight bands in all, later bands are cut back (never below one), so a file written by hand
+ * cannot make a setup the editor could not.
+ */
+export function setBandCounts(set: unknown): BandCount[] {
+  const ids: string[] = setBandsOf(set)
+  const n = rigOf(set)?.n
+  const counts = isMap(n) ? n : {}
+  let left = MAX_SETUP_BANDS
+  return ids.map((id, i) => {
+    const raw = Object.hasOwn(counts, id) ? Number(counts[id]) : 1
+    const want = Number.isInteger(raw) && raw >= 2 && raw <= MAX_BAND_COUNT ? raw : 1
+    const count = Math.max(1, Math.min(want, left - (ids.length - i - 1)))
+    left -= count
+    return { id, count }
+  })
+}
+
+/** How many bands the set has in all, counts included. */
+export const setBandTotal = (set: unknown): number => setBandCounts(set).reduce((a, b) => a + b.count, 0)
+
+/** The count of one band on the set, 0 when it is not picked. */
+export const bandCountOf = (set: unknown, id: string): number => setBandCounts(set).find(b => b.id === id)?.count || 0
+
+/** The set with exactly these bands and counts, the rest of its rig kept. Never mutates. */
+export function withBandCounts<T extends SetRow>(set: T, counts: BandCount[]): T {
+  const out: SetRow = { ...(isMap(set) ? set : {}) }
+  const ids: string[] = []
+  const n: Record<string, number> = {}
+  let total = 0
+  for (const { id, count } of counts) {
+    if (total >= MAX_SETUP_BANDS) break
+    if (ids.includes(id) || ids.length >= MAX_SET_BANDS || typeof id !== 'string') continue
+    const c = Math.max(1, Math.min(MAX_BAND_COUNT, Math.floor(Number(count) || 1), MAX_SETUP_BANDS - total))
+    ids.push(id)
+    total += c
+    if (c > 1) n[id] = c
+  }
+  const clean = setBandsOf({ bands: ids })
+  if (clean.length) out.bands = clean
+  else delete out.bands
+  const rig: SetRig = { ...(rigOf(set) || {}) }
+  for (const id of Object.keys(n)) if (!clean.includes(id)) delete n[id]
+  if (Object.keys(n).length) rig.n = n
+  else delete rig.n
+  return withRig(out, rig) as T
+}
+
+function withRig(set: SetRow, rig: SetRig): SetRow {
+  if (Object.keys(rig).length) set.rig = rig
+  else delete set.rig
+  return set
+}
+
+/** Whether one more of band `id` fits: four of one band, four distinct, eight in all. */
+export function canAddBand(set: unknown, id: string): boolean {
+  const counts = setBandCounts(set)
+  if (counts.reduce((a, b) => a + b.count, 0) >= MAX_SETUP_BANDS) return false
+  const have = counts.find(b => b.id === id)
+  return have ? have.count < MAX_BAND_COUNT : counts.length < MAX_SET_BANDS
+}
+
+/** The set with one more of band `id` (a tap on its tile); the set as it was when it does not fit. */
+export function addSetBand<T extends SetRow>(set: T, id: string): T {
+  if (!canAddBand(set, id)) return set
+  const counts = setBandCounts(set)
+  const have = counts.find(b => b.id === id)
+  return withBandCounts(set, have ? counts.map(b => (b.id === id ? { id, count: b.count + 1 } : b)) : [...counts, { id, count: 1 }])
+}
+
+/** The set with one fewer of band `id` (a long press or the minus); the last one unpicks it. */
+export function removeSetBand<T extends SetRow>(set: T, id: string): T {
+  const counts = setBandCounts(set)
+  if (!counts.some(b => b.id === id)) return set
+  return withBandCounts(set, counts.flatMap(b => (b.id !== id ? [b] : b.count > 1 ? [{ id, count: b.count - 1 }] : [])))
+}
+
+/** The set singled or doubled; singled takes the key away. */
+export function withDoubled<T extends SetRow>(set: T, on: boolean): T {
+  const out: SetRow = { ...(isMap(set) ? set : {}) }
+  const rig: SetRig = { ...(rigOf(set) || {}) }
+  if (on) rig.dbl = true
+  else delete rig.dbl
+  return withRig(out, rig) as T
+}
+
+/**
+ * `set` with the whole setup of `from`: its bands and its rig as they are (keys a later version
+ * added included, since they belong to that setup). Nothing else of `set` changes.
+ */
+export function withSetupOf<T extends SetRow>(set: T, from: unknown): T {
+  const out: SetRow = { ...(isMap(set) ? set : {}) }
+  const ids = setBandsOf(from)
+  if (ids.length) out.bands = ids
+  else delete out.bands
+  const rig = rigOf(from)
+  if (rig && Object.keys(rig).length) out.rig = structuredClone(rig)
+  else delete out.rig
+  return out as T
+}
+
+/** Whether a row is still to do: neither it nor either of its sides has been ticked. */
+const open = (s: SetRow | null | undefined): boolean => !!s && !s.done && !s.sides?.L?.done && !s.sides?.R?.done
+
+/**
+ * The rows after row `i` that "Apply to the remaining sets" changes: later work sets not done
+ * yet. Warm-ups keep their own bands.
+ */
+export function remainingSetIndexes(sets: SetRow[] | null | undefined, i: number): number[] {
+  const list = Array.isArray(sets) ? sets : []
+  const out: number[] = []
+  for (let j = i + 1; j < list.length; j++) if (open(list[j]) && !isWarmupRow(list[j])) out.push(j)
+  return out
+}
+
+/** `sets` with row `i`'s setup copied to every remaining set (remainingSetIndexes). Never mutates. */
+export function applySetupToRemaining(sets: SetRow[], i: number): SetRow[] {
+  const from = sets[i]
+  const to = new Set(remainingSetIndexes(sets, i))
+  return sets.map((s, j) => (to.has(j) ? withSetupOf(s, from) : s))
+}
+
+/** The kit a band belongs to (bandSpecs[id].kit, band setups PR 1), '' for none. */
+export function bandKitOf(S: { bandSpecs?: unknown } | null | undefined, id: string): string {
+  const specs = isMap(S?.bandSpecs) ? S!.bandSpecs as Record<string, unknown> : null
+  const spec = specs && Object.hasOwn(specs, id) ? specs[id] : null
+  return isMap(spec) && typeof spec.kit === 'string' ? spec.kit.trim().slice(0, 24) : ''
+}
+
+/** The distinct kits of `bands`, in list order; empty when no band has one. */
+export function bandKits(S: { bandSpecs?: unknown } | null | undefined, bands: Band[]): string[] {
+  const out: string[] = []
+  for (const b of bands) {
+    const k = bandKitOf(S, b.id)
+    if (k && !out.includes(k)) out.push(k)
+  }
+  return out
+}
+
+/**
+ * A setup in words, for a history line or a summary: "Red + 2× Yellow · doubled". A band since
+ * deleted reads "band", as bandText says it.
+ */
+export function setupText(set: unknown, list: Band[]): string {
+  const m = new Map(list.map(b => [b.id, b]))
+  const names = setBandCounts(set).map(({ id, count }) => (count > 1 ? `${count}× ` : '') + (m.get(id)?.name || t('band'))).join(' + ')
+  if (!isDoubled(set)) return names
+  return names ? names + ' · ' + t('doubled') : t('doubled')
+}
+
+/**
+ * Band names from a description (MCP log_workout, routine slots): each name or id once per band,
+ * repeated for a count, ["Red", "Red", "Yellow"] being two reds and a yellow. Returns the counts,
+ * or the problem: an unknown name (with its index), or a limit passed.
+ */
+export function countsFromNames(names: unknown[], list: Band[]): { counts: BandCount[]; unknown: number[]; problem?: string } {
+  const counts: BandCount[] = []
+  const unknown: number[] = []
+  names.forEach((want, k) => {
+    const key = String(want ?? '').trim().toLowerCase()
+    const hit = list.find(b => b.id.toLowerCase() === key) || list.find(b => b.name.toLowerCase() === key)
+    if (!hit) { unknown.push(k); return }
+    const have = counts.find(c => c.id === hit.id)
+    if (have) have.count++
+    else counts.push({ id: hit.id, count: 1 })
+  })
+  if (unknown.length) return { counts, unknown }
+  if (counts.length > MAX_SET_BANDS) return { counts, unknown, problem: `at most ${MAX_SET_BANDS} different bands on one set` }
+  if (counts.some(c => c.count > MAX_BAND_COUNT)) return { counts, unknown, problem: `at most ${MAX_BAND_COUNT} of one band on one set` }
+  if (counts.reduce((a, c) => a + c.count, 0) > MAX_SETUP_BANDS) return { counts, unknown, problem: `at most ${MAX_SETUP_BANDS} bands in all on one set` }
+  return { counts, unknown }
+}

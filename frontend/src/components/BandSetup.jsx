@@ -1,0 +1,152 @@
+// A set's band setup on the workout screens (band setups design PR 2, Brett's mockup A2): one
+// compact chip per set in place of a chip for every band, and the sheet it opens, where the bands
+// are picked with counts and the set is singled or doubled (lib/band-setup.ts).
+//
+// The chip: DBL when doubled, one tall pill per band in its colour (2× before it for a count), and
+// the band names when they are short enough to fit beside the pills. Without bands, "+ Bands".
+import { useRef, useState } from 'react'
+import { useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { t } from '../lib/i18n.js'
+import { bandsOf } from '../lib/bands.js'
+import {
+  setBandCounts, isDoubled, addSetBand, removeSetBand, withDoubled, canAddBand, applySetupToRemaining,
+  remainingSetIndexes, bandKits, bandKitOf, setupText, MAX_BAND_COUNT, MAX_SETUP_BANDS,
+} from '../lib/band-setup.ts'
+import { MAX_SET_BANDS } from '../lib/bands.js'
+import { Button, Segmented } from './ui.jsx'
+import Icon from './Icon.jsx'
+import { bandsSheet } from './Bands.jsx'
+
+// The names show beside the pills only while they are this short together ("Red + Yellow"), so
+// the chip stays one line on a phone; longer, the pills say it alone and the sheet has the names.
+export const CHIP_NAMES_MAX = 16
+const LONG_PRESS_MS = 500
+const GREY = '#8d8d8d'
+
+/** The chip under a set: its setup at a glance; a tap opens the editor. */
+export function SetupChip({ set, onOpen, label, disabled = false, className = '' }) {
+  const list = useStore(s => s.S.bands)
+  const bands = bandsOf({ bands: list })
+  const byId = new Map(bands.map(b => [b.id, b]))
+  const counts = setBandCounts(set)
+  const dbl = isDoubled(set)
+  const said = setupText(set, bands)
+  if (!counts.length && !dbl) {
+    return <div className={'setupchip-row ' + className}>
+      <button type="button" className="chip add setupchip-add" disabled={disabled} aria-label={label ? `${label}: ${t('+ Bands')}` : undefined} onClick={onOpen}>
+        {t('+ Bands')}
+      </button>
+    </div>
+  }
+  const names = counts.map(c => byId.get(c.id)?.name || t('band')).join(' + ')
+  return <div className={'setupchip-row ' + className}>
+    <button type="button" className="chip setupchip nocap" disabled={disabled} aria-label={label ? `${label}: ${said}` : said} onClick={onOpen}>
+      {dbl && <span className="setup-dbl">{t('DBL')}</span>}
+      {counts.map(c => <span key={c.id} className="setup-band" aria-hidden="true">
+        {c.count > 1 && <span className="setup-n">{c.count}×</span>}
+        <span className="setup-pill" style={{ '--band': byId.get(c.id)?.color || GREY }} />
+      </span>)}
+      {names.length <= CHIP_NAMES_MAX && counts.length > 0 && <span className="setup-names" aria-hidden="true">{names}</span>}
+      <Icon name="chevronRight" />
+    </button>
+  </div>
+}
+
+/** One band's tile: a tap adds one, a long press or the minus takes one away. */
+function BandTile({ band, count, canAdd, onAdd, onRemove }) {
+  const timer = useRef(null)
+  const held = useRef(false)
+  const stop = () => { window.clearTimeout(timer.current); timer.current = null }
+  const start = () => {
+    stop()
+    held.current = false
+    timer.current = window.setTimeout(() => { held.current = true; timer.current = null; if (count > 0) onRemove() }, LONG_PRESS_MS)
+  }
+  const tap = () => {
+    if (held.current) { held.current = false; return }
+    onAdd()
+  }
+  return <div className={'setup-tile' + (count > 0 ? ' on' : '') + (!canAdd ? ' full' : '')}>
+    <button type="button" className="setup-tile-main" aria-label={count > 0 ? t('{0}, {1} picked', band.name, count) : band.name}
+      aria-pressed={count > 0} onClick={tap} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onContextMenu={e => e.preventDefault()}>
+      <span className="setup-swatch" style={{ '--band': band.color || GREY }} aria-hidden="true">
+        {count > 0 && <span className="setup-tick">{count > 1 ? `${count}×` : <Icon name="check" />}</span>}
+      </span>
+      <span className="setup-tile-name">{band.name}</span>
+    </button>
+    {count > 0 && <button type="button" className="setup-minus" aria-label={t('One {0} fewer', band.name)} onClick={onRemove}><Icon name="minus" /></button>}
+  </div>
+}
+
+/**
+ * The editor for set `setIdx` of the active workout's entry `entryIdx`, read live from the store so
+ * every tap shows at once. Kit tabs (band setups PR 1's bandSpecs[id].kit) appear only when a band
+ * has a kit, opening on the kit of the set's bands.
+ */
+function SetupSheet({ entryIdx, setIdx, title, close }) {
+  const S = useStore(s => s.S)
+  const update = useStore(s => s.update)
+  const sets = S.active?.entries?.[entryIdx]?.sets || []
+  const set = sets[setIdx]
+  const bands = bandsOf(S)
+  const kits = bandKits(S, bands)
+  const [tab, setTab] = useState(() => {
+    const mine = setBandCounts(set).map(c => bandKitOf(S, c.id)).find(Boolean)
+    return mine && kits.includes(mine) ? mine : 'all'
+  })
+  const [refused, setRefused] = useState(false)
+  const mutate = fn => update(s => {
+    const row = s.active?.entries?.[entryIdx]?.sets?.[setIdx]
+    if (row) s.active.entries[entryIdx].sets[setIdx] = fn(row)
+  }, true)
+  if (!set) return <><h3>{title}</h3><Button variant="primary" onClick={close}>{t('Done')}</Button></>
+  const counts = setBandCounts(set)
+  const countOf = id => counts.find(c => c.id === id)?.count || 0
+  const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => bandKitOf(S, b.id) === tab)
+  const rest = remainingSetIndexes(sets, setIdx)
+  const add = id => {
+    if (!canAddBand(set, id)) { setRefused(true); return }
+    setRefused(false)
+    mutate(row => addSetBand(row, id))
+  }
+  const remove = id => { setRefused(false); mutate(row => removeSetBand(row, id)) }
+  const applyRest = () => {
+    update(s => {
+      const e = s.active?.entries?.[entryIdx]
+      if (e?.sets?.[setIdx]) e.sets = applySetupToRemaining(e.sets, setIdx)
+    }, true)
+    close()
+  }
+  return <div className="setup-sheet">
+    <h3>{title}</h3>
+    {/* Where the range readout and its lighter/heavier stepper go (band setups PR 3), and the
+        bar, platform and rope pickers below it (PR 6). */}
+    <div className="setup-range-slot" data-slot="range" />
+    {!bands.length ? <>
+      <div className="muted small" style={{ marginBottom: 12 }}>{t('No bands yet. Add yours, then pick them here.')}</div>
+      <Button icon="plus" onClick={() => bandsSheet()} style={{ marginBottom: 8 }}>{t('Add your bands')}</Button>
+    </> : <>
+      {kits.length > 0 && <Segmented className="setup-kits" value={tab} onChange={v => setTab(v)}
+        options={[...kits.map(k => ({ value: k, label: k })), { value: 'all', label: t('All') }]} />}
+      <div className="setup-tiles" role="group" aria-label={t('Bands')}>
+        {shown.map(b => <BandTile key={b.id} band={b} count={countOf(b.id)} canAdd={canAddBand(set, b.id)}
+          onAdd={() => add(b.id)} onRemove={() => remove(b.id)} />)}
+      </div>
+      <div className="muted small setup-hint" role="status">
+        {refused ? t('At most {0} bands, {1} of one band, {2} in all.', MAX_SET_BANDS, MAX_BAND_COUNT, MAX_SETUP_BANDS) : t('Tap a band to add one. Hold it, or tap the minus, to take one away.')}
+      </div>
+    </>}
+    <Segmented className="setup-dbl-switch" value={isDoubled(set) ? 'dbl' : 'single'} onChange={v => mutate(row => withDoubled(row, v === 'dbl'))}
+      options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
+    <div className="setup-actions">
+      <Button disabled={!rest.length} onClick={applyRest}>{t('Apply to the remaining sets')}</Button>
+      <Button variant="primary" onClick={close}>{t('Done')}</Button>
+    </div>
+  </div>
+}
+
+/** Opens the setup editor for one set of the active workout. */
+export const setupSheet = ({ entryIdx, setIdx, title }) =>
+  useUI.getState().openSheet(close => <SetupSheet entryIdx={entryIdx} setIdx={setIdx} title={title} close={close} />)

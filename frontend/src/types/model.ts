@@ -64,6 +64,11 @@ export interface SetRow {
   edited?: boolean
   /** 'manual' once the load was changed by hand, so a weight cascade leaves it (lib/history/row-edit.ts). */
   weightOrigin?: string
+  /** The resistance bands, distinct ids, at most four (lib/bands.js setBandsOf). */
+  bands?: string[]
+  /** The band setup beyond which bands (lib/band-setup.ts): `n` counts above one, `dbl` doubled.
+   *  Keys this version does not know are kept by every writer. */
+  rig?: { n?: Record<string, number>; dbl?: true; [key: string]: unknown }
   [key: string]: unknown
 }
 

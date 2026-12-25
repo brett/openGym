@@ -4705,6 +4705,35 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .chip.band .band-lvl{color:var(--label-2);font-weight:500}
 .chip.band .band-lvl::before{content:'·';margin-inline-end:6px;color:var(--label-3)}
 .focus-bands{margin:10px 0 2px}
+/* A set's band setup (components/BandSetup.jsx, mockup A2): one compact chip per set, DBL when
+   doubled, a tall pill per band in its colour (2× before it for a count), the names when short. */
+.setupchip-row{display:flex;margin:2px 0 8px 32px}
+.focus-bands.setupchip-row{margin:10px 0 2px}
+.chip.setupchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap;padding:5px 10px}
+.chip.setupchip .icn{font-size:var(--fs-caption);color:var(--label-3)}
+.chip.setupchip-add{color:var(--acc-ink)}
+.setup-dbl{font-size:var(--fs-caption);font-weight:700;letter-spacing:.04em;color:var(--label-2)}
+.setup-band{display:inline-flex;align-items:center;gap:2px}
+.setup-n{font-size:var(--fs-caption);font-weight:600;font-variant-numeric:tabular-nums;color:var(--label-2)}
+.setup-pill{width:7px;height:18px;border-radius:4px;background:var(--band);box-shadow:inset 0 0 0 1px var(--sep);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--label) 18%,transparent)}
+.setup-names{overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--label-2)}
+/* The editor: kit tabs, four tiles a row, the singled/doubled switch and the two buttons. */
+.setup-sheet .setup-kits{margin-bottom:12px}
+.setup-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin-bottom:8px}
+.setup-tile{position:relative;display:flex;flex-direction:column;align-items:center}
+.setup-tile-main{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-height:64px;padding:4px 2px;border-radius:12px;-webkit-touch-callout:none;user-select:none}
+.setup-tile.on .setup-tile-main{background:var(--surface-2)}
+.setup-tile.full:not(.on) .setup-tile-main{opacity:.45}
+.setup-swatch{position:relative;width:36px;height:36px;border-radius:10px;background:var(--band);box-shadow:inset 0 0 0 1px var(--sep);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--label) 18%,transparent)}
+.setup-tile.on .setup-swatch{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--band)}
+.setup-tick{position:absolute;top:-7px;right:-9px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:var(--acc);color:var(--on-acc);font-size:var(--fs-caption);font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.setup-tick .icn{font-size:12px;--icon-stroke:2.6}
+.setup-tile-name{font-size:var(--fs-caption);line-height:1.2;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.setup-minus{position:absolute;top:0;left:0;width:24px;height:24px;border-radius:12px;background:var(--surface-3);color:var(--label);display:grid;place-items:center}
+.setup-minus .icn{font-size:12px}
+.setup-hint{margin:4px 0 12px}
+.setup-sheet .setup-dbl-switch{margin-bottom:14px}
+.setup-actions{display:grid;gap:8px}
 .banddot{width:10px;height:10px;border-radius:50%;background:var(--band);flex:none;box-shadow:inset 0 0 0 1px var(--sep);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--label) 18%,transparent)}
 .banddot.big{width:16px;height:16px}
 .banddots{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}

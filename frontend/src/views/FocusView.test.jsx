@@ -58,16 +58,25 @@ afterEach(() => {
 })
 
 describe('Focus workout view', () => {
-  // TestFlight 11-08: the band chips were on the set list only.
+  // TestFlight 11-08: the band chips were on the set list only. Since band setups PR 2 it is the
+  // list's setup chip, which opens the setup editor for the set on screen.
   it('picks the bands of the set on screen, as the list does', () => {
     mount({ id: SQUAT, target: { sets: 1, reps: 10 }, sets: [{ w: 0, r: 10, done: false }] }, {
       bands: [{ id: 'b-red', name: 'Red', color: '#eb5757', level: 'Heavy' }], bandEx: { [SQUAT]: true },
     })
-    const chip = [...container.querySelectorAll('.focus-bands .chip.band')].find(b => b.textContent.includes('Red'))
-    expect(chip).toBeTruthy()
-    expect(chip.textContent).toContain('Heavy')
+    const chip = container.querySelector('.focus-bands button')
+    expect(chip.textContent).toBe('+ Bands')
     act(() => chip.click())
+    const sheet = useUI.getState().sheets.at(-1)
+    sheetContainer = document.createElement('div')
+    document.body.appendChild(sheetContainer)
+    sheetRoot = createRoot(sheetContainer)
+    act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
+    expect(sheetContainer.querySelector('h3').textContent).toBe('Set 1 · Bands')
+    const tile = [...sheetContainer.querySelectorAll('.setup-tile-main')].find(b => b.textContent.includes('Red'))
+    act(() => tile.click())
     expect(useStore.getState().S.active.entries[0].sets[0].bands).toEqual(['b-red'])
+    expect(container.querySelector('.focus-bands .chip.setupchip').getAttribute('aria-label')).toBe('Bands for set 1: Red')
   })
 
   // FocusView.css spaces the steppers and greys a finished set's numbers through .focus-set,
