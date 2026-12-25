@@ -3,12 +3,14 @@
 // are picked with counts and the set is singled or doubled (lib/band-setup.ts).
 //
 // The chip: DBL when doubled, one tall pill per band in its colour (2× before it for a count), and
-// the band names when they are short enough to fit beside the pills. Without bands, "+ Bands".
+// the set's range in the profile's unit ("171–331 lb", band setups PR 1) when every band has one,
+// else the band names when they are short enough to fit beside the pills. Without bands, "+ Bands".
 import { useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t, tn } from '../lib/i18n.js'
-import { bandsOf, setBandsOf, bandRingStyle } from '../lib/bands.js'
+import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, setBandRange, bandRangeText } from '../lib/bands.js'
+import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, addSetBand, removeSetBand, withDoubled, canAddBand, applySetupToRemaining,
@@ -40,9 +42,13 @@ export function chipNames(set, bands, S) {
   return tn('{0} band', '{0} bands', n)
 }
 
+/** The set's range as the chip and the sheet show it, '' when a band's range is unknown. */
+export const setRangeText = (set, ranged, unit) => bandRangeText(setBandRange(set, ranged), unit, fmtNum)
+
 export function SetupChip({ set, onOpen, label, disabled = false, className = '' }) {
   const list = useStore(s => s.S.bands)
   const specs = useStore(s => s.S.bandSpecs)
+  const unit = useStore(s => s.S.unit)
   const bands = bandsOf({ bands: list })
   const byId = new Map(bands.map(b => [b.id, b]))
   const counts = setBandCounts(set)
@@ -55,14 +61,17 @@ export function SetupChip({ set, onOpen, label, disabled = false, className = ''
       </button>
     </div>
   }
-  const names = chipNames(set, bands, { bandSpecs: specs })
+  const range = setRangeText(set, withBandRanges(list, specs), unit)
+  const names = range ? '' : chipNames(set, bands, { bandSpecs: specs })
+  const spoken = range ? `${said} · ${range}` : said
   return <div className={'setupchip-row ' + className}>
-    <button type="button" className="chip setupchip nocap" disabled={disabled} aria-label={label ? `${label}: ${said}` : said} onClick={onOpen}>
+    <button type="button" className="chip setupchip nocap" disabled={disabled} aria-label={label ? `${label}: ${spoken}` : spoken} onClick={onOpen}>
       {dbl && <span className="setup-dbl">{t('DBL')}</span>}
       {counts.map(c => <span key={c.id} className="setup-band" aria-hidden="true">
         {c.count > 1 && <span className="setup-n">{c.count}×</span>}
         <span className="setup-pill band-ring" style={bandRingStyle(byId.get(c.id)?.color || GREY)} />
       </span>)}
+      {range && <span className="setup-range" aria-hidden="true">{range}</span>}
       {names && <span className="setup-names" aria-hidden="true">{names}</span>}
       <Icon name="chevronRight" />
     </button>
@@ -137,9 +146,11 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   }
   return <div className="setup-sheet">
     <h3>{title}</h3>
-    {/* Where the range readout and its lighter/heavier stepper go (band setups PR 3), and the
-        bar, platform and rope pickers below it (PR 6). */}
-    <div className="setup-range-slot" data-slot="range" />
+    {/* The set's range, else its bands by name (band setups PR 1). The bar, platform and rope
+        pickers go below it (PR 6). */}
+    <div className="setup-range-slot" data-slot="range">
+      {counts.length > 0 && <div className="setup-range-read" role="status">{setRangeText(set, withBandRanges(S.bands, S.bandSpecs), S.unit) || setupText(set, bands)}</div>}
+    </div>
     {!bands.length ? <>
       <div className="muted small" style={{ marginBottom: 12 }}>{t('No bands yet. Add yours, then pick them here.')}</div>
       <Button icon="plus" onClick={() => bandsSheet()} style={{ marginBottom: 8 }}>{t('Add your bands')}</Button>

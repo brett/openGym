@@ -6200,4 +6200,12 @@ export default {
   "doubled": "더블",
   "{0} band": "밴드 {0}개",
   "{0} bands": "밴드 {0}개",
+  "Range ({0}, optional)": "범위 ({0}, 선택)",
+  "Low": "최소",
+  "Low ({0})": "최소 ({0})",
+  "High": "최대",
+  "High ({0})": "최대 ({0})",
+  "Changed on another device: check the range": "다른 기기에서 변경됨: 범위를 확인하세요",
+  "Kit (optional)": "키트(선택)",
+  "Kit (optional), like “X3”": "키트(선택), 예: “X3”",
 }

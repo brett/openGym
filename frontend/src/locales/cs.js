@@ -6166,4 +6166,12 @@ export default {
   "doubled": "dvojitě",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gumy", "other": "{0} gum"},
+  "Range ({0}, optional)": "Rozsah ({0}, volitelné)",
+  "Low": "Od",
+  "Low ({0})": "Od ({0})",
+  "High": "Do",
+  "High ({0})": "Do ({0})",
+  "Changed on another device: check the range": "Změněno na jiném zařízení: zkontrolujte rozsah",
+  "Kit (optional)": "Sada (volitelné)",
+  "Kit (optional), like “X3”": "Sada (volitelné), např. „X3“",
 }

@@ -6229,4 +6229,12 @@ export default {
   "doubled": "doblada",
   "{0} band": "{0} banda",
   "{0} bands": "{0} bandes",
+  "Range ({0}, optional)": "Interval ({0}, opcional)",
+  "Low": "Mín.",
+  "Low ({0})": "Mín. ({0})",
+  "High": "Màx.",
+  "High ({0})": "Màx. ({0})",
+  "Changed on another device: check the range": "Canviat en un altre dispositiu: revisa l’interval",
+  "Kit (optional)": "Kit (opcional)",
+  "Kit (optional), like “X3”": "Kit (opcional), com ara «X3»",
 }

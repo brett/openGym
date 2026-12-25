@@ -6140,4 +6140,12 @@ export default {
   "doubled": "dobbelt",
   "{0} band": "{0} elastik",
   "{0} bands": "{0} elastikker",
+  "Range ({0}, optional)": "Interval ({0}, valgfrit)",
+  "Low": "Fra",
+  "Low ({0})": "Fra ({0})",
+  "High": "Til",
+  "High ({0})": "Til ({0})",
+  "Changed on another device: check the range": "Ændret på en anden enhed: tjek intervallet",
+  "Kit (optional)": "Sæt (valgfrit)",
+  "Kit (optional), like “X3”": "Sæt (valgfrit), fx “X3”",
 }

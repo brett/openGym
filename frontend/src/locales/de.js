@@ -6220,4 +6220,12 @@ export default {
   "doubled": "doppelt",
   "{0} band": "{0} Band",
   "{0} bands": "{0} Bänder",
+  "Range ({0}, optional)": "Bereich ({0}, optional)",
+  "Low": "Von",
+  "Low ({0})": "Von ({0})",
+  "High": "Bis",
+  "High ({0})": "Bis ({0})",
+  "Changed on another device: check the range": "Auf einem anderen Gerät geändert: prüf den Bereich",
+  "Kit (optional)": "Set (optional)",
+  "Kit (optional), like “X3”": "Set (optional), z. B. „X3“",
 }

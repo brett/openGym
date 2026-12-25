@@ -34,9 +34,11 @@ describe('get_workout and preview_session say the setup', () => {
     _seedStateForTests(base())
     const w = byName.get_workout({ workout_id: 'w1' })
     const sets = w.entries[0].sets
-    expect(sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true })
-    // A band since deleted reads "band", as the app says it; a count for a band not on the set is ignored.
-    expect(sets[1].setup).toEqual({ bands: [{ name: 'band', count: 1 }], doubled: false })
+    // Red 10 × 2 + Yellow 5, doubled: 50 kg (band setups PR 1's range, from kg alone here).
+    expect(sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, range: { low: 50, high: 50, unit: 'kg' } })
+    // A band since deleted reads "band", as the app says it; a count for a band not on the set is
+    // ignored. Its range is unknown.
+    expect(sets[1].setup).toEqual({ bands: [{ name: 'band', count: 1 }], doubled: false, range: null })
     expect('setup' in sets[2]).toBe(false)
   })
 
@@ -49,9 +51,60 @@ describe('get_workout and preview_session say the setup', () => {
     _seedStateForTests(S)
     const r = byName.preview_session({})
     expect(r.exercises[0].opening_sets.map(s => s.setup)).toEqual([
-      { bands: [{ name: 'Green', count: 1 }], doubled: false },
-      { bands: [{ name: 'Green', count: 1 }], doubled: false },
+      { bands: [{ name: 'Green', count: 1 }], doubled: false, range: null },
+      { bands: [{ name: 'Green', count: 1 }], doubled: false, range: null },
     ])
+  })
+})
+
+// Band setups PR 1: ranges from S.bandSpecs in the setup, in the profile's unit, and a read tool
+// that lists the bands with their ranges and kits. MCP never writes bandSpecs.
+describe('ranges', () => {
+  const H = [
+    { id: 'w', name: 'White', color: '#ffffff', kg: 13.61 },
+    { id: 'k', name: 'Black', color: '#333333', kg: 68.04 },
+    { id: 'r', name: 'Red', color: '#eb5757', kg: 14 },
+    { id: 'n', name: 'Plain', color: '#8d8d8d' },
+  ]
+  const HS = { w: { lo: 9.072, hi: 18.144, mid: 13.608, kit: 'harambe', loop: 38 }, k: { lo: 45.359, hi: 90.718, mid: 68.039, kit: 'harambe' }, r: { lo: 4, hi: 8, mid: 6, kit: 'x3' } }
+  const doc = unit => ({
+    unit, bands: H, bandSpecs: HS, routines: [], exWeights: {}, customEx: [], dayPlan: {}, week: {},
+    workouts: [{ id: 'w1', d: '2026-12-20', start: 1, end: 2, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [
+      { w: 0, r: 10, done: true, bands: ['w', 'k'], rig: { dbl: true } },
+      { w: 0, r: 9, done: true, bands: ['w', 'n'] },
+    ] }] }],
+  })
+
+  test('get_workout gives the setup\'s range in the profile\'s unit, null when a band has none', () => {
+    _seedStateForTests(doc('lb'))
+    const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
+    expect(sets[0].setup.range).toEqual({ low: 240, high: 480, unit: 'lb' })
+    expect(sets[1].setup.range).toBe(null)
+    _seedStateForTests(doc('kg'))
+    expect(byName.get_workout({ workout_id: 'w1' }).entries[0].sets[0].setup.range).toEqual({ low: 108.86, high: 217.72, unit: 'kg' })
+  })
+
+  test('get_band_gear lists the bands with ranges and kits; a stale spec reads the band\'s kg', () => {
+    _seedStateForTests(doc('lb'))
+    const r = byName.get_band_gear({})
+    expect(r.unit).toBe('lb')
+    expect(r.bands).toEqual([
+      { id: 'w', name: 'White', kit: 'harambe', range: { low: 20, high: 40, unit: 'lb' } },
+      { id: 'k', name: 'Black', kit: 'harambe', range: { low: 100, high: 200, unit: 'lb' } },
+      // Its spec's mid (6) is not its kg (14): an older app changed it, so the kg holds.
+      { id: 'r', name: 'Red', kit: 'x3', range: { low: 30.86, high: 30.86, unit: 'lb' }, range_changed_elsewhere: true },
+      { id: 'n', name: 'Plain', kit: null, range: null },
+    ])
+    expect(r.bars).toEqual([])
+    expect(r.platforms).toEqual([])
+    expect(r.ropes).toEqual([])
+  })
+
+  test('get_band_gear is offered to a token that may see workouts or plans', async () => {
+    const { toolAllowed } = await import('../src/server.js')
+    expect(toolAllowed('get_band_gear', { workouts: 'view', plans: 'off' })).toBe(true)
+    expect(toolAllowed('get_band_gear', { workouts: 'off', plans: 'view' })).toBe(true)
+    expect(toolAllowed('get_band_gear', { workouts: 'off', plans: 'off', bodyweight: 'view' })).toBe(false)
   })
 })
 
@@ -99,10 +152,11 @@ describe('log_workout takes bands and doubled', () => {
     expect(saved[1]).toEqual(expect.objectContaining({ r: 8, bands: ['g'] }))
     expect('rig' in saved[1]).toBe(false)
     expect('bands' in saved[2]).toBe(false)
-    expect(r.exercises[0].sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true })
+    expect(r.exercises[0].sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, range: { low: 50, high: 50, unit: 'kg' } })
     expect('setup' in r.exercises[0].sets[2]).toBe(false)
-    // The profile's bands are as they were.
+    // The profile's bands are as they were, and no band spec was written.
     expect(api.puts[0].state.bands).toEqual(BANDS)
+    expect('bandSpecs' in api.puts[0].state).toBe(false)
   })
 
   test('the schema names both fields, so neither comes back as ignored', () => {

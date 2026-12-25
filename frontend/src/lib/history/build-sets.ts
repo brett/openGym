@@ -2,7 +2,7 @@
 // time or the plan (cardio, distance, timed, reps, pyramid, per side), the bands they climb, and
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
-import { setBandsOf, bandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
+import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
 import { failureSetSelected, hasFailurePlan } from '../failure-selection.ts'
@@ -69,7 +69,7 @@ function bandSeed(S: State, cfg: PlanCfg | null | undefined, options: BuildOptio
 export function bandClimbReps(S: State, cfg: PlanCfg | null | undefined, options: BuildOptions = {}): number {
   const seed = bandSeed(S, cfg, options)
   if (!seed?.climb || !(seed.from! > 0)) return 0
-  const list = bandsOf(S)
+  const list = rangedBandsOf(S)
   const first = setBandsOf(seed.lastWork[0])
   return first.length && nextBandsUp(first, list) ? seed.from! : 0
 }
@@ -78,7 +78,7 @@ export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRo
   const seed = bandSeed(S, cfg, options)
   if (!seed) return rows
   const { plan, lastWork, anyBands, climb, from } = seed
-  const list = bandsOf(S)
+  const list = rangedBandsOf(S)
   let wi = 0
   return rows.map(r => {
     if (isWarmupRow(r)) return r

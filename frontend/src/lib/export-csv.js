@@ -18,7 +18,7 @@ import { EXIDX } from './exercises.ts'
 import { capWords } from './format.ts'
 import { MEASUREMENT_FIELDS, builtinCsvColumn, customCsvColumn, customDisplayValue } from './measurements.js'
 import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf, partialsOf, sidePartialsOf } from './workout-model.ts'
-import { bandsCell, bandsOf } from './bands.js'
+import { bandsCell, bandsOf, rangedBandsOf, setBandRange, KG_PER_LB } from './bands.js'
 import { setBandCounts, isDoubled } from './band-setup.ts'
 import { workoutDay } from './history.ts'
 import { setNoteOf } from './set-notes.js'
@@ -29,8 +29,9 @@ export const WORKOUT_COLUMNS = [
   'date', 'start_time', 'end_time', 'workout', 'workout_note', 'exercise', 'exercise_id', 'body_part',
   'superset_id', 'set', 'set_type', 'side', 'weight', 'unit', 'reps', 'rpe', 'rir', 'distance_km',
   'seconds', 'incline', 'resistance_level', 'partials', 'note', 'set_note', 'tempo', 'bands', 'set_color', 'rep_hold_sec',
-  // Appended, so no column an older importer reads moves (band setups PR 2).
-  'band_counts', 'doubled',
+  // Appended, so no column an older importer reads moves (band setups PR 2), then the setup's
+  // derived range (band setups PR 1).
+  'band_counts', 'doubled', 'range_low', 'range_high',
 ]
 
 /** One CSV field, RFC 4180: quoted when it holds a comma, a quote or a line break. */
@@ -95,6 +96,9 @@ function exerciseFor(S, id) {
  */
 export function workoutRows(S, { from = null, to = null } = {}) {
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
+  const ranged = rangedBandsOf(S)
+  // A range in the row's unit: kg as stored (0.001), lb to a hundredth.
+  const inUnit = kg => (unit === 'lb' ? Math.round(kg / KG_PER_LB * 100) / 100 : Math.round(kg * 1000) / 1000)
   const rows = []
   for (const w of workoutsIn(S, from, to)) {
     const day = workoutDay(w)
@@ -115,11 +119,14 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       // The band setup's counts, "2 + 1" in the order of the bands cell (blank when each band is
       // once), and doubled, "yes" or blank (lib/band-setup.ts): the bands cell keeps its distinct
       // names, so an older importer still reads the right bands at one of each.
+      // The setup's range, low and high (lib/bands.js setBandRange), in the row's unit, blank when a
+      // band's range is unknown. Derived, so the importer never reads it back.
       let tagNow = ''
-      const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', ''])]); noteLeft = '' }
+      const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', '', '', ''])]); noteLeft = '' }
       const setupCells = x => {
         const counts = setBandCounts(x)
-        return [counts.some(c => c.count > 1) ? counts.map(c => c.count).join(' + ') : '', isDoubled(x) ? 'yes' : '']
+        const range = setBandRange(x, ranged)
+        return [counts.some(c => c.count > 1) ? counts.map(c => c.count).join(' + ') : '', isDoubled(x) ? 'yes' : '', range ? n(inUnit(range[0])) : '', range ? n(inUnit(range[1])) : '']
       }
       const cardio = s => !(s.r > 0) && (s.min > 0 || s.speed > 0)
       for (const s of e.sets || []) {

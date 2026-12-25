@@ -6200,4 +6200,12 @@ export default {
   "doubled": "डबल",
   "{0} band": "{0} बैंड",
   "{0} bands": "{0} बैंड",
+  "Range ({0}, optional)": "रेंज ({0}, वैकल्पिक)",
+  "Low": "न्यूनतम",
+  "Low ({0})": "न्यूनतम ({0})",
+  "High": "अधिकतम",
+  "High ({0})": "अधिकतम ({0})",
+  "Changed on another device: check the range": "दूसरे डिवाइस पर बदला गया: रेंज जाँचें",
+  "Kit (optional)": "किट (वैकल्पिक)",
+  "Kit (optional), like “X3”": "किट (वैकल्पिक), जैसे “X3”",
 }

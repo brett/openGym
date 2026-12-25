@@ -6200,4 +6200,12 @@ export default {
   "doubled": "podwójnie",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gum", "other": "{0} gumy"},
+  "Range ({0}, optional)": "Zakres ({0}, opcjonalnie)",
+  "Low": "Od",
+  "Low ({0})": "Od ({0})",
+  "High": "Do",
+  "High ({0})": "Do ({0})",
+  "Changed on another device: check the range": "Zmieniono na innym urządzeniu: sprawdź zakres",
+  "Kit (optional)": "Zestaw (opcjonalnie)",
+  "Kit (optional), like “X3”": "Zestaw (opcjonalnie), np. „X3”",
 }

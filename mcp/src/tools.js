@@ -38,8 +38,8 @@ import { MEASUREMENT_FIELDS, MEASUREMENT_KEYS, builtinUnit, normalizeMeasurement
 import { cleanRepHold } from '../../frontend/src/lib/rep-hold.ts'
 import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
-import { bandsOf } from '../../frontend/src/lib/bands.js'
-import { setBandCounts, isDoubled } from '../../frontend/src/lib/band-setup.ts'
+import { bandsOf, rangedBandsOf, setBandRange, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
+import { setBandCounts, isDoubled, bandKitOf } from '../../frontend/src/lib/band-setup.ts'
 import { t } from './i18n.js'
 
 /* ---------- helpers ---------- */
@@ -97,16 +97,30 @@ export function partialsNote(w) {
     : null
 }
 
+/** A range in kg as MCP gives it: `{ low, high, unit }` in the profile's unit, to a hundredth. */
+function rangeView(range, unit) {
+  if (!range) return null
+  const u = unit === 'lb' ? 'lb' : 'kg'
+  const v = kg => Math.round((u === 'lb' ? kg / KG_PER_LB : kg) * 100) / 100
+  return { low: v(range[0]), high: v(range[1]), unit: u }
+}
+
 /**
- * A band set's setup (frontend lib/band-setup.ts): its bands by name with how many of each, and
- * whether they were doubled. Null for a set without bands. A band since deleted reads "band", as
- * the app says it.
+ * A band set's setup (frontend lib/band-setup.ts): its bands by name with how many of each,
+ * whether they were doubled, and its range (frontend lib/bands.js setBandRange, band setups PR 1)
+ * in the profile's unit, null when a band's range is unknown. Null for a set without bands. A band
+ * since deleted reads "band", as the app says it. `ranged` is the profile's bands with their
+ * ranges (rangedBandsOf).
  */
-export function setupView(s, bands) {
+export function setupView(s, ranged, unit = 'kg') {
   const counts = setBandCounts(s)
   if (!counts.length && !isDoubled(s)) return null
-  const names = new Map(bands.map(b => [b.id, b.name]))
-  return { bands: counts.map(c => ({ name: names.get(c.id) || 'band', count: c.count })), doubled: isDoubled(s) }
+  const names = new Map(ranged.map(b => [b.id, b.name]))
+  return {
+    bands: counts.map(c => ({ name: names.get(c.id) || 'band', count: c.count })),
+    doubled: isDoubled(s),
+    range: rangeView(setBandRange(s, ranged), unit),
+  }
 }
 
 export function entryView(e, S, speedUnit = speedUnitOf(S)) {
@@ -116,7 +130,7 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
   // mode, so modeOf needs the id to fall through to isCardio(id).
   const cfg = { ...(e.target || {}), id: e.id }
   const mode = modeOf(cfg)
-  const bands = bandsOf(S)
+  const bands = rangedBandsOf(S)
   return {
     id: e.id,
     name: ex.n,
@@ -132,7 +146,7 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
       // A per-side row adds up its two sides' partials (workout-model partialsTotalOf).
       ...(partialsTotalOf(s) ? { lengthened_partials: partialsTotalOf(s) } : {}),
       // The bands it was done with, counts and doubling (band setups).
-      ...(setupView(s, bands) ? { setup: setupView(s, bands) } : {}),
+      ...(setupView(s, bands, S.unit) ? { setup: setupView(s, bands, S.unit) } : {}),
       w: Number(s.w) || 0,
       r: Number(s.r) || 0,
       sec: Number(s.sec) || 0,
@@ -917,7 +931,7 @@ export const previewSession = {
             type: s.type || 'straight',
             ...(isFailureSet(s) ? { failure: true } : {}),
             // The bands the set opens with, counts and doubling (band setups).
-            ...(setupView(s, bandsOf(S)) ? { setup: setupView(s, bandsOf(S)) } : {}),
+            ...(setupView(s, rangedBandsOf(S), S.unit) ? { setup: setupView(s, rangedBandsOf(S), S.unit) } : {}),
             label: setLabel(cfg.id, { ...s, done: undefined }, { ...cfg, id: cfg.id }, speedUnit),
             w: Number(s.w) || 0,
             r: Number(s.r) || 0,
@@ -1102,8 +1116,37 @@ export const listFavourites = {
   }
 }
 
+/* ---------- get_band_gear ---------- */
+
+/**
+ * get_band_gear — the lifter's resistance bands with their rated ranges and kits (band setups
+ * PR 1, frontend lib/bands.js). Read only: MCP never writes S.bandSpecs, nor the bands. Bars,
+ * platforms and ropes come with band setups PR 6 and are empty lists until then.
+ */
+export const getBandGear = {
+  name: 'get_band_gear',
+  description: [
+    'List the user\'s resistance bands, lightest first as the app orders them, with each band\'s rated range (`range`: `low` and `high` in the profile\'s unit, the same for a band with a single value, null when none is set) and its `kit` (bands of one kit are used together, null for none).',
+    'A set\'s own range (its bands times their counts, doubled times two) is on each band set\'s `setup` in get_workout and preview_session; its midpoint is the load volume counts.',
+    '`range_changed_elsewhere: true` means an older app changed the band\'s single value after the range was set, so that value is what counts until the user checks the range in the app.',
+    '`bars`, `platforms` and `ropes` are empty for now. Bands are added and edited in the app only (Settings, Equipment, Resistance bands).',
+  ].join(' '),
+  schema: {},
+  handler: () => {
+    const S = getState()
+    if (!S) return noState()
+    const unit = S.unit === 'lb' ? 'lb' : 'kg'
+    const specs = bandSpecsOf(S)
+    const bands = bandsOf(S).map(b => {
+      const info = bandRangeInfo(b, Object.hasOwn(specs, b.id) ? specs[b.id] : null)
+      return { id: b.id, name: b.name, kit: bandKitOf(S, b.id) || null, range: rangeView(info.range, unit), ...(info.stale ? { range_changed_elsewhere: true } : {}) }
+    })
+    return { unit, bands, bars: [], platforms: [], ropes: [] }
+  }
+}
+
 export const TOOLS = [
-  listRoutines, getRoutine, previewSession, getWeekPlan, listWorkouts, getWorkout, getBodyweight, getMeasurements, estimate1rm, muscleBalance, getProgramme, searchExercises, listFavourites
+  listRoutines, getRoutine, previewSession, getWeekPlan, listWorkouts, getWorkout, getBodyweight, getMeasurements, estimate1rm, muscleBalance, getProgramme, searchExercises, listFavourites, getBandGear
 ]
 
 function noState() {

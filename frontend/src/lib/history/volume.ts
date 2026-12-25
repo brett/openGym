@@ -4,7 +4,7 @@ import { isoOf } from '../format.ts'
 import { modeForSet, isWarmupRow, completedVolumeOf, isSideSet } from '../workout-model.ts'
 import { volumeFactor } from '../dumbbells.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
-import { setBandLoad, bandsOf, bandsHelp } from '../bands.js'
+import { setBandLoad, rangedBandsOf, bandsHelp } from '../bands.js'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
 import type { MaybeRow } from '../../types/training.ts'
 
@@ -31,7 +31,8 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
   // a pull-up rep then moves that times the exercise's share plus the belt, an assisted one the
   // share less the machine's help (never below 0). Reps sets only; a hold has no tonnage.
   // `bands` (.cognative on Discord) counts a reps set's resistance bands when every one of them has
-  // a resistance set (lib/bands.js setBandLoad): their load rides on every rep, once, never per
+  // a range or a resistance set (lib/bands.js setBandLoad: the midpoint of the set's range, counts
+  // and doubling included): their load rides on every rep, once, never per
   // bell. On an assisted exercise (bands.js bandsHelp: a machine, or a band assisted pull-up) the
   // bands help: with body weight counted they come off it, without it they count for nothing
   // (help is not lifted). A band with
@@ -86,10 +87,11 @@ export const partialsModeOf = (S: Partial<State> | null | undefined): PartialsMo
 // show whenever the feature is on. The saved `vol` never includes them, so switching it off again
 // loses nothing; the recovery map reads the rows' own partials either way.
 export const countsPartials = (S: Partial<State> | null | undefined): boolean => partialsModeOf(S) !== 'off'
-// What sessionVolume counts bands with: the profile's bands in the profile's unit (sets are stored
-// in it). Null without any bands, so a profile that never set one up counts exactly as before.
+// What sessionVolume counts bands with: the profile's bands with their ranges (S.bandSpecs, band
+// setups PR 1) in the profile's unit (sets are stored in it). Null without any bands, so a profile
+// that never set one up counts exactly as before.
 export function bandCountOf(S: State | null | undefined): BandCount | null {
-  const list = bandsOf(S)
+  const list = rangedBandsOf(S)
   return list.length ? { list, unit: S?.unit === 'lb' ? 'lb' : 'kg' } : null
 }
 // The volume a screen shows for one session: counted from its sets, so units and the warm-up

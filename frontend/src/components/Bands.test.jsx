@@ -120,3 +120,77 @@ describe('band colours', () => {
     expect(inBandPalette('#A82828')).toBe(true)
   })
 })
+
+// Band setups PR 1: the single Resistance field became a Range, low and high in the profile's unit
+// (one value is both), plus an optional Kit, stored in S.bandSpecs apart from the band.
+describe('the band editor\'s range and kit', () => {
+  const type = (input, value) => act(() => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  const open = S => {
+    useStore.setState(s => ({ S: { ...s.S, bandSpecs: undefined, ...S } }))
+    let sheet = null
+    const was = useUI.getState().openSheet
+    useUI.setState({ openSheet: fn => { sheet = fn } })
+    bandsSheet()
+    useUI.setState({ openSheet: was })
+    mount(sheet(() => {}))
+    act(() => host.querySelector('.bandrow-main').click())
+  }
+  const field = label => host.querySelector(`.bandedit input[aria-label^="${label}"]`)
+  const state = () => useStore.getState().S
+
+  it('a low and a high in lb write the spec in kg and the band\'s kg as the midpoint', () => {
+    open({ unit: 'lb', bands: [{ id: 'w', name: 'White', color: '#ffffff' }] })
+    type(field('Low'), '20')
+    expect(state().bandSpecs.w).toEqual({ lo: 9.072, hi: 9.072, mid: 9.072 })
+    type(field('High'), '40')
+    expect(state().bandSpecs.w).toEqual({ lo: 9.072, hi: 18.144, mid: 13.608 })
+    expect(state().bands[0].kg).toBe(13.61)
+    expect(host.querySelector('.bandrow-main').textContent).toContain('20–40 lb')
+  })
+
+  it('one value is low and high, and typing the low again moves both', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }] })
+    type(field('Low'), '1')
+    type(field('Low'), '12')
+    expect(state().bandSpecs.r).toEqual({ lo: 12, hi: 12, mid: 12 })
+    expect(field('High').value).toBe('')
+    expect(field('High').getAttribute('placeholder')).toBe('12')
+  })
+
+  it('an older band\'s kg shows as its low, and clearing it keeps the spec\'s other keys', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }], bandSpecs: { r: { kit: 'x3', curve: [[0, 0]] } } })
+    expect(field('Low').value).toBe('10')
+    type(field('Low'), '')
+    expect(state().bandSpecs.r).toEqual({ kit: 'x3', curve: [[0, 0]] })
+    expect('kg' in state().bands[0]).toBe(false)
+  })
+
+  it('a kit is written in the spec beside the range', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }], bandSpecs: { r: { lo: 9, hi: 11, mid: 10, loop: 41 } } })
+    type(field('Kit'), 'X3 ')
+    expect(state().bandSpecs.r).toEqual({ lo: 9, hi: 11, mid: 10, loop: 41, kit: 'X3' })
+    type(field('Kit'), '')
+    expect(state().bandSpecs.r).toEqual({ lo: 9, hi: 11, mid: 10, loop: 41 })
+  })
+
+  it('a range an older app left behind shows with a note to check it', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 14 }], bandSpecs: { r: { lo: 9, hi: 11, mid: 10 } } })
+    expect(field('Low').value).toBe('9')
+    expect(field('High').value).toBe('11')
+    expect(host.querySelector('.bandedit').textContent).toContain('Changed on another device: check the range')
+    expect(host.querySelector('.bandrow-main').textContent).toContain('14 kg')
+    type(field('High'), '12')
+    expect(state().bandSpecs.r).toEqual({ lo: 9, hi: 12, mid: 10.5 })
+    expect(host.querySelector('.bandedit').textContent).not.toContain('Changed on another device')
+  })
+
+  it('removing a band takes its spec with it', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }, { id: 'y', name: 'Yellow', color: '#f2c94c' }], bandSpecs: { r: { lo: 9, hi: 11, mid: 10 }, y: { kit: 'a' } } })
+    act(() => [...host.querySelectorAll('.bandedit button')].find(b => /Remove/.test(b.textContent)).click())
+    expect(state().bands.map(b => b.id)).toEqual(['y'])
+    expect(state().bandSpecs).toEqual({ y: { kit: 'a' } })
+  })
+})

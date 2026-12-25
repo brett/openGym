@@ -25,6 +25,8 @@ export const TOOL_NEEDS = {
   search_exercises: [['workouts', 'view'], ['plans', 'view']],
   // The starred shortlist is picked from the library, for planning and logging alike.
   list_favourites: [['workouts', 'view'], ['plans', 'view']],
+  // The bands and their ranges: equipment, read for logging and planning alike.
+  get_band_gear: [['workouts', 'view'], ['plans', 'view']],
   log_workout: ['workouts', 'apply'],
   create_routine: ['plans', 'apply'], update_routine: ['plans', 'apply'], delete_routine: ['plans', 'apply'],
   // One of the user's own exercises, for the plans an assistant builds (the api files customEx under

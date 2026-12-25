@@ -6210,4 +6210,12 @@ export default {
   "doubled": "doppio",
   "{0} band": "{0} elastico",
   "{0} bands": "{0} elastici",
+  "Range ({0}, optional)": "Intervallo ({0}, facoltativo)",
+  "Low": "Min",
+  "Low ({0})": "Min ({0})",
+  "High": "Max",
+  "High ({0})": "Max ({0})",
+  "Changed on another device: check the range": "Modificato su un altro dispositivo: controlla l’intervallo",
+  "Kit (optional)": "Kit (facoltativo)",
+  "Kit (optional), like “X3”": "Kit (facoltativo), come «X3»",
 }

@@ -6166,4 +6166,12 @@ export default {
   "doubled": "دوبل",
   "{0} band": "{0} کش",
   "{0} bands": "{0} کش",
+  "Range ({0}, optional)": "بازه ({0}، اختیاری)",
+  "Low": "کمینه",
+  "Low ({0})": "کمینه ({0})",
+  "High": "بیشینه",
+  "High ({0})": "بیشینه ({0})",
+  "Changed on another device: check the range": "در دستگاه دیگری تغییر کرد: بازه را بررسی کنید",
+  "Kit (optional)": "مجموعه (اختیاری)",
+  "Kit (optional), like “X3”": "مجموعه (اختیاری)، مثل «X3»",
 }

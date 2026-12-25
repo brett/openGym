@@ -6255,4 +6255,12 @@ export default {
   "doubled": "مزدوج",
   "{0} band": "{0} شريط",
   "{0} bands": "{0} أشرطة",
+  "Range ({0}, optional)": "النطاق ({0}، اختياري)",
+  "Low": "الأدنى",
+  "Low ({0})": "الأدنى ({0})",
+  "High": "الأعلى",
+  "High ({0})": "الأعلى ({0})",
+  "Changed on another device: check the range": "تغيّر على جهاز آخر: تحقّق من النطاق",
+  "Kit (optional)": "المجموعة (اختياري)",
+  "Kit (optional), like “X3”": "المجموعة (اختياري)، مثل “X3”",
 }

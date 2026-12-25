@@ -141,6 +141,45 @@ describe('what the server stamps holds in the merge', () => {
   })
 })
 
+// Band setups PR 1: S.bandSpecs is a plain setting, stamped whole like S.bands on both sides; the
+// newest edit wins it whole (not added to OWN_MERGE, PER_KEY or STAMPED_MAPS).
+describe('bandSpecs edited on two devices', () => {
+  const T = 1_800_000_000_000
+  const change = (prev, wall, mut) => { const n = clone(prev); mut(n); n._ts = stampChange(prev, n, wall); return n }
+  const doc0 = () => ({ _ts: T, unit: 'kg', bands: [{ id: 'w', name: 'White', color: '#ffffff', kg: 13.61 }], bandSpecs: { w: { lo: 9.072, hi: 18.144, mid: 13.608 } }, workouts: [], routines: [] })
+
+  it('the device stamps it whole, as the server does for a writer that does not stamp', () => {
+    const prev = doc0()
+    const next = clone(prev)
+    next.bandSpecs = { w: { ...next.bandSpecs.w, kit: 'harambe' } }
+    stampEdits(prev, next, T + 10)
+    expect(next.edited).toEqual({ bandSpecs: T + 10 })
+    const sent = clone(prev)
+    sent.bandSpecs = { w: { ...sent.bandSpecs.w, kit: 'harambe' } }
+    S.stampPut(clone(prev), sent, { overRead: true, now: T + 10 })
+    expect(sent.edited.bandSpecs).toBeGreaterThanOrEqual(T + 10)
+    expect(Object.keys(sent.edited).filter(k => k.startsWith('bandSpecs'))).toEqual(['bandSpecs'])
+  })
+
+  it('the later of two devices\' edits wins the whole map, in either merge order', () => {
+    const base = doc0()
+    const phone = change(base, T + 1000, S2 => { S2.bandSpecs = { w: { ...S2.bandSpecs.w, kit: 'x3' } } })
+    const laptop = change(base, T + 2000, S2 => { S2.bandSpecs = { w: { lo: 10, hi: 20, mid: 15 } }; S2.bands[0].kg = 15 })
+    for (const m of [mergeStates(phone, laptop), mergeStates(laptop, phone)]) {
+      expect(m.bandSpecs).toEqual({ w: { lo: 10, hi: 20, mid: 15 } })
+    }
+    // An API writer that does not stamp, after the phone: the server stamps it, and it holds.
+    const cur = phone
+    const api = clone(cur)
+    api.bandSpecs = { w: { lo: 11, hi: 22, mid: 16.5 } }
+    api._ts = T + 3000
+    S.stampPut(clone(cur), api, { overRead: true, now: T + 3000 })
+    for (const m of [mergeStates(laptop, api), mergeStates(api, laptop)]) {
+      expect(m.bandSpecs).toEqual({ w: { lo: 11, hi: 22, mid: 16.5 } })
+    }
+  })
+})
+
 describe('the write ids are no setting', () => {
   it('neither a change nor a restored backup stamps them', () => {
     const prev = { _ts: 1, _wid: 'a', _wids: ['x'], restSec: 90 }

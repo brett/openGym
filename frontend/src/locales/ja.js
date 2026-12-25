@@ -6132,4 +6132,12 @@ export default {
   "doubled": "ダブル",
   "{0} band": "バンド{0}本",
   "{0} bands": "バンド{0}本",
+  "Range ({0}, optional)": "範囲（{0}、任意）",
+  "Low": "下限",
+  "Low ({0})": "下限（{0}）",
+  "High": "上限",
+  "High ({0})": "上限（{0}）",
+  "Changed on another device: check the range": "別の端末で変更されました：範囲を確認してください",
+  "Kit (optional)": "キット（任意）",
+  "Kit (optional), like “X3”": "キット（任意）例：「X3」",
 }

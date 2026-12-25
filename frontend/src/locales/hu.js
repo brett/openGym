@@ -6203,4 +6203,12 @@ export default {
   "doubled": "duplázva",
   "{0} band": "{0} gumi",
   "{0} bands": "{0} gumi",
+  "Range ({0}, optional)": "Tartomány ({0}, nem kötelező)",
+  "Low": "Min.",
+  "Low ({0})": "Min. ({0})",
+  "High": "Max.",
+  "High ({0})": "Max. ({0})",
+  "Changed on another device: check the range": "Másik eszközön módosult: ellenőrizd a tartományt",
+  "Kit (optional)": "Készlet (nem kötelező)",
+  "Kit (optional), like “X3”": "Készlet (nem kötelező), pl. „X3”",
 }

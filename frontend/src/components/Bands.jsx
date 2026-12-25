@@ -6,12 +6,15 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtNum } from '../lib/format.ts'
-import { bandRingStyle, bandsOf, cleanBands, starterBands, newBandId, setBandsOf, bandLabel, BAND_COLORS, BAND_PALETTE, inBandPalette, bandColourName, BAND_NAME_MAX, BAND_LEVEL_MAX, MAX_BANDS } from '../lib/bands.js'
+import {
+  bandRingStyle, bandsOf, cleanBands, starterBands, newBandId, setBandsOf, bandLabel, BAND_COLORS, BAND_PALETTE, inBandPalette, bandColourName,
+  BAND_NAME_MAX, BAND_LEVEL_MAX, MAX_BANDS, bandSpecsOf, bandRangeInfo, specRange, bandRangeText, withBandRangeSet, withBandKitSet, withoutBandSpec,
+  KG_PER_LB, BAND_KIT_MAX,
+} from '../lib/bands.js'
 import { Button, TextField, NumberField } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { useListReorder, moved } from '../lib/use-list-reorder.js'
 
-const KG_PER_LB = 0.45359237
 const update = (...a) => useStore.getState().update(...a)
 
 /**
@@ -53,8 +56,25 @@ function BandsSheet({ close }) {
   const S = useStore(s => s.S)
   const lb = S.unit === 'lb'
   const bands = bandsOf(S)
+  const specs = bandSpecsOf(S)
   const [editing, setEditing] = useState(null)
   const save = list => update(s => { s.bands = cleanBands(list) })
+  // A band's range and kit (band setups PR 1) live in S.bandSpecs, and setting a range also writes
+  // the band's kg as its midpoint: both in one change, so one edit is one stamp to sync.
+  const saveSpec = out => update(s => {
+    if (out.bands) s.bands = out.bands
+    if (Object.keys(out.bandSpecs).length) s.bandSpecs = out.bandSpecs
+    else delete s.bandSpecs
+  })
+  const remove = id => {
+    update(s => {
+      s.bands = cleanBands(bands.filter(x => x.id !== id))
+      const left = withoutBandSpec(s.bandSpecs, id)
+      if (Object.keys(left).length) s.bandSpecs = left
+      else delete s.bandSpecs
+    })
+    setEditing(null)
+  }
   const move = (i, d) => {
     const j = i + d
     if (j < 0 || j >= bands.length) return
@@ -70,9 +90,10 @@ function BandsSheet({ close }) {
     save([...bands, { id, name: t('Band {0}', bands.length + 1), color: BAND_COLORS[bands.length % BAND_COLORS.length] }])
     setEditing(id)
   }
-  // Resistance is stored in kg like every weight; shown and typed in the profile's unit.
+  // A range is stored in kg like every weight; shown and typed in the profile's unit. The fields
+  // show a tenth so a typed 7.5 stays; the row and the setup chip show whole units.
   const shown = kg => (kg > 0 ? Math.round((lb ? kg / KG_PER_LB : kg) * 10) / 10 : null)
-  const stored = v => (Number(v) > 0 ? (lb ? Number(v) * KG_PER_LB : Number(v)) : undefined)
+  const stored = v => (Number(v) > 0 ? (lb ? Number(v) * KG_PER_LB : Number(v)) : null)
   return <>
     <h3>{t('Resistance bands')}</h3>
     <div className="muted small" style={{ marginBottom: 14 }}>
@@ -85,7 +106,7 @@ function BandsSheet({ close }) {
         <button type="button" className="bandrow-main" data-row-open aria-expanded={editing === b.id} onClick={() => setEditing(editing === b.id ? null : b.id)}>
           <span className="banddot big" style={{ '--band': b.color }} aria-hidden="true" />
           <span className="bandrow-name">{bandLabel(b)}</span>
-          <span className="dim small">{b.kg > 0 ? `${fmtNum(shown(b.kg))} ${S.unit}` : ''}</span>
+          <span className="dim small">{bandRangeText(bandRangeInfo(b, specs[b.id]).range, S.unit, fmtNum)}</span>
         </button>
         <button type="button" className="vh" aria-label={t('Move {0} up', b.name)} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="chevronUp" /></button>
         <button type="button" className="vh" aria-label={t('Move {0} down', b.name)} disabled={i === bands.length - 1} onClick={() => move(i, 1)}><Icon name="chevronDown" /></button>
@@ -100,15 +121,41 @@ function BandsSheet({ close }) {
               className={'bandswatch' + (b.color === c ? ' on' : '')} style={{ '--band': c }} onClick={() => patch(b.id, { color: c })} />)}
           </div>
           <BandColorInput value={b.color} onPick={c => patch(b.id, { color: c })} />
-          <NumberField className="input" decimal value={shown(b.kg) ?? ''} placeholder={t('Resistance ({0}, optional)', S.unit)}
-            aria-label={t('Resistance ({0}, optional)', S.unit)} onChange={v => patch(b.id, { kg: stored(v) })} />
-          <Button variant="danger" size="sm" icon="trash" onClick={() => { save(bands.filter(x => x.id !== b.id)); setEditing(null) }}>{t('Remove {0}', b.name)}</Button>
+          <BandRangeFields band={b} spec={specs[b.id]} unit={S.unit} shown={shown}
+            onSet={(lo, hi) => saveSpec(withBandRangeSet(useStore.getState().S, b.id, stored(lo), stored(hi)))} />
+          <DraftField value={typeof specs[b.id]?.kit === 'string' ? specs[b.id].kit : ''} maxLength={BAND_KIT_MAX} aria-label={t('Kit (optional)')}
+            placeholder={t('Kit (optional), like “X3”')} onSave={v => saveSpec(withBandKitSet(useStore.getState().S, b.id, v))} />
+          <Button variant="danger" size="sm" icon="trash" onClick={() => remove(b.id)}>{t('Remove {0}', b.name)}</Button>
         </div>}
       </div>)}
     </div>}
     {!bands.length && <Button onClick={() => save(starterBands())} style={{ marginBottom: 8 }}>{t('Start with the usual five')}</Button>}
     {bands.length < MAX_BANDS && <Button icon="plus" onClick={add} style={{ marginBottom: 8 }}>{t('Add a band')}</Button>}
     <Button variant="primary" onClick={close}>{t('Done')}</Button>
+  </>
+}
+
+/**
+ * A band's range, low and high in the profile's unit. One value is both: the high field stays
+ * empty while it equals the low, showing the low as its placeholder, so typing the low again moves
+ * both, and only a high typed on purpose holds. A band with only `kg` (an older app's, or the
+ * starter set) shows it as the low. A range an older app left behind by changing the band's kg
+ * (lib/bands.js bandRangeInfo, stale) shows as it was, with a note to check it.
+ */
+function BandRangeFields({ band, spec, unit, shown, onSet }) {
+  const info = bandRangeInfo(band, spec)
+  const own = specRange(spec) ? [spec.lo, spec.hi] : band.kg > 0 ? [band.kg, band.kg] : [null, null]
+  const lo = shown(own[0]), hi = shown(own[1])
+  const high = hi != null && hi !== lo ? hi : null
+  return <>
+    <div className="bandrange" role="group" aria-label={t('Range ({0}, optional)', unit)}>
+      <NumberField className="input" decimal nullable value={lo ?? ''} placeholder={t('Low')}
+        aria-label={t('Low ({0})', unit)} onChange={v => onSet(v, high)} />
+      <span className="dim" aria-hidden="true">–</span>
+      <NumberField className="input" decimal nullable value={high ?? ''} placeholder={lo != null ? fmtNum(lo) : t('High')}
+        aria-label={t('High ({0})', unit)} onChange={v => onSet(lo, v)} />
+    </div>
+    {info.stale && <div className="small bandrange-stale" role="status">{t('Changed on another device: check the range')}</div>}
   </>
 }
 

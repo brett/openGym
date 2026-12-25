@@ -6166,4 +6166,12 @@ export default {
   "doubled": "gập đôi",
   "{0} band": "{0} dây",
   "{0} bands": "{0} dây",
+  "Range ({0}, optional)": "Khoảng ({0}, tùy chọn)",
+  "Low": "Thấp",
+  "Low ({0})": "Thấp ({0})",
+  "High": "Cao",
+  "High ({0})": "Cao ({0})",
+  "Changed on another device: check the range": "Đã đổi trên thiết bị khác: hãy kiểm tra khoảng",
+  "Kit (optional)": "Bộ (tùy chọn)",
+  "Kit (optional), like “X3”": "Bộ (tùy chọn), như “X3”",
 };

@@ -10,6 +10,9 @@
 // (`cfg.bands`), and a new session otherwise starts with last time's bands per set.
 import { t } from './i18n-core.ts'
 import { EXIDX, isAssisted } from './exercises.ts'
+// band-setup.ts imports this module too. Both only call each other's functions at run time, never
+// while loading, so the cycle is harmless in Vite, vitest and Node.
+import { setBandCounts, isDoubled } from './band-setup.ts'
 
 export const MAX_BANDS = 12
 export const MAX_SET_BANDS = 4
@@ -179,12 +182,15 @@ export function withSetBands(set, ids) {
 
 // The bands the app knows of right now, for the readers that get a set but no state (the set
 // line in history.js, the text export). App.jsx keeps it up to date (setKnownBands).
+// With S.bandSpecs, so the load readers see each band's range (withBandRanges).
 let known = []
 let knownFrom = null
-export function setKnownBands(list) {
-  if (list === knownFrom) return
+let knownSpecs = null
+export function setKnownBands(list, specs = null) {
+  if (list === knownFrom && specs === knownSpecs) return
   knownFrom = list
-  known = cleanBands(list)
+  knownSpecs = specs
+  known = withBandRanges(list, specs)
 }
 export const knownBands = () => known
 
@@ -196,17 +202,118 @@ export function bandText(ids, list = known) {
   return (ids || []).map(id => m.get(id)?.name || t('band')).join(' + ')
 }
 
-/** The bands' resistance together, in kg, or null when any of them has none set. */
+// Band ranges (band setups PR 1, HarambeFit's model): a band's rated range, low to high, in kg, kept
+// in S.bandSpecs = { [bandId]: { lo, hi, mid, kit?, ... } } and not on the band, because every
+// older app's cleanBand rebuilds a band from the keys it knows and would drop the range on its next
+// save. When the range is set the band's own `kg` is written as its midpoint and recorded in the
+// spec as `mid`, so an older app reads the load this one uses. An older app can still change `kg`
+// and leave the spec behind: a spec whose `mid` is more than SPEC_STALE_KG from the band's `kg` is
+// stale, and the band reads [kg, kg], the newer value (unknown when it took `kg` away). Readers
+// ignore a spec's other keys and writers keep them (kit, and loop, width, curve reserved for a
+// geometry model), so a later version's fields survive this one's edits.
+export const KG_PER_LB = 0.45359237
+export const SPEC_STALE_KG = 0.01
+export const BAND_KG_MAX = 500
+export const BAND_KIT_MAX = 24
+const round3 = v => Math.round(v * 1000) / 1000
+
+/** The profile's band specs as stored, {} without any. */
+export const bandSpecsOf = S => (isMap(S?.bandSpecs) ? S.bandSpecs : {})
+const specFor = (specs, id) => (isMap(specs) && Object.hasOwn(specs, id) && isMap(specs[id]) ? specs[id] : null)
+const okKg = v => typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= BAND_KG_MAX
+
+/** A spec's own range, low first, or null when it holds none (a kit only, or junk). */
+export function specRange(spec) {
+  if (!isMap(spec) || !okKg(spec.lo) || !okKg(spec.hi) || !okKg(spec.mid)) return null
+  return spec.lo <= spec.hi ? [spec.lo, spec.hi] : [spec.hi, spec.lo]
+}
+
+/**
+ * What band `b` reads with `spec`: `range` (kg, or null for unknown), whether the spec is
+ * `stale` (an older app changed or removed the band's kg after the range was set), and the spec's
+ * `old` range for the editor to show beside "Changed on another device".
+ */
+export function bandRangeInfo(b, spec) {
+  const kg = b && b.kg > 0 ? b.kg : null
+  const own = specRange(spec)
+  if (own && kg != null && Math.abs(spec.mid - kg) <= SPEC_STALE_KG) return { range: own, stale: false, old: null }
+  return { range: kg != null ? [kg, kg] : null, stale: !!own, old: own }
+}
+
+/**
+ * The bands as the load readers want them: each band as stored with its `range` ([lo, hi] in kg,
+ * or null for unknown). An object of its own, never written back: cleanBand would drop `range`.
+ */
+export function withBandRanges(list, specs) {
+  return cleanBands(list).map(b => ({ ...b, range: bandRangeInfo(b, specFor(specs, b.id)).range }))
+}
+
+/** The profile's bands with their ranges (withBandRanges). */
+export const rangedBandsOf = S => withBandRanges(S?.bands, S?.bandSpecs)
+
+/** A band's range in kg: its `range` when read through withBandRanges, else [kg, kg], else null. */
+export function bandRangeOf(b) {
+  if (!isMap(b)) return null
+  if ('range' in b) return Array.isArray(b.range) ? b.range : null
+  return b.kg > 0 ? [b.kg, b.kg] : null
+}
+
+/** A band's midpoint in kg, null when its range is unknown. */
+const bandMid = b => {
+  const r = bandRangeOf(b)
+  return r ? (r[0] + r[1]) / 2 : null
+}
+
+/**
+ * A set's range in kg: each band's low and high times its count (lib/band-setup.ts), all of it
+ * times two when doubled. Null without bands, or when any band's range is unknown (nothing is
+ * guessed). With only `kg` and no counts or doubling it is [Σ kg, Σ kg], today's load.
+ */
+export function setBandRange(set, list = known) {
+  const counts = setBandCounts(set)
+  if (!counts.length) return null
+  const m = byId(list)
+  let lo = 0, hi = 0
+  for (const { id, count } of counts) {
+    const r = bandRangeOf(m.get(id))
+    if (!r) return null
+    lo += r[0] * count
+    hi += r[1] * count
+  }
+  const k = isDoubled(set) ? 2 : 1
+  return [round3(lo * k), round3(hi * k)]
+}
+
+/** A range in kg shown in `unit`, whole numbers ("171–331 lb", "15 kg"): HarambeFit's rounding. */
+export function bandRangeText(range, unit = 'kg', fmt = String) {
+  if (!range) return ''
+  const [lo, hi] = range.map(v => Math.round(unit === 'lb' ? v / KG_PER_LB : v))
+  return lo === hi ? `${fmt(lo)} ${unit}` : `${fmt(lo)}–${fmt(hi)} ${unit}`
+}
+
+/** cleanBands that keeps each band's `range` from withBandRanges. */
+function cleanRanged(list) {
+  const src = byId(list)
+  return cleanBands(list).map(b => {
+    const from = src.get(b.id)
+    return isMap(from) && 'range' in from ? { ...b, range: from.range } : b
+  })
+}
+
+/**
+ * The bands' midpoints together (distinct ids, one of each), in kg, or null when any of them is
+ * unknown. With only `kg` this is the kg summed, as it always was.
+ */
 export function bandResistanceKg(ids, list = known) {
   if (!ids || !ids.length) return null
   const m = byId(list)
   let sum = 0
   for (const id of ids) {
-    const b = m.get(id)
-    if (!b || !(b.kg > 0)) return null
-    sum += b.kg
+    const mid = bandMid(m.get(id))
+    if (mid == null) return null
+    sum += mid
   }
-  return Math.round(sum * 100) / 100
+  return round3(sum)
 }
 
 const LB_PER_KG = 2.2046226218
@@ -214,14 +321,65 @@ const LB_PER_KG = 2.2046226218
 /**
  * The load a set's bands add, in `unit` (the weight unit the set's numbers are in), for the
  * set-trend arrows and the volume (.cognative on Discord: a heavier band for fewer reps read as a
- * red arrow, since only "Added (kg)" counted). Null when the set has no bands, or when any of them
- * has no resistance set: then nothing is guessed and the set counts as it always did. On an
- * assisted exercise the bands help, like the machine's weight, so the readers treat this as help.
+ * red arrow, since only "Added (kg)" counted): the midpoint of the set's range (setBandRange),
+ * counts and doubling included. HarambeFit's own volume uses each band's force at full stretch,
+ * within 1 % of the midpoint for its catalogue, and for a band with only `kg` the midpoint is `kg`,
+ * so every older set keeps its load. Null when the set has no bands, or when any of them has no
+ * value: then nothing is guessed and the set counts as it always did. On an assisted exercise the
+ * bands help, like the machine's weight, so the readers treat this as help.
  */
 export function setBandLoad(set, unit = 'kg', list = known) {
-  const kg = bandResistanceKg(setBandsOf(set), list)
-  if (kg == null) return null
+  const r = setBandRange(set, list)
+  if (!r) return null
+  const kg = round3((r[0] + r[1]) / 2)
   return unit === 'lb' ? Math.round(kg * LB_PER_KG * 100) / 100 : kg
+}
+
+/**
+ * `S`'s bands and specs with band `id`'s range set to `lo`..`hi` (kg; one of them alone is both),
+ * or cleared when both are empty. Returns `{ bands, bandSpecs }` to store: the spec keeps its other
+ * keys, takes lo, hi and mid (kg to 0.001), and the band's `kg` becomes the midpoint, so an older
+ * app reads the same load. Clearing takes lo, hi, mid and the band's kg; a spec left empty goes.
+ */
+export function withBandRangeSet(S, id, lo, hi) {
+  const val = v => (v == null || v === '' || !(Number(v) > 0) ? null : Math.min(BAND_KG_MAX, round3(Number(v))))
+  let a = val(lo), b = val(hi)
+  if (a == null) a = b
+  if (b == null) b = a
+  const specs = { ...bandSpecsOf(S) }
+  const { lo: _l, hi: _h, mid: _m, ...rest } = specFor(specs, id) || {}
+  let kg
+  if (a == null) {
+    if (Object.keys(rest).length) specs[id] = rest
+    else delete specs[id]
+  } else {
+    kg = round3((a + b) / 2)
+    specs[id] = { lo: a, hi: b, mid: kg, ...rest }
+  }
+  const bands = cleanBands(S?.bands).map(x => {
+    if (x.id !== id) return x
+    const { kg: _gone, ...keep } = x
+    return kg != null ? { ...keep, kg } : keep
+  })
+  return { bands: cleanBands(bands), bandSpecs: specs }
+}
+
+/** `S`'s specs with band `id`'s kit set (trimmed, at most BAND_KIT_MAX), an empty one taken away. */
+export function withBandKitSet(S, id, kit) {
+  const specs = { ...bandSpecsOf(S) }
+  const { kit: _k, ...rest } = specFor(specs, id) || {}
+  const k = String(kit ?? '').trim().slice(0, BAND_KIT_MAX)
+  const next = k ? { ...rest, kit: k } : rest
+  if (Object.keys(next).length) specs[id] = next
+  else delete specs[id]
+  return { bandSpecs: specs }
+}
+
+/** The specs without band `id`'s, for a band removed from the list. */
+export function withoutBandSpec(specs, id) {
+  const out = { ...(isMap(specs) ? specs : {}) }
+  delete out[id]
+  return out
 }
 
 /**
@@ -237,12 +395,12 @@ export function bandsHelp(ex) {
   return /\bassist(ed)?\b/i.test(String(EXIDX[id]?.n || ''))
 }
 
-/** Whether a set names bands but at least one has no resistance, so its band load is unknown. */
-export const bandLoadUnknown = (set, list = known) => setBandsOf(set).length > 0 && bandResistanceKg(setBandsOf(set), list) == null
+/** Whether a set names bands but at least one has no value, so its band load is unknown. */
+export const bandLoadUnknown = (set, list = known) => setBandsOf(set).length > 0 && setBandRange(set, list) == null
 
 /**
- * How hard a combination of bands is, for comparing sets (records, progression): their summed
- * resistance when every band has one, else their places in the list (lightest first, 1-based),
+ * How hard a combination of bands is, for comparing sets (records, progression): their midpoints
+ * summed (bandResistanceKg) when every band has a range or kg, else their places in the list (lightest first, 1-based),
  * summed, so red + yellow ranks above red alone. A band that is gone counts as the lightest.
  */
 export function bandRank(ids, list = known) {
@@ -258,7 +416,7 @@ export function bandRank(ids, list = known) {
  * Null at the top. What progression offers a band exercise instead of more weight.
  */
 export function nextBandsUp(ids, list = known) {
-  const bands = cleanBands(list)
+  const bands = cleanRanged(list)
   if (!bands.length) return null
   const cur = bandRank(ids || [], bands)
   const combos = []

@@ -6200,4 +6200,12 @@ export default {
   "doubled": "doublé",
   "{0} band": "{0} élastique",
   "{0} bands": "{0} élastiques",
+  "Range ({0}, optional)": "Plage ({0}, facultatif)",
+  "Low": "Min",
+  "Low ({0})": "Min ({0})",
+  "High": "Max",
+  "High ({0})": "Max ({0})",
+  "Changed on another device: check the range": "Modifié sur un autre appareil : vérifiez la plage",
+  "Kit (optional)": "Kit (facultatif)",
+  "Kit (optional), like “X3”": "Kit (facultatif), comme « X3 »",
 }

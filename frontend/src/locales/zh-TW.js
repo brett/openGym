@@ -6193,4 +6193,12 @@ export default {
   "doubled": "雙股",
   "{0} band": "{0} 條彈力帶",
   "{0} bands": "{0} 條彈力帶",
+  "Range ({0}, optional)": "範圍（{0}，選填）",
+  "Low": "下限",
+  "Low ({0})": "下限（{0}）",
+  "High": "上限",
+  "High ({0})": "上限（{0}）",
+  "Changed on another device: check the range": "已在其他裝置上變更：請檢查範圍",
+  "Kit (optional)": "套組（選填）",
+  "Kit (optional), like “X3”": "套組（選填），例如「X3」",
 }

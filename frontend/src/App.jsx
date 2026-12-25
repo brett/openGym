@@ -154,7 +154,7 @@ function Shell() {
   // so it is applied here on load and on change rather than at each beep.
   useEffect(() => { setPlayOnSilent(!!S.soundOnSilent) }, [S.soundOnSilent])
   // The band names the set lines read (lib/bands.js), in step before this render's set lines.
-  setKnownBands(S.bands)
+  setKnownBands(S.bands, S.bandSpecs)
   // Settings → Vibrate, the same way: one page-level switch rather than a check at each buzz.
   useEffect(() => { setVibrate(S.vibrate !== false) }, [S.vibrate])
   // Display and voice, kept in the profile so every device signed in

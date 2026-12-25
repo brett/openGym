@@ -6107,4 +6107,12 @@ export default {
   "doubled": "tuplattu",
   "{0} band": "{0} kuminauha",
   "{0} bands": "{0} kuminauhaa",
+  "Range ({0}, optional)": "Vaihteluväli ({0}, valinnainen)",
+  "Low": "Alin",
+  "Low ({0})": "Alin ({0})",
+  "High": "Ylin",
+  "High ({0})": "Ylin ({0})",
+  "Changed on another device: check the range": "Muutettu toisella laitteella: tarkista vaihteluväli",
+  "Kit (optional)": "Sarja (valinnainen)",
+  "Kit (optional), like “X3”": "Sarja (valinnainen), esim. ”X3”",
 }

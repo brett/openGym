@@ -127,6 +127,7 @@ preview writes with `dry_run`, save after the user agrees.
 | list_workouts, get_workout, estimate_1rm, muscle_balance | Workouts: See |
 | search_exercises | Workouts or Plans: See (the library, not your data) |
 | list_favourites | Workouts or Plans: See (the exercises you starred) |
+| get_band_gear | Workouts or Plans: See (your resistance bands, their ranges and kits) |
 | get_bodyweight | Body weight: See |
 | get_measurements | Measurements: See |
 | log_workout | Workouts: Change directly |

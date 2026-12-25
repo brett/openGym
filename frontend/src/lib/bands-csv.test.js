@@ -69,7 +69,7 @@ describe('bands in the CSV', () => {
     it('writes the distinct names, the counts in their order and doubled', () => {
       const rows = table()
       const col = name => rows[0].indexOf(name)
-      expect(rows[0].slice(-3)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
+      expect(rows[0].slice(-5, -2)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
       expect(rows.slice(1).map(r => [r[col('bands')], r[col('band_counts')], r[col('doubled')]])).toEqual([
         ['Red + Yellow', '2 + 1', 'yes'],
         ['Green', '', 'yes'],
@@ -88,7 +88,7 @@ describe('bands in the CSV', () => {
 
     it('an importer that does not know the new columns reads the right bands at one of each', () => {
       // An older openGym maps columns by name and ignores any it does not know.
-      const csv = workoutsCSV(setup).replace(',band_counts,doubled', ',unknown_a,unknown_b')
+      const csv = workoutsCSV(setup).replace(',band_counts,doubled,', ',unknown_a,unknown_b,')
       const back = parseWorkoutCSV(csv, { unit: 'kg', bands: G })
       expect(back.workouts[0].entries[0].sets.map(s => [s.bands, s.rig])).toEqual([
         [['r', 'y'], undefined], [['g'], undefined], [['y'], undefined],
@@ -130,5 +130,48 @@ describe('bands in the CSV', () => {
       expect(back.workouts[0].entries[0].sets).toHaveLength(1)
       expect(back.workouts[0].entries[0].sets[0].rig).toEqual({ n: { r: 3 }, dbl: true })
     })
+  })
+})
+
+// Band setups PR 1: the set's derived range in two columns after the PR 2 ones, in the row's unit,
+// blank when unknown; the importer leaves them, since a range is derived from the setup.
+describe('the range columns', () => {
+  const H = [
+    { id: 'w', name: 'White', color: '#ffffff', kg: 13.61 },
+    { id: 'k', name: 'Black', color: '#333333', kg: 68.04 },
+    { id: 'r', name: 'Red', color: '#eb5757', kg: 10 },
+    { id: 'n', name: 'Plain', color: '#8d8d8d' },
+  ]
+  const HS = { w: { lo: 9.072, hi: 18.144, mid: 13.608, kit: 'harambe' }, k: { lo: 45.359, hi: 90.718, mid: 68.039 } }
+  const doc = unit => ({ unit, bands: H, bandSpecs: HS, workouts: [{ id: 'w5', d: '2026-11-05', start: 0, end: 0, name: 'Pull', entries: [
+    { id: '0005', target: { mode: 'reps' }, sets: [
+      { w: 0, r: 10, bands: ['w', 'k'], rig: { dbl: true }, done: true },
+      { w: 0, r: 9, bands: ['r'], rig: { n: { r: 2 } }, done: true },
+      { w: 0, r: 8, bands: ['w', 'n'], done: true },
+      { w: 20, r: 8, done: true },
+    ] },
+  ] }] })
+  const table = unit => parseCSV(workoutsCSV(doc(unit)).replace(/^\uFEFF/, ''))
+
+  it('are the last two columns, after band_counts and doubled', () => {
+    expect(WORKOUT_COLUMNS.slice(-4)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high'])
+  })
+
+  it('write the range in the row\'s unit, counts and doubling included, blank when unknown', () => {
+    for (const [unit, want] of [
+      ['kg', [['108.862', '217.724'], ['20', '20'], ['', ''], ['', '']]],
+      ['lb', [['240', '480'], ['44.09', '44.09'], ['', ''], ['', '']]],
+    ]) {
+      const rows = table(unit)
+      const col = name => rows[0].indexOf(name)
+      expect(rows.slice(1).map(r => [r[col('range_low')], r[col('range_high')]])).toEqual(want)
+    }
+  })
+
+  it('are ignored on import: the setup comes back and the range is derived again', () => {
+    const csv = workoutsCSV(doc('kg')).replace('108.862,217.724', '1,2')
+    const back = parseWorkoutCSV(csv, { unit: 'kg', bands: H })
+    expect(back.workouts[0].entries[0].sets[0]).toMatchObject({ bands: ['w', 'k'], rig: { dbl: true } })
+    expect(Object.keys(back.workouts[0].entries[0].sets[0]).some(k => /range/.test(k))).toBe(false)
   })
 })

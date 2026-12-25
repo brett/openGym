@@ -6107,4 +6107,12 @@ export default {
   "doubled": "כפול",
   "{0} band": "גומייה {0}",
   "{0} bands": "{0} גומיות",
+  "Range ({0}, optional)": "טווח ({0}, לא חובה)",
+  "Low": "מינימום",
+  "Low ({0})": "מינימום ({0})",
+  "High": "מקסימום",
+  "High ({0})": "מקסימום ({0})",
+  "Changed on another device: check the range": "השתנה במכשיר אחר: כדאי לבדוק את הטווח",
+  "Kit (optional)": "ערכה (לא חובה)",
+  "Kit (optional), like “X3”": "ערכה (לא חובה), למשל “X3”",
 }

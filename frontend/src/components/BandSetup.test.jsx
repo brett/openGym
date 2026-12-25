@@ -105,8 +105,8 @@ describe('the setup editor', () => {
     expect(host.querySelectorAll('.setup-tile')).toHaveLength(5)
     act(() => button(host, 'harambe').click())
     expect([...host.querySelectorAll('.setup-tile-name')].map(n => n.textContent)).toEqual(['Red', 'Yellow', 'Hv Green'])
-    // The slot the range readout will fill (PR 3) is there and empty.
-    expect(host.querySelector('[data-slot="range"]').childElementCount).toBe(0)
+    // The readout (PR 1): the band has no range, so its name.
+    expect(host.querySelector('[data-slot="range"] .setup-range-read').textContent).toBe('X3 Orange')
   })
 
   it('has no tabs when no band has a kit, and opens on All for a set without bands', () => {
@@ -270,5 +270,48 @@ describe('apply and doubling guards (review)', () => {
     act(() => tile(host, 'Red').querySelector('.setup-minus').click())
     expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
     expect(liveSets()[1]).toEqual({ w: 0, r: 10, bands: ['k'], rig: { dbl: true } })
+  })
+})
+
+// Band setups PR 1: the chip and the sheet show the set's range in the profile's unit, whole
+// numbers, when every band has one; otherwise the names, as before.
+describe('the set\'s range', () => {
+  const H = [
+    { id: 'w', name: 'White', color: '#ffffff', kg: 13.61 },
+    { id: 'k', name: 'Black', color: '#333333', kg: 68.04 },
+    { id: 'n', name: 'Plain', color: '#8d8d8d' },
+  ]
+  const HS = { w: { lo: 9.072, hi: 18.144, mid: 13.608 }, k: { lo: 45.359, hi: 90.718, mid: 68.039 } }
+
+  it('the chip shows the range in place of the names, counts and doubling included', () => {
+    activeWith([{ w: 0, r: 10 }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = mount(<SetupChip set={{ bands: ['w', 'k'], rig: { dbl: true } }} label="Bands for set 1" onOpen={() => {}} />)
+    expect(host.querySelector('.setup-range').textContent).toBe('240–480 lb')
+    expect(host.querySelector('.setup-names')).toBe(null)
+    expect(host.querySelector('.setup-pill')).not.toBe(null)
+    expect(host.querySelector('.chip.setupchip').getAttribute('aria-label')).toBe('Bands for set 1: White + Black · doubled · 240–480 lb')
+  })
+
+  it('a band with only kg reads one number', () => {
+    activeWith([{ w: 0, r: 10 }], { unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }], bandSpecs: undefined })
+    const host = mount(<SetupChip set={{ bands: ['r'], rig: { n: { r: 2 } } }} onOpen={() => {}} />)
+    expect(host.querySelector('.setup-range').textContent).toBe('20 kg')
+  })
+
+  it('a band without a value leaves the names', () => {
+    activeWith([{ w: 0, r: 10 }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = mount(<SetupChip set={{ bands: ['w', 'n'] }} onOpen={() => {}} />)
+    expect(host.querySelector('.setup-range')).toBe(null)
+    expect(host.querySelector('.setup-names').textContent).toBe('White + Plain')
+  })
+
+  it('the sheet reads the range and follows each tap', () => {
+    activeWith([{ w: 0, r: 10, bands: ['w'] }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-range-read').textContent).toBe('20–40 lb')
+    tap(host, 'Black')
+    expect(host.querySelector('.setup-range-read').textContent).toBe('120–240 lb')
+    tap(host, 'Plain')
+    expect(host.querySelector('.setup-range-read').textContent).toBe('White + Black + Plain')
   })
 })

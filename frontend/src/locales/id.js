@@ -6165,4 +6165,12 @@ export default {
   "doubled": "ganda",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",
+  "Range ({0}, optional)": "Rentang ({0}, opsional)",
+  "Low": "Rendah",
+  "Low ({0})": "Rendah ({0})",
+  "High": "Tinggi",
+  "High ({0})": "Tinggi ({0})",
+  "Changed on another device: check the range": "Diubah di perangkat lain: periksa rentangnya",
+  "Kit (optional)": "Set (opsional)",
+  "Kit (optional), like “X3”": "Set (opsional), misalnya “X3”",
 };

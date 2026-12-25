@@ -6200,4 +6200,12 @@ export default {
   "doubled": "双股",
   "{0} band": "{0} 根弹力带",
   "{0} bands": "{0} 根弹力带",
+  "Range ({0}, optional)": "范围（{0}，可选）",
+  "Low": "下限",
+  "Low ({0})": "下限（{0}）",
+  "High": "上限",
+  "High ({0})": "上限（{0}）",
+  "Changed on another device: check the range": "已在其他设备上更改：请检查范围",
+  "Kit (optional)": "套装（可选）",
+  "Kit (optional), like “X3”": "套装（可选），如“X3”",
 }

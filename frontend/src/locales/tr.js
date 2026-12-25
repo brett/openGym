@@ -6200,4 +6200,12 @@ export default {
   "doubled": "çift",
   "{0} band": "{0} bant",
   "{0} bands": "{0} bant",
+  "Range ({0}, optional)": "Aralık ({0}, isteğe bağlı)",
+  "Low": "Alt",
+  "Low ({0})": "Alt ({0})",
+  "High": "Üst",
+  "High ({0})": "Üst ({0})",
+  "Changed on another device: check the range": "Başka bir cihazda değiştirildi: aralığı kontrol et",
+  "Kit (optional)": "Set (isteğe bağlı)",
+  "Kit (optional), like “X3”": "Set (isteğe bağlı), örneğin “X3”",
 }

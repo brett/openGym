@@ -6196,4 +6196,12 @@ export default {
   "doubled": "dvigubai",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumos", "many": "{0} gumos", "other": "{0} gumų"},
+  "Range ({0}, optional)": "Intervalas ({0}, neprivaloma)",
+  "Low": "Nuo",
+  "Low ({0})": "Nuo ({0})",
+  "High": "Iki",
+  "High ({0})": "Iki ({0})",
+  "Changed on another device: check the range": "Pakeista kitame įrenginyje: patikrinkite intervalą",
+  "Kit (optional)": "Rinkinys (neprivaloma)",
+  "Kit (optional), like “X3”": "Rinkinys (neprivaloma), pvz., „X3“",
 }

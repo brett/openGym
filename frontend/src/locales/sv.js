@@ -6247,4 +6247,12 @@ export default {
   "doubled": "dubbelt",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",
+  "Range ({0}, optional)": "Intervall ({0}, valfritt)",
+  "Low": "Från",
+  "Low ({0})": "Från ({0})",
+  "High": "Till",
+  "High ({0})": "Till ({0})",
+  "Changed on another device: check the range": "Ändrat på en annan enhet: kontrollera intervallet",
+  "Kit (optional)": "Set (valfritt)",
+  "Kit (optional), like “X3”": "Set (valfritt), t.ex. ”X3”",
 }
