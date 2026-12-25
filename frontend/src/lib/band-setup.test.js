@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand,
-  withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, setupText, countsFromNames, shortBandNames,
+  withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, sameKit, setupText, countsFromNames, shortBandNames,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from './band-setup.ts'
 import { toggleSetBand, setBandsOf, bandRing, bandRingStyle, contrastRatio } from './bands.js'
@@ -139,6 +139,13 @@ describe('kits', () => {
     expect(bandKitOf(S, 'constructor')).toBe('')
     expect(bandKits(S, LIST)).toEqual(['x3', 'harambe'])
     expect(bandKits({}, LIST)).toEqual([])
+  })
+  it('one kit whatever its case and spacing, spelled as its first band has it (review P3-6)', () => {
+    const S = { bandSpecs: { y: { kit: 'Harambe 38in' }, r: { kit: 'harambe  38IN ' }, g: { kit: 'X3' } } }
+    expect(bandKits(S, LIST)).toEqual(['Harambe 38in', 'X3'])
+    expect(sameKit('Harambe 38in', ' harambe 38IN')).toBe(true)
+    expect(sameKit('X3', 'X3 Elite')).toBe(false)
+    expect(sameKit('', '  ')).toBe(true)
   })
 })
 

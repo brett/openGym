@@ -170,12 +170,20 @@ export function bandKitOf(S: { bandSpecs?: unknown } | null | undefined, id: str
   return isMap(spec) && typeof spec.kit === 'string' ? spec.kit.trim().slice(0, 24) : ''
 }
 
-/** The distinct kits of `bands`, in list order; empty when no band has one. */
+/**
+ * Whether two kit names are one kit. A kit is typed by hand, so case and spacing do not count:
+ * "harambe 38in" typed on one band and "Harambe 38in" on another would otherwise split the
+ * ladder and the sheet's tabs in two with no warning (review P3-6).
+ */
+export const kitKey = (kit: unknown): string => String(kit ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+export const sameKit = (a: unknown, b: unknown): boolean => kitKey(a) === kitKey(b)
+
+/** The distinct kits of `bands`, in list order, each spelled as its first band has it; empty when no band has one. */
 export function bandKits(S: { bandSpecs?: unknown } | null | undefined, bands: Band[]): string[] {
   const out: string[] = []
   for (const b of bands) {
     const k = bandKitOf(S, b.id)
-    if (k && !out.includes(k)) out.push(k)
+    if (k && !out.some(o => sameKit(o, k))) out.push(k)
   }
   return out
 }

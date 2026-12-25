@@ -74,7 +74,6 @@ export default {
   "Move {0} down": "Siirrä {0} alas",
   "Colour": "Väri",
   "Any colour": "Mikä tahansa väri",
-  "Resistance ({0}, optional)": "Vastus ({0}, valinnainen)",
   "Start with the usual five": "Aloita viidellä yleisimmällä",
   "Add a band": "Lisää kuminauha",
   "None yet. Add yours to log a set by its colour.": "Ei vielä yhtään. Lisää omasi, niin voit kirjata sarjan kuminauhan värin mukaan.",
@@ -6117,5 +6116,6 @@ export default {
   "Kit (optional), like “X3”": "Sarja (valinnainen), esim. ”X3”",
   "Lighter": "Kevyempi",
   "Heavier": "Raskaampi",
-  "Set this band's range": "Aseta tämän kuminauhan vaihteluväli",
+  "Set a range for {0}": "Aseta vaihteluväli kuminauhalle {0}",
+  "A band of this set was deleted, so its range is unknown": "Yksi tämän sarjan kuminauhoista on poistettu, joten sen vaihteluväli on tuntematon",
 }

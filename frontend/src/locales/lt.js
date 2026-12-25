@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Perkelti {0} žemyn",
   "Colour": "Spalva",
   "Any colour": "Bet kokia spalva",
-  "Resistance ({0}, optional)": "Pasipriešinimas ({0}, nebūtina)",
   "Start with the usual five": "Pradėk nuo įprastų penkių",
   "Add a band": "Pridėti gumą",
   "None yet. Add yours to log a set by its colour.": "Dar nėra. Pridėk savo ir žymėk seriją pagal spalvą.",
@@ -6206,5 +6205,6 @@ export default {
   "Kit (optional), like “X3”": "Rinkinys (neprivaloma), pvz., „X3“",
   "Lighter": "Lengvesnė",
   "Heavier": "Sunkesnė",
-  "Set this band's range": "Nustatykite šios gumos intervalą",
+  "Set a range for {0}": "Nustatykite gumos {0} intervalą",
+  "A band of this set was deleted, so its range is unknown": "Viena šios serijos guma ištrinta, todėl jos intervalas nežinomas",
 }

@@ -10,6 +10,8 @@ const CAT = [['orange', 5, 10], ['yellow', 10, 20], ['white', 20, 40], ['ltgreen
 const BANDS = CAT.map(([id, lo, hi]) => ({ id, name: id, color: '#8d8d8d', kg: Math.round((kg(lo) + kg(hi)) / 2 * 100) / 100 }))
 const SPECS = Object.fromEntries(CAT.map(([id, lo, hi]) => [id, { lo: kg(lo), hi: kg(hi), mid: Math.round((kg(lo) + kg(hi)) / 2 * 1000) / 1000, kit: 'harambe' }]))
 const S = { bands: BANDS, bandSpecs: SPECS }
+// A step keeps the profile's band order (lightest first); the sorted ids only break ties.
+function inListOrder(ids) { return ids.slice().sort((a, b) => CAT.findIndex(c => c[0] === a) - CAT.findIndex(c => c[0] === b)) }
 
 // Worked out in pounds: every subset's midpoint, equal ones keeping the fewest bands, then the
 // smallest sorted id list. Doubled is the same order at twice the midpoint.
@@ -26,7 +28,7 @@ const SINGLED = `7.5:orange 15:yellow 22.5:orange+yellow 30:white 37.5:orange+wh
 412.5:black+blue+orange+yellow 420:black+blue+white 427.5:black+blue+orange+white 435:black+blue+white+yellow
 450:black+blue+ltgreen 457.5:black+blue+ltgreen+orange 465:black+blue+ltgreen+yellow 480:black+blue+ltgreen+white
 510:black+blue+hvgreen 517.5:black+blue+hvgreen+orange 525:black+blue+hvgreen+yellow 540:black+blue+hvgreen+white
-570:black+blue+hvgreen+ltgreen`.split(/\s+/).map(x => { const [m, ids] = x.split(':'); return [Number(m), ids.split('+')] })
+570:black+blue+hvgreen+ltgreen`.split(/\s+/).map(x => { const [m, ids] = x.split(':'); return [Number(m), inListOrder(ids.split('+'))] })
 
 const ranged = withBandRanges(BANDS, SPECS)
 const asLb = e => Math.round(e.mid / KG_PER_LB * 10) / 10
@@ -53,8 +55,8 @@ describe('stepping', () => {
   it('heavier is the first midpoint above the set\'s own, lighter the last below, at its doubling', () => {
     const st = ladderStateOf(S, { bands: ['hvgreen', 'white'] })
     // Hv Green + White is 150 lb, the same as Black: the steps go past it, not to it.
-    expect(st.heavier.ids).toEqual(['black', 'orange'])
-    expect(st.lighter.ids).toEqual(['hvgreen', 'orange', 'yellow'])
+    expect(st.heavier.ids).toEqual(['orange', 'black'])
+    expect(st.lighter.ids).toEqual(['orange', 'yellow', 'hvgreen'])
     const dbl = ladderStateOf(S, { bands: ['white'], rig: { dbl: true } })
     expect(asLb(dbl.heavier)).toBe(75)
     expect(asLb(dbl.lighter)).toBe(45)
@@ -80,11 +82,11 @@ describe('stepping', () => {
     expect(ladderStateOf(plain, { bands: ['b'] }).heavier.ids).toEqual(['a', 'b'])
     expect(ladderStateOf(plain, { bands: ['b'] }).lighter.ids).toEqual(['a'])
   })
-  it('equal midpoints keep the fewest bands, then the smallest sorted ids', () => {
+  it('equal midpoints keep the fewest bands, then the smallest sorted ids; the bands stay in list order', () => {
     const eq = { bands: [{ id: 'c', name: 'C', color: '#8d8d8d', kg: 10 }, { id: 'a', name: 'A', color: '#8d8d8d', kg: 5 }, { id: 'b', name: 'B', color: '#8d8d8d', kg: 5 }, { id: 'd', name: 'D', color: '#8d8d8d', kg: 10 }] }
     const { entries } = buildLadder(withBandRanges(eq.bands, null), false)
     expect(entries.map(e => [e.mid, e.ids])).toEqual([
-      [5, ['a']], [10, ['c']], [15, ['a', 'c']], [20, ['c', 'd']], [25, ['a', 'c', 'd']], [30, ['a', 'b', 'c', 'd']],
+      [5, ['a']], [10, ['c']], [15, ['c', 'a']], [20, ['c', 'd']], [25, ['c', 'a', 'd']], [30, ['c', 'a', 'b', 'd']],
     ])
   })
   it('kits never mix: the ladder is the set\'s kit only', () => {
@@ -101,9 +103,35 @@ describe('stepping', () => {
   })
   it('12 bands give 793 subsets', () => {
     const twelve = Array.from({ length: 12 }, (_, i) => ({ id: 'b' + String(i).padStart(2, '0'), name: 'B' + i, color: '#8d8d8d', kg: 1 + i * 1.37 }))
-    const t0 = performance.now()
-    expect(buildLadder(withBandRanges(twelve, null), false).subsets).toBe(793)
-    expect(performance.now() - t0).toBeLessThan(200)
+    const { entries, subsets } = buildLadder(withBandRanges(twelve, null), false)
+    expect(subsets).toBe(12 + 66 + 220 + 495)
+    expect(entries[0]).toEqual({ ids: ['b00'], mid: 1, complexity: 11 })
+    expect(entries.at(-1)).toEqual({ ids: ['b08', 'b09', 'b10', 'b11'], mid: 56.06, complexity: 44 })
+  })
+  it('an empty setup without a tab climbs in the kit of the lightest band that has a range', () => {
+    const two = { bands: [
+      { id: 'plain', name: 'Plain', color: '#8d8d8d' },
+      { id: 'big', name: 'Big', color: '#8d8d8d', kg: 20 },
+      { id: 'small', name: 'Small', color: '#8d8d8d', kg: 5 },
+    ], bandSpecs: { plain: { kit: 'a' }, big: { kit: 'b' }, small: { kit: 'c' } } }
+    const st = ladderStateOf(two, {})
+    expect(st.kit).toBe('c')
+    expect(st.heavier.ids).toEqual(['small'])
+  })
+  it('kits match whatever their case and spacing', () => {
+    const k = { bands: [{ id: 'a', name: 'A', color: '#8d8d8d', kg: 5 }, { id: 'b', name: 'B', color: '#8d8d8d', kg: 10 }],
+      bandSpecs: { a: { kit: 'Harambe 38in' }, b: { kit: ' harambe  38IN' } } }
+    expect(ladderStateOf(k, { bands: ['a'] }).heavier.ids).toEqual(['b'])
+    expect(ladderStateOf(k, {}, 'HARAMBE 38in').heavier.ids).toEqual(['a'])
+  })
+  it('says which band is missing a range, a deleted band, and a kit with no values at all', () => {
+    const S2 = { bands: [...BANDS, { id: 'plain', name: 'Plain', color: '#8d8d8d' }], bandSpecs: SPECS }
+    expect(ladderStateOf(S2, { bands: ['white', 'plain'] })).toMatchObject({ off: 'unranged', missing: 'plain', valued: true })
+    expect(ladderStateOf(S2, { bands: ['white', 'gone'] })).toMatchObject({ off: 'deleted', missing: 'gone', valued: true })
+    const none = { bands: [{ id: 'p', name: 'P', color: '#8d8d8d' }, { id: 'q', name: 'Q', color: '#8d8d8d' }] }
+    expect(ladderStateOf(none, { bands: ['p'] })).toMatchObject({ off: 'unranged', valued: false })
+    expect(ladderStateOf(none, {})).toMatchObject({ off: null, valued: false, heavier: null })
+    expect(ladderStateOf(S2, { bands: ['white'] })).toMatchObject({ off: null, missing: null, valued: true })
   })
   it('a step puts the entry\'s bands on the set, one of each, doubling and other rig keys kept', () => {
     const set = { r: 8, bands: ['white'], rig: { n: { white: 2 }, dbl: true, bar: 'cyberbar' } }

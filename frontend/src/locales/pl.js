@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Przesuń {0} w dół",
   "Colour": "Kolor",
   "Any colour": "Dowolny kolor",
-  "Resistance ({0}, optional)": "Opór ({0}, opcjonalnie)",
   "Start with the usual five": "Zacznij od typowych pięciu",
   "Add a band": "Dodaj gumę",
   "None yet. Add yours to log a set by its colour.": "Jeszcze żadnej. Dodaj swoje, aby zapisać serię po kolorze.",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "Zestaw (opcjonalnie), np. „X3”",
   "Lighter": "Lżej",
   "Heavier": "Ciężej",
-  "Set this band's range": "Ustaw zakres tej gumy",
+  "Set a range for {0}": "Ustaw zakres dla: {0}",
+  "A band of this set was deleted, so its range is unknown": "Jedna guma z tej serii została usunięta, więc jej zakres jest nieznany",
 }

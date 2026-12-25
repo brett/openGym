@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "下移 {0}",
   "Colour": "颜色",
   "Any colour": "任意颜色",
-  "Resistance ({0}, optional)": "阻力（{0}，可选）",
   "Start with the usual five": "从常见的五条开始",
   "Add a band": "添加弹力带",
   "None yet. Add yours to log a set by its colour.": "还没有。添加你的弹力带，按颜色记录每组。",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "套装（可选），如“X3”",
   "Lighter": "更轻",
   "Heavier": "更重",
-  "Set this band's range": "请设置这根弹力带的范围",
+  "Set a range for {0}": "请设置{0}的范围",
+  "A band of this set was deleted, so its range is unknown": "这组中的一根弹力带已被删除，因此其范围未知",
 }

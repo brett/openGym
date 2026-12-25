@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Flytta ner {0}",
   "Colour": "Färg",
   "Any colour": "Valfri färg",
-  "Resistance ({0}, optional)": "Motstånd ({0}, valfritt)",
   "Start with the usual five": "Börja med de vanliga fem",
   "Add a band": "Lägg till ett band",
   "None yet. Add yours to log a set by its colour.": "Inga än. Lägg till dina för att logga ett set efter färg.",
@@ -6257,5 +6256,6 @@ export default {
   "Kit (optional), like “X3”": "Set (valfritt), t.ex. ”X3”",
   "Lighter": "Lättare",
   "Heavier": "Tyngre",
-  "Set this band's range": "Ange det här bandets intervall",
+  "Set a range for {0}": "Ange ett intervall för {0}",
+  "A band of this set was deleted, so its range is unknown": "Ett band i det här setet har tagits bort, så dess intervall är okänt",
 }

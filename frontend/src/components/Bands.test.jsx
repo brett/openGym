@@ -140,12 +140,20 @@ describe('the band editor\'s range and kit', () => {
   }
   const field = label => host.querySelector(`.bandedit input[aria-label^="${label}"]`)
   const state = () => useStore.getState().S
+  // One key at a time, as a person types: each keystroke is its own input event.
+  const keys = (input, text) => {
+    act(() => input.focus())
+    for (let i = 1; i <= text.length; i++) type(input, text.slice(0, i))
+  }
+  const leave = input => act(() => input.blur())
 
   it('a low and a high in lb write the spec in kg and the band\'s kg as the midpoint', () => {
     open({ unit: 'lb', bands: [{ id: 'w', name: 'White', color: '#ffffff' }] })
-    type(field('Low'), '20')
+    keys(field('Low'), '20')
+    leave(field('Low'))
     expect(state().bandSpecs.w).toEqual({ lo: 9.072, hi: 9.072, mid: 9.072 })
-    type(field('High'), '40')
+    keys(field('High'), '40')
+    leave(field('High'))
     expect(state().bandSpecs.w).toEqual({ lo: 9.072, hi: 18.144, mid: 13.608 })
     expect(state().bands[0].kg).toBe(13.61)
     expect(host.querySelector('.bandrow-main').textContent).toContain('20–40 lb')
@@ -153,8 +161,8 @@ describe('the band editor\'s range and kit', () => {
 
   it('one value is low and high, and typing the low again moves both', () => {
     open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }] })
-    type(field('Low'), '1')
-    type(field('Low'), '12')
+    keys(field('Low'), '12')
+    leave(field('Low'))
     expect(state().bandSpecs.r).toEqual({ lo: 12, hi: 12, mid: 12 })
     expect(field('High').value).toBe('')
     expect(field('High').getAttribute('placeholder')).toBe('12')
@@ -163,7 +171,9 @@ describe('the band editor\'s range and kit', () => {
   it('an older band\'s kg shows as its low, and clearing it keeps the spec\'s other keys', () => {
     open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }], bandSpecs: { r: { kit: 'x3', curve: [[0, 0]] } } })
     expect(field('Low').value).toBe('10')
+    act(() => field('Low').focus())
     type(field('Low'), '')
+    leave(field('Low'))
     expect(state().bandSpecs.r).toEqual({ kit: 'x3', curve: [[0, 0]] })
     expect('kg' in state().bands[0]).toBe(false)
   })
@@ -182,9 +192,97 @@ describe('the band editor\'s range and kit', () => {
     expect(field('High').value).toBe('11')
     expect(host.querySelector('.bandedit').textContent).toContain('Changed on another device: check the range')
     expect(host.querySelector('.bandrow-main').textContent).toContain('14 kg')
-    type(field('High'), '12')
+    keys(field('High'), '12')
+    leave(field('High'))
     expect(state().bandSpecs.r).toEqual({ lo: 9, hi: 12, mid: 10.5 })
     expect(host.querySelector('.bandedit').textContent).not.toContain('Changed on another device')
+  })
+
+  // Review P1-1: the high used to empty itself while typed, whenever what was typed so far equalled
+  // the low (20 then 2-0-0: "20" read as "one value", so the next 0 read as empty).
+  it('a high that starts with the low\'s digits can be typed: 20 then 2-0-0 is 20–200', () => {
+    open({ unit: 'lb', bands: [{ id: 'w', name: 'White', color: '#ffffff' }] })
+    keys(field('Low'), '20')
+    leave(field('Low'))
+    act(() => field('High').focus())
+    type(field('High'), '2')
+    type(field('High'), '20')
+    expect(field('High').value).toBe('20')
+    type(field('High'), '200')
+    expect(field('High').value).toBe('200')
+    leave(field('High'))
+    expect(state().bandSpecs.w).toEqual({ lo: 9.072, hi: 90.718, mid: 49.895 })
+    expect(host.querySelector('.bandrow-main').textContent).toContain('20–200 lb')
+  })
+
+  it('nothing is written while typing, only when the field is left', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }] })
+    keys(field('Low'), '12')
+    expect(state().bandSpecs).toBeUndefined()
+    expect('kg' in state().bands[0]).toBe(false)
+    leave(field('Low'))
+    expect(state().bandSpecs.r).toEqual({ lo: 12, hi: 12, mid: 12 })
+  })
+
+  // Review P1-2: clearing the low to retype it threw the high away and refilled the low with it.
+  it('clearing the low of 100–200 and typing 9-0 gives 90–200', () => {
+    open({ unit: 'lb', bands: [{ id: 'k', name: 'Black', color: '#333333', kg: 68.04 }], bandSpecs: { k: { lo: 45.359, hi: 90.718, mid: 68.039 } } })
+    act(() => field('Low').focus())
+    type(field('Low'), '')
+    expect(field('Low').value).toBe('')
+    expect(field('High').value).toBe('200')
+    type(field('Low'), '9')
+    type(field('Low'), '90')
+    leave(field('Low'))
+    expect(state().bandSpecs.k).toMatchObject({ lo: 40.823, hi: 90.718 })
+    expect(host.querySelector('.bandrow-main').textContent).toContain('90–200 lb')
+  })
+
+  it('a field left empty with the other given makes one value of both, when the editor commits', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 15 }], bandSpecs: { r: { lo: 10, hi: 20, mid: 15 } } })
+    act(() => field('Low').focus())
+    type(field('Low'), '')
+    leave(field('Low'))
+    expect(state().bandSpecs.r).toEqual({ lo: 20, hi: 20, mid: 20 })
+  })
+
+  it('closing the editor saves what was typed', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }] })
+    keys(field('Low'), '7.5')
+    act(() => host.querySelector('.bandrow-main').click())
+    expect(state().bandSpecs.r).toEqual({ lo: 7.5, hi: 7.5, mid: 7.5 })
+  })
+
+  // Review P3-5: the bound not edited kept its stored kg, not its value rounded for the field.
+  it('editing one bound leaves the other as stored', () => {
+    open({ unit: 'kg', bands: [{ id: 'w', name: 'White', color: '#ffffff', kg: 13.61 }], bandSpecs: { w: { lo: 9.072, hi: 18.144, mid: 13.608 } } })
+    expect(field('High').value).toBe('18.1')
+    keys(field('Low'), '8')
+    leave(field('Low'))
+    expect(state().bandSpecs.w).toEqual({ lo: 8, hi: 18.144, mid: 13.072 })
+  })
+
+  // Review P3-4: the editor's own row is where you check what you typed.
+  it('the row shows a tenth when the range is not whole', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 7.5 }] })
+    expect(host.querySelector('.bandrow-main').textContent).toContain('7.5 kg')
+  })
+
+  // Review P3-6: a kit typed again in another case would split the kits.
+  it('the kit field suggests the kits already in use', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }, { id: 'y', name: 'Yellow', color: '#f2c94c' }, { id: 'g', name: 'Green', color: '#27ae60' }],
+      bandSpecs: { y: { kit: 'Harambe 38in' }, g: { kit: 'X3' } } })
+    const list = field('Kit').getAttribute('list')
+    expect(list).toBeTruthy()
+    expect([...host.querySelectorAll(`datalist[id="${list}"] option`)].map(o => o.value)).toEqual(['Harambe 38in', 'X3'])
+  })
+
+  it('a band removed while its range is being typed leaves no spec behind', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }, { id: 'y', name: 'Yellow', color: '#f2c94c' }] })
+    keys(field('Low'), '12')
+    act(() => [...host.querySelectorAll('.bandedit button')].find(b => /Remove/.test(b.textContent)).click())
+    expect(state().bands.map(b => b.id)).toEqual(['y'])
+    expect(state().bandSpecs).toBeUndefined()
   })
 
   it('removing a band takes its spec with it', () => {

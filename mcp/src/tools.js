@@ -1126,7 +1126,7 @@ export const listFavourites = {
 export const getBandGear = {
   name: 'get_band_gear',
   description: [
-    'List the user\'s resistance bands, lightest first as the app orders them, with each band\'s rated range (`range`: `low` and `high` in the profile\'s unit, the same for a band with a single value, null when none is set) and its `kit` (bands of one kit are used together, null for none).',
+    'List the user\'s resistance bands, in the user\'s order (meant lightest first), with each band\'s rated range (`range`: `low` and `high` in the profile\'s unit, the same for a band with a single value, null when none is set) and its `kit` (bands of one kit are used together, null for none).',
     'A set\'s own range (its bands times their counts, doubled times two) is on each band set\'s `setup` in get_workout and preview_session; its midpoint is the load volume counts.',
     '`range_changed_elsewhere: true` means an older app changed the band\'s single value after the range was set, so that value is what counts until the user checks the range in the app.',
     '`bars`, `platforms` and `ropes` are empty for now. Bands are added and edited in the app only (Settings, Equipment, Resistance bands).',

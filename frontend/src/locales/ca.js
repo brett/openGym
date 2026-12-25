@@ -5722,7 +5722,6 @@ export default {
   "Move {0} down": "Mou {0} avall",
   "Colour": "Color",
   "Any colour": "Qualsevol color",
-  "Resistance ({0}, optional)": "Resistència ({0}, opcional)",
   "Start with the usual five": "Comença amb les cinc habituals",
   "Add a band": "Afegeix una banda",
   "None yet. Add yours to log a set by its colour.": "Encara no n'hi ha cap. Afegeix les teves per registrar les sèries pel color.",
@@ -6239,5 +6238,6 @@ export default {
   "Kit (optional), like “X3”": "Kit (opcional), com ara «X3»",
   "Lighter": "Més lleugera",
   "Heavier": "Més pesada",
-  "Set this band's range": "Indica l’interval d’aquesta banda",
+  "Set a range for {0}": "Indica l’interval de {0}",
+  "A band of this set was deleted, so its range is unknown": "S’ha eliminat una banda d’aquesta sèrie, així que el seu interval és desconegut",
 }

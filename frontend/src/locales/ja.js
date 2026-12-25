@@ -3695,7 +3695,6 @@ export default {
   "Move {0} down": "{0}を下へ移動",
   "Colour": "カラー",
   "Any colour": "好きな色",
-  "Resistance ({0}, optional)": "抵抗（{0}、任意）",
   "Start with the usual five": "定番の5色から始める",
   "Add a band": "バンドを追加",
   "None yet. Add yours to log a set by its colour.": "まだありません。バンドを追加すると、色でセットを記録できます。",
@@ -6142,5 +6141,6 @@ export default {
   "Kit (optional), like “X3”": "キット（任意）例：「X3」",
   "Lighter": "軽く",
   "Heavier": "重く",
-  "Set this band's range": "このバンドの範囲を設定してください",
+  "Set a range for {0}": "{0}の範囲を設定してください",
+  "A band of this set was deleted, so its range is unknown": "このセットのバンドが削除されたため、範囲がわかりません",
 }

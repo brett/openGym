@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Descendre {0}",
   "Colour": "Couleur",
   "Any colour": "N’importe quelle couleur",
-  "Resistance ({0}, optional)": "Résistance ({0}, facultatif)",
   "Start with the usual five": "Commencer avec les cinq habituels",
   "Add a band": "Ajouter un élastique",
   "None yet. Add yours to log a set by its colour.": "Aucun pour l’instant. Ajoute les tiens pour noter une série par sa couleur.",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "Kit (facultatif), comme « X3 »",
   "Lighter": "Plus léger",
   "Heavier": "Plus lourd",
-  "Set this band's range": "Indiquez la plage de cette bande",
+  "Set a range for {0}": "Indiquez une plage pour {0}",
+  "A band of this set was deleted, so its range is unknown": "Une bande de cette série a été supprimée, sa plage est donc inconnue",
 }

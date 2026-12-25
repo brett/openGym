@@ -106,6 +106,14 @@ describe('ranges', () => {
     expect(toolAllowed('get_band_gear', { workouts: 'off', plans: 'view' })).toBe(true)
     expect(toolAllowed('get_band_gear', { workouts: 'off', plans: 'off', bodyweight: 'view' })).toBe(false)
   })
+
+  test('get_band_gear says the list is in the user\'s order, and the server instructions name it (review)', async () => {
+    const { INSTRUCTIONS } = await import('../src/server.js')
+    const desc = TOOLS.find(t => t.name === 'get_band_gear').description
+    expect(desc).toContain('in the user\'s order (meant lightest first)')
+    expect(desc).not.toContain('as the app orders them')
+    expect(INSTRUCTIONS).toContain('get_band_gear')
+  })
 })
 
 describe('log_workout takes bands and doubled', () => {

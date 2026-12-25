@@ -74,7 +74,6 @@ export default {
   "Move {0} down": "העברת {0} למטה",
   "Colour": "צבע",
   "Any colour": "כל צבע",
-  "Resistance ({0}, optional)": "התנגדות ({0}, לא חובה)",
   "Start with the usual five": "להתחיל עם החמש הרגילות",
   "Add a band": "הוספת גומייה",
   "None yet. Add yours to log a set by its colour.": "עדיין אין. הוסיפו את שלכם כדי לרשום סט לפי צבע.",
@@ -6117,5 +6116,6 @@ export default {
   "Kit (optional), like “X3”": "ערכה (לא חובה), למשל “X3”",
   "Lighter": "קל יותר",
   "Heavier": "כבד יותר",
-  "Set this band's range": "צריך להגדיר את הטווח של הגומייה הזו",
+  "Set a range for {0}": "צריך להגדיר טווח ל־{0}",
+  "A band of this set was deleted, so its range is unknown": "גומייה מהסט הזה נמחקה, ולכן הטווח שלה לא ידוע",
 }

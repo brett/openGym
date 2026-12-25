@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} aşağı",
   "Colour": "Renk",
   "Any colour": "İstediğin renk",
-  "Resistance ({0}, optional)": "Direnç ({0}, isteğe bağlı)",
   "Start with the usual five": "Bilinen beşliyle başla",
   "Add a band": "Bant ekle",
   "None yet. Add yours to log a set by its colour.": "Henüz yok. Bir seti rengiyle kaydetmek için kendi bantlarını ekle.",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "Set (isteğe bağlı), örneğin “X3”",
   "Lighter": "Daha hafif",
   "Heavier": "Daha ağır",
-  "Set this band's range": "Bu bandın aralığını gir",
+  "Set a range for {0}": "{0} için bir aralık gir",
+  "A band of this set was deleted, so its range is unknown": "Bu setteki bir bant silindi, bu yüzden aralığı bilinmiyor",
 }

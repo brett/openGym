@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} ниже",
   "Colour": "Цвет",
   "Any colour": "Любой цвет",
-  "Resistance ({0}, optional)": "Сопротивление ({0}, необязательно)",
   "Start with the usual five": "Начать с обычных пяти",
   "Add a band": "Добавить резинку",
   "None yet. Add yours to log a set by its colour.": "Пока нет. Добавь свои, чтобы записывать подход по цвету.",
@@ -6214,5 +6213,6 @@ export default {
   "Kit (optional), like “X3”": "Набор (необязательно), например «X3»",
   "Lighter": "Легче",
   "Heavier": "Тяжелее",
-  "Set this band's range": "Задайте диапазон этой ленты",
+  "Set a range for {0}": "Задайте диапазон для ленты {0}",
+  "A band of this set was deleted, so its range is unknown": "Лента из этого подхода удалена, поэтому её диапазон неизвестен",
 }

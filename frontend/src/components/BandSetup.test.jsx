@@ -109,6 +109,14 @@ describe('the setup editor', () => {
     expect(host.querySelector('[data-slot="range"] .setup-range-read').textContent).toBe('X3 Orange')
   })
 
+  it('a kit typed in another case is the same tab (review P3-6)', () => {
+    activeWith([{ w: 0, r: 10, bands: ['y'] }], { bandSpecs: { r: { kit: 'Harambe' }, y: { kit: 'harambe ' }, x: { kit: 'x3' } } })
+    const host = openSheet()
+    expect([...host.querySelectorAll('.setup-kits button')].map(b => b.textContent)).toEqual(['Harambe', 'x3', 'All'])
+    expect(host.querySelector('.setup-kits button.on').textContent).toBe('Harambe')
+    expect([...host.querySelectorAll('.setup-tile-name')].map(n => n.textContent)).toEqual(['Red', 'Yellow'])
+  })
+
   it('has no tabs when no band has a kit, and opens on All for a set without bands', () => {
     activeWith([{ w: 0, r: 10 }], { bandSpecs: undefined })
     let host = openSheet()
@@ -336,7 +344,8 @@ describe('the ladder stepper', () => {
     expect(liveSets()[0].rig.n).toBeUndefined()
     expect(read(host)).toBe('200–400 lb')
     step(host, 'lighter')
-    expect(liveSets()[0]).toMatchObject({ bands: ['o', 'w', 'y'], rig: { dbl: true } })
+    // The profile's order, lightest first, not the ids sorted (review P3-1).
+    expect(liveSets()[0]).toMatchObject({ bands: ['o', 'y', 'w'], rig: { dbl: true } })
   })
 
   it('switching singled and doubled keeps the bands and moves to that ladder', () => {
@@ -362,7 +371,23 @@ describe('the ladder stepper', () => {
     const host = openSheet(0)
     expect(host.querySelector('.setup-step-lighter').disabled).toBe(true)
     expect(host.querySelector('.setup-step-heavier').disabled).toBe(true)
-    expect(host.querySelector('.setup-range-why').textContent).toBe('Set this band\'s range')
+    expect(host.querySelector('.setup-range-why').textContent).toBe('Set a range for Plain')
+  })
+
+  it('a band since deleted is said plainly, not as a range to set', () => {
+    activeWith([{ w: 0, r: 10, bands: ['w', 'gone'] }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step-heavier').disabled).toBe(true)
+    expect(host.querySelector('.setup-range-why').textContent).toBe('A band of this set was deleted, so its range is unknown')
+  })
+
+  it('without any values in the kit, there is no stepper and no note', () => {
+    const plain = [{ id: 'p', name: 'Plain', color: '#8d8d8d' }, { id: 'q', name: 'Other', color: '#8d8d8d' }]
+    activeWith([{ w: 0, r: 10, bands: ['p'] }], { unit: 'lb', bands: plain, bandSpecs: undefined })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step')).toBe(null)
+    expect(host.querySelector('.setup-range-why')).toBe(null)
+    expect(host.querySelector('.setup-range-read').textContent).toBe('Plain')
   })
 
   it('from an empty setup, heavier picks the lightest band', () => {

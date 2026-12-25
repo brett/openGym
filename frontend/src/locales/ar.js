@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "نقل {0} لأسفل",
   "Colour": "اللون",
   "Any colour": "أي لون",
-  "Resistance ({0}, optional)": "المقاومة ({0}، اختياري)",
   "Start with the usual five": "ابدأ بالخمسة المعتادة",
   "Add a band": "أضف شريطًا",
   "None yet. Add yours to log a set by its colour.": "لا شيء بعد. أضف أشرطتك لتسجل المجموعة بلونها.",
@@ -6265,5 +6264,6 @@ export default {
   "Kit (optional), like “X3”": "المجموعة (اختياري)، مثل “X3”",
   "Lighter": "أخف",
   "Heavier": "أثقل",
-  "Set this band's range": "حدّد نطاق هذا الشريط",
+  "Set a range for {0}": "حدّد نطاقًا لـ {0}",
+  "A band of this set was deleted, so its range is unknown": "حُذف شريط من هذه المجموعة، لذا نطاقه غير معروف",
 }

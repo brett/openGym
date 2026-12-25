@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} 아래로",
   "Colour": "색",
   "Any colour": "원하는 색",
-  "Resistance ({0}, optional)": "저항 ({0}, 선택)",
   "Start with the usual five": "기본 다섯 개로 시작",
   "Add a band": "밴드 추가",
   "None yet. Add yours to log a set by its colour.": "아직 없어요. 색으로 세트를 기록하려면 밴드를 추가하세요.",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "키트(선택), 예: “X3”",
   "Lighter": "더 가볍게",
   "Heavier": "더 무겁게",
-  "Set this band's range": "이 밴드의 범위를 설정하세요",
+  "Set a range for {0}": "{0}의 범위를 설정하세요",
+  "A band of this set was deleted, so its range is unknown": "이 세트의 밴드가 삭제되어 범위를 알 수 없습니다",
 }

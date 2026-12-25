@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} нижче",
   "Colour": "Колір",
   "Any colour": "Будь-який колір",
-  "Resistance ({0}, optional)": "Опір ({0}, необов’язково)",
   "Start with the usual five": "Почати зі звичних п’яти",
   "Add a band": "Додати резинку",
   "None yet. Add yours to log a set by its colour.": "Поки немає. Додай свої, щоб записувати підхід за кольором.",
@@ -6207,5 +6206,6 @@ export default {
   "Kit (optional), like “X3”": "Набір (необов’язково), наприклад «X3»",
   "Lighter": "Легше",
   "Heavier": "Важче",
-  "Set this band's range": "Задайте діапазон цієї стрічки",
+  "Set a range for {0}": "Задайте діапазон для стрічки {0}",
+  "A band of this set was deleted, so its range is unknown": "Стрічку з цього підходу видалено, тож її діапазон невідомий",
 }

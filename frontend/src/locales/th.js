@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "เลื่อน {0} ลง",
   "Colour": "สี",
   "Any colour": "สีอะไรก็ได้",
-  "Resistance ({0}, optional)": "แรงต้าน ({0}, ไม่บังคับ)",
   "Start with the usual five": "เริ่มด้วยห้าเส้นตามปกติ",
   "Add a band": "เพิ่มยางยืด",
   "None yet. Add yours to log a set by its colour.": "ยังไม่มี เพิ่มของคุณเพื่อบันทึกเซ็ตตามสี",
@@ -6221,5 +6220,6 @@ export default {
   "Kit (optional), like “X3”": "ชุด (ไม่บังคับ) เช่น “X3”",
   "Lighter": "เบากว่า",
   "Heavier": "หนักกว่า",
-  "Set this band's range": "ตั้งช่วงของยางเส้นนี้",
+  "Set a range for {0}": "ตั้งช่วงให้ {0}",
+  "A band of this set was deleted, so its range is unknown": "ยางเส้นหนึ่งของเซ็ตนี้ถูกลบแล้ว จึงไม่ทราบช่วงของมัน",
 }

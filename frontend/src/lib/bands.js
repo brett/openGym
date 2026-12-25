@@ -284,10 +284,15 @@ export function setBandRange(set, list = known) {
   return [round3(lo * k), round3(hi * k)]
 }
 
-/** A range in kg shown in `unit`, whole numbers ("171–331 lb", "15 kg"): HarambeFit's rounding. */
-export function bandRangeText(range, unit = 'kg', fmt = String) {
+/**
+ * A range in kg shown in `unit`, whole numbers ("171–331 lb", "15 kg"): HarambeFit's rounding.
+ * `tenths` keeps one decimal where it is not whole ("7.5 kg"), for the band editor's own row,
+ * where a lifter checks what they typed.
+ */
+export function bandRangeText(range, unit = 'kg', fmt = String, tenths = false) {
   if (!range) return ''
-  const [lo, hi] = range.map(v => Math.round(unit === 'lb' ? v / KG_PER_LB : v))
+  const p = tenths ? 10 : 1
+  const [lo, hi] = range.map(v => Math.round((unit === 'lb' ? v / KG_PER_LB : v) * p) / p)
   return lo === hi ? `${fmt(lo)} ${unit}` : `${fmt(lo)}–${fmt(hi)} ${unit}`
 }
 

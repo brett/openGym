@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Turunkan {0}",
   "Colour": "Warna",
   "Any colour": "Warna apa saja",
-  "Resistance ({0}, optional)": "Resistansi ({0}, opsional)",
   "Start with the usual five": "Mulai dengan lima yang biasa",
   "Add a band": "Tambah band",
   "None yet. Add yours to log a set by its colour.": "Belum ada. Tambahkan band-mu untuk mencatat set berdasarkan warnanya.",
@@ -6175,5 +6174,6 @@ export default {
   "Kit (optional), like “X3”": "Set (opsional), misalnya “X3”",
   "Lighter": "Lebih ringan",
   "Heavier": "Lebih berat",
-  "Set this band's range": "Atur rentang band ini",
+  "Set a range for {0}": "Atur rentang untuk {0}",
+  "A band of this set was deleted, so its range is unknown": "Satu band di set ini sudah dihapus, jadi rentangnya tidak diketahui",
 };

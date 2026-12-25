@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Đưa {0} xuống",
   "Colour": "Màu",
   "Any colour": "Màu bất kỳ",
-  "Resistance ({0}, optional)": "Kháng lực ({0}, tùy chọn)",
   "Start with the usual five": "Bắt đầu với năm dây quen thuộc",
   "Add a band": "Thêm dây",
   "None yet. Add yours to log a set by its colour.": "Chưa có. Thêm dây của bạn để ghi hiệp theo màu.",
@@ -6176,5 +6175,6 @@ export default {
   "Kit (optional), like “X3”": "Bộ (tùy chọn), như “X3”",
   "Lighter": "Nhẹ hơn",
   "Heavier": "Nặng hơn",
-  "Set this band's range": "Hãy đặt khoảng cho dây này",
+  "Set a range for {0}": "Hãy đặt khoảng cho {0}",
+  "A band of this set was deleted, so its range is unknown": "Một dây của hiệp này đã bị xóa nên không rõ khoảng của nó",
 };

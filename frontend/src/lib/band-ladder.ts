@@ -9,7 +9,8 @@
 //   3. Singled and doubled apart: a subset's midpoint is (Σ lo + Σ hi) / 2, times two when doubled,
 //      rounded to 0.001 kg. No bar: it is the same on every step.
 //   4. Equal midpoints keep the simplest subset, the least 10 × total count + distinct bands, then
-//      the smallest sorted id list.
+//      the smallest sorted id list. The sorted ids only break that tie: an entry's bands stay in
+//      the profile's order, lightest first, as the set, the chip and the CSV then show them.
 //   5. Next heavier is the first entry above the set's own midpoint (counts and doubling
 //      included); next lighter the last one below it, none from an empty setup.
 //
@@ -19,14 +20,14 @@
 // both would show, one gram from each other. Ten grams is far below any real band's step and above
 // the rounding of four bands doubled (at most 4 g each side).
 import { setBandsOf, rangedBandsOf, bandRangeOf, setBandRange } from './bands.js'
-import { setBandCounts, isDoubled, bandKitOf, withBandCounts } from './band-setup.ts'
+import { setBandCounts, isDoubled, bandKitOf, sameKit, withBandCounts } from './band-setup.ts'
 import type { SetRow } from '../types/model.ts'
 
 export const LADDER_MAX_BANDS = 4
 export const LADDER_SAME_KG = 0.01
 
 export interface LadderEntry {
-  /** The subset's band ids, sorted. */
+  /** The subset's band ids, in the profile's band order. */
   ids: string[]
   /** Its midpoint in kg, rounded to 0.001, doubling included. */
   mid: number
@@ -44,7 +45,14 @@ const cmpIds = (a: string[], b: string[]): number => {
   }
   return a.length - b.length
 }
-const better = (a: LadderEntry, b: LadderEntry): boolean => a.complexity < b.complexity || (a.complexity === b.complexity && cmpIds(a.ids, b.ids) < 0)
+// The spec's tie-break is the sorted id list; the entry keeps its ids in list order.
+const sortedIds = new WeakMap<LadderEntry, string[]>()
+const keyOf = (e: LadderEntry): string[] => {
+  let k = sortedIds.get(e)
+  if (!k) { k = e.ids.slice().sort(); sortedIds.set(e, k) }
+  return k
+}
+const better = (a: LadderEntry, b: LadderEntry): boolean => a.complexity < b.complexity || (a.complexity === b.complexity && cmpIds(keyOf(a), keyOf(b)) < 0)
 
 /**
  * The ladder of `bands` (each with a range, from lib/bands.js withBandRanges), singled or doubled:
@@ -61,13 +69,13 @@ export function buildLadder(bands: RangedBand[], doubled: boolean): Ladder {
     if (pick.length) {
       let sum = 0
       for (const i of pick) sum += usable[i]!.r[0] + usable[i]!.r[1]
-      all.push({ ids: pick.map(i => usable[i]!.id).sort(), mid: round3(sum / 2 * k), complexity: 11 * pick.length })
+      all.push({ ids: pick.map(i => usable[i]!.id), mid: round3(sum / 2 * k), complexity: 11 * pick.length })
     }
     if (pick.length === LADDER_MAX_BANDS) return
     for (let i = from; i < usable.length; i++) { pick.push(i); walk(i + 1); pick.pop() }
   }
   walk(0)
-  all.sort((a, b) => a.mid - b.mid || a.complexity - b.complexity || cmpIds(a.ids, b.ids))
+  all.sort((a, b) => a.mid - b.mid || a.complexity - b.complexity || cmpIds(keyOf(a), keyOf(b)))
   // One entry per midpoint: a run within LADDER_SAME_KG of its first keeps its simplest.
   const entries: LadderEntry[] = []
   let anchor = -Infinity
@@ -100,20 +108,35 @@ function cachedLadder(bands: RangedBand[], doubled: boolean): Ladder {
 
 /**
  * The kit a set's ladder is built from: the kit of its first band, else (an empty setup) `fallback`
- * when given (the sheet's kit tab), else the kit of the list's lightest band. '' is the bands
- * without a kit, which are one kit of their own.
+ * when given (the sheet's kit tab), else the kit of the lightest band that has a range (the first
+ * of equal ones in list order), so the heavier step has somewhere to go. '' is the bands without a
+ * kit, which are one kit of their own.
  */
 export function ladderKitOf(S: Profile, set: unknown, fallback: string | null = null): string {
   const ids: string[] = setBandsOf(set)
   if (ids.length) return bandKitOf(S, ids[0]!)
   if (fallback != null) return fallback
-  const first = (rangedBandsOf(S) as RangedBand[])[0]
-  return first ? bandKitOf(S, first.id) : ''
+  let light: { id: string; mid: number } | null = null
+  for (const b of rangedBandsOf(S) as RangedBand[]) {
+    const r = bandRangeOf(b) as [number, number] | null
+    if (r && (!light || r[0] + r[1] < light.mid)) light = { id: b.id, mid: r[0] + r[1] }
+  }
+  return light ? bandKitOf(S, light.id) : ''
 }
 
 export interface LadderState {
-  /** Why the stepper is off: a band of the set has no range ('unranged'), else null. */
-  off: 'unranged' | null
+  /**
+   * Why the stepper is off: a band of the set has no range ('unranged') or is no longer in the
+   * list ('deleted', its range unknown), else null.
+   */
+  off: 'unranged' | 'deleted' | null
+  /** The first band of the set that turned it off, else null. */
+  missing: string | null
+  /**
+   * Whether any band of the kit has a value. Without one (a profile that goes by list order and
+   * never set values) the sheet shows no stepper at all rather than a note on every open.
+   */
+  valued: boolean
   lighter: LadderEntry | null
   heavier: LadderEntry | null
   /** The set's own midpoint in kg, 0 without bands. */
@@ -129,17 +152,23 @@ export function ladderStateOf(S: Profile, set: unknown, kit: string | null = nul
   const ranged = rangedBandsOf(S) as RangedBand[]
   const ids: string[] = setBandsOf(set)
   const k = ladderKitOf(S, set, kit)
-  const none = { lighter: null, heavier: null, kit: k }
+  const inKit = ranged.filter(b => sameKit(bandKitOf(S, b.id), k))
+  const valued = inKit.some(b => bandRangeOf(b))
+  const none = { lighter: null, heavier: null, kit: k, valued }
   const range = ids.length ? setBandRange(set, ranged) as [number, number] | null : null
-  if (ids.length && !range) return { off: 'unranged', mid: 0, ...none }
+  if (ids.length && !range) {
+    const byId = new Map(ranged.map(b => [b.id, b]))
+    const missing = ids.find(id => !byId.has(id) || !bandRangeOf(byId.get(id))) ?? null
+    return { off: missing && !byId.has(missing) ? 'deleted' : 'unranged', missing, mid: 0, ...none }
+  }
   const mid = range ? round3((range[0] + range[1]) / 2) : 0
-  const { entries } = cachedLadder(ranged.filter(b => bandKitOf(S, b.id) === k), isDoubled(set))
+  const { entries } = cachedLadder(inKit, isDoubled(set))
   let lighter: LadderEntry | null = null, heavier: LadderEntry | null = null
   for (const e of entries) {
     if (e.mid < mid - LADDER_SAME_KG) lighter = e
     else if (e.mid > mid + LADDER_SAME_KG) { heavier = e; break }
   }
-  return { off: null, mid, lighter: ids.length ? lighter : null, heavier, kit: k }
+  return { off: null, missing: null, valued, mid, lighter: ids.length ? lighter : null, heavier, kit: k }
 }
 
 /** `set` with a ladder entry's bands, one of each, its doubling and the rest of its rig kept. */

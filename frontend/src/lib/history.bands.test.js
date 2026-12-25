@@ -57,7 +57,7 @@ describe('the band climb through the ladder', () => {
   const top = sets => after(sets.map(x => ({ w: 0, r: 12, done: true, ...x })))
   it('steps to the next midpoint, three bands where the ladder says so', () => {
     // Green + Red + Yellow is 30 kg; nothing of these bands is above it.
-    expect(buildSets(top([{ bands: ['g', 'r'] }, { bands: ['g', 'r'] }]), cfg()).map(s => s.bands)).toEqual([['g', 'r', 'y'], ['g', 'r', 'y']])
+    expect(buildSets(top([{ bands: ['g', 'r'] }, { bands: ['g', 'r'] }]), cfg()).map(s => s.bands)).toEqual([['y', 'r', 'g'], ['y', 'r', 'g']])
   })
   it('keeps a doubled set doubled, on the doubled ladder', () => {
     const rows = buildSets(top([{ bands: ['y'], rig: { dbl: true } }, { bands: ['y'], rig: { dbl: true } }]), cfg())
@@ -74,9 +74,16 @@ describe('the band climb through the ladder', () => {
     expect(buildSets(plain([{ bands: ['y'] }, { bands: ['y'] }]), cfg()).map(s => s.bands)).toEqual([['r'], ['r']])
     const counted = plain([{ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'], rig: { n: { y: 2 } } }])
     const rows = buildSets(counted, cfg({ repsMin: 8, repsMax: 12 }))
-    expect(rows.map(s => s.bands)).toEqual([['y'], ['y']])
-    // No climb, so the reps are not started again either.
-    expect(rows.map(s => s.r)).not.toEqual([8, 8])
+    // Last time's setup, two Yellows, not one: no step down.
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['y'], { n: { y: 2 } }], [['y'], { n: { y: 2 } }]])
+    // No climb, so the reps are not started again either: last time's 12.
+    expect(rows.map(s => s.r)).toEqual([12, 12])
+  })
+  it('stays doubled at the top of the doubled ladder, and on a set that fell short', () => {
+    const topped = buildSets(top([{ bands: ['y', 'r', 'g'], rig: { dbl: true } }, { bands: ['y', 'r', 'g'], rig: { dbl: true } }]), cfg())
+    expect(topped.map(s => [s.bands, s.rig])).toEqual([[['y', 'r', 'g'], { dbl: true }], [['y', 'r', 'g'], { dbl: true }]])
+    const short = buildSets(after([{ w: 0, r: 9, bands: ['r'], rig: { dbl: true, n: { r: 2 } }, done: true }, { w: 0, r: 12, bands: ['y'], done: true }]), cfg())
+    expect(short.map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true, n: { r: 2 } }], [['y'], undefined]])
   })
   it('stays put at the top of the ladder', () => {
     expect(buildSets(top([{ bands: ['g', 'r', 'y'] }, { bands: ['g', 'r', 'y'] }]), cfg()).map(s => s.bands)).toEqual([['g', 'r', 'y'], ['g', 'r', 'y']])

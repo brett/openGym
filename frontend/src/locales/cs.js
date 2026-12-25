@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Posunout {0} dolů",
   "Colour": "Barva",
   "Any colour": "Jakákoli barva",
-  "Resistance ({0}, optional)": "Odpor ({0}, volitelné)",
   "Start with the usual five": "Začít s obvyklou pětkou",
   "Add a band": "Přidat gumu",
   "None yet. Add yours to log a set by its colour.": "Zatím žádné. Přidej svoje a zapisuj sérii podle barvy.",
@@ -6176,5 +6175,6 @@ export default {
   "Kit (optional), like “X3”": "Sada (volitelné), např. „X3“",
   "Lighter": "Lehčí",
   "Heavier": "Těžší",
-  "Set this band's range": "Nastavte rozsah této gumy",
+  "Set a range for {0}": "Nastavte rozsah gumy {0}",
+  "A band of this set was deleted, so its range is unknown": "Guma z této série byla smazána, její rozsah proto není známý",
 }

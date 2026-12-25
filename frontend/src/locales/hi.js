@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} नीचे करें",
   "Colour": "रंग",
   "Any colour": "कोई भी रंग",
-  "Resistance ({0}, optional)": "प्रतिरोध ({0}, वैकल्पिक)",
   "Start with the usual five": "आम पाँच से शुरू करें",
   "Add a band": "बैंड जोड़ें",
   "None yet. Add yours to log a set by its colour.": "अभी कोई नहीं। सेट को उसके रंग से लॉग करने के लिए अपने बैंड जोड़ें।",
@@ -6210,5 +6209,6 @@ export default {
   "Kit (optional), like “X3”": "किट (वैकल्पिक), जैसे “X3”",
   "Lighter": "हल्का",
   "Heavier": "भारी",
-  "Set this band's range": "इस बैंड की रेंज सेट करें",
+  "Set a range for {0}": "{0} की रेंज सेट करें",
+  "A band of this set was deleted, so its range is unknown": "इस सेट का एक बैंड हटा दिया गया है, इसलिए उसकी रेंज पता नहीं है",
 }

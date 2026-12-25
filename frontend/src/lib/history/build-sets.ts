@@ -3,7 +3,7 @@
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
 import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
-import { withDoubled } from '../band-setup.ts'
+import { withDoubled, withBandCounts, setBandCounts, isDoubled } from '../band-setup.ts'
 import { nextSetupUp } from '../band-ladder.ts'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
@@ -106,6 +106,10 @@ export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRo
       // rest of a setup (counts, later gear) is band setups PR 4.
       if (up) return { ...withDoubled(withSetBands(r, up.ids), up.doubled), ...(from! > 0 ? { r: from } : {}) }
     }
+    // No climb: last time's bands with their counts and doubling, as a climb keeps doubling. Seeding
+    // the ids alone halved a doubled set at the top of its ladder and turned 2× Yellow into one,
+    // the step down rule 3 exists to prevent (review P2-1). The plan's bands have neither.
+    if (cur === prev) return withDoubled(withBandCounts(r, setBandCounts(prev)), isDoubled(prev))
     return withSetBands(r, ids)
   })
 }

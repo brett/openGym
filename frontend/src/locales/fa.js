@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "{0} پایین",
   "Colour": "رنگ",
   "Any colour": "هر رنگی",
-  "Resistance ({0}, optional)": "مقاومت ({0}، اختیاری)",
   "Start with the usual five": "شروع با پنج تای معمول",
   "Add a band": "افزودن کش",
   "None yet. Add yours to log a set by its colour.": "هنوز هیچ. کش‌هایت را اضافه کن تا ست را با رنگش ثبت کنی.",
@@ -6176,5 +6175,6 @@ export default {
   "Kit (optional), like “X3”": "مجموعه (اختیاری)، مثل «X3»",
   "Lighter": "سبک‌تر",
   "Heavier": "سنگین‌تر",
-  "Set this band's range": "بازهٔ این کش را تعیین کنید",
+  "Set a range for {0}": "بازه‌ای برای {0} تعیین کنید",
+  "A band of this set was deleted, so its range is unknown": "یکی از کش‌های این ست حذف شده است، پس بازهٔ آن نامعلوم است",
 }

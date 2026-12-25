@@ -80,7 +80,6 @@ export default {
   "Move {0} down": "下移 {0}",
   "Colour": "顏色",
   "Any colour": "任意顏色",
-  "Resistance ({0}, optional)": "阻力（{0}，可選）",
   "Start with the usual five": "從常見的五條開始",
   "Add a band": "新增彈力帶",
   "None yet. Add yours to log a set by its colour.": "還沒有。新增你的彈力帶，依顏色記錄每組。",
@@ -6203,5 +6202,6 @@ export default {
   "Kit (optional), like “X3”": "套組（選填），例如「X3」",
   "Lighter": "更輕",
   "Heavier": "更重",
-  "Set this band's range": "請設定這條彈力帶的範圍",
+  "Set a range for {0}": "請設定{0}的範圍",
+  "A band of this set was deleted, so its range is unknown": "這組中的一條彈力帶已被刪除，因此其範圍未知",
 }

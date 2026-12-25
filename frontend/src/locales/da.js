@@ -81,7 +81,6 @@ export default {
   "Move {0} down": "Flyt {0} ned",
   "Colour": "Farve",
   "Any colour": "Valgfri farve",
-  "Resistance ({0}, optional)": "Modstand ({0}, valgfrit)",
   "Start with the usual five": "Start med de sædvanlige fem",
   "Add a band": "Tilføj en elastik",
   "None yet. Add yours to log a set by its colour.": "Ingen endnu. Tilføj dine for at logge et sæt efter farve.",
@@ -6150,5 +6149,6 @@ export default {
   "Kit (optional), like “X3”": "Sæt (valgfrit), fx “X3”",
   "Lighter": "Lettere",
   "Heavier": "Tungere",
-  "Set this band's range": "Angiv dette elastiks interval",
+  "Set a range for {0}": "Angiv et interval for {0}",
+  "A band of this set was deleted, so its range is unknown": "Et elastik i dette sæt er slettet, så dets interval er ukendt",
 }

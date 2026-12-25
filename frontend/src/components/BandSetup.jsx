@@ -14,7 +14,7 @@ import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, addSetBand, removeSetBand, withDoubled, canAddBand, applySetupToRemaining,
-  remainingSetIndexes, bandKits, bandKitOf, setupText, shortBandNames, setBandTotal, MAX_BAND_COUNT, MAX_SETUP_BANDS,
+  remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal, MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -120,7 +120,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   const kits = bandKits(S, bands)
   const [tab, setTab] = useState(() => {
     const mine = setBandCounts(set).map(c => bandKitOf(S, c.id)).find(Boolean)
-    return mine && kits.includes(mine) ? mine : 'all'
+    return (mine && kits.find(k => sameKit(k, mine))) || 'all'
   })
   const [refused, setRefused] = useState(false)
   const mutate = fn => update(s => {
@@ -130,7 +130,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   if (!set) return <><h3>{title}</h3><Button variant="primary" onClick={close}>{t('Done')}</Button></>
   const counts = setBandCounts(set)
   const countOf = id => counts.find(c => c.id === id)?.count || 0
-  const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => bandKitOf(S, b.id) === tab)
+  const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => sameKit(bandKitOf(S, b.id), tab))
   const rest = remainingSetIndexes(sets, setIdx)
   const add = id => {
     if (!canAddBand(set, id)) { setRefused(true); return }
@@ -143,6 +143,10 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
   const stepTo = entry => { setRefused(false); mutate(row => withLadderEntry(row, entry)) }
   const entrySet = entry => ({ bands: entry.ids, ...(isDoubled(set) ? { rig: { dbl: true } } : {}) })
+  // Off with a reason the lifter can act on: the band to set a range for, or a band since deleted.
+  // A kit with no values at all has no stepper and no note: it goes by list order.
+  const why = ladder.off === 'deleted' ? t('A band of this set was deleted, so its range is unknown')
+    : ladder.off === 'unranged' ? t('Set a range for {0}', bands.find(b => b.id === ladder.missing)?.name || t('band')) : ''
   const stepLabel = (word, entry) => (entry ? `${word}: ${setupText(entrySet(entry), bands)}, ${setRangeText(entrySet(entry), ranged, S.unit)}` : word)
   const applyRest = () => {
     update(s => {
@@ -158,13 +162,13 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
         bar, platform and rope pickers go below it (PR 6). */}
     {bands.length > 0 && <div className="setup-range-slot" data-slot="range">
       <div className="setup-range-row">
-        <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
-          onClick={() => ladder.lighter && stepTo(ladder.lighter)}><Icon name="chevronLeft" /></button>
+        {ladder.valued && <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
+          onClick={() => ladder.lighter && stepTo(ladder.lighter)}><Icon name="chevronLeft" /></button>}
         <div className="setup-range-read" role="status">{counts.length ? setRangeText(set, ranged, S.unit) || setupText(set, bands) : '–'}</div>
-        <button type="button" className="setup-step setup-step-heavier" disabled={!ladder.heavier} aria-label={stepLabel(t('Heavier'), ladder.heavier)}
-          onClick={() => ladder.heavier && stepTo(ladder.heavier)}><Icon name="chevronRight" /></button>
+        {ladder.valued && <button type="button" className="setup-step setup-step-heavier" disabled={!ladder.heavier} aria-label={stepLabel(t('Heavier'), ladder.heavier)}
+          onClick={() => ladder.heavier && stepTo(ladder.heavier)}><Icon name="chevronRight" /></button>}
       </div>
-      {ladder.off === 'unranged' && <div className="muted small setup-range-why">{t('Set this band\'s range')}</div>}
+      {ladder.valued && why && <div className="muted small setup-range-why">{why}</div>}
     </div>}
     {!bands.length ? <>
       <div className="muted small" style={{ marginBottom: 12 }}>{t('No bands yet. Add yours, then pick them here.')}</div>
