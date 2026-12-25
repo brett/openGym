@@ -6140,4 +6140,7 @@ export default {
   "Changed on another device: check the range": "別の端末で変更されました：範囲を確認してください",
   "Kit (optional)": "キット（任意）",
   "Kit (optional), like “X3”": "キット（任意）例：「X3」",
+  "Lighter": "軽く",
+  "Heavier": "重く",
+  "Set this band's range": "このバンドの範囲を設定してください",
 }

@@ -6148,4 +6148,7 @@ export default {
   "Changed on another device: check the range": "Ændret på en anden enhed: tjek intervallet",
   "Kit (optional)": "Sæt (valgfrit)",
   "Kit (optional), like “X3”": "Sæt (valgfrit), fx “X3”",
+  "Lighter": "Lettere",
+  "Heavier": "Tungere",
+  "Set this band's range": "Angiv dette elastiks interval",
 }

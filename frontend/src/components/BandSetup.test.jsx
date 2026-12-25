@@ -315,3 +315,61 @@ describe('the set\'s range', () => {
     expect(host.querySelector('.setup-range-read').textContent).toBe('White + Black + Plain')
   })
 })
+
+// Band setups PR 3: the readout has the mid-force ladder's stepper either side,
+// "‹ lighter   171–331 lb   heavier ›".
+describe('the ladder stepper', () => {
+  const kg = lb => Math.round(lb * 0.45359237 * 1000) / 1000
+  const CAT = [['o', 'Orange', 5, 10], ['y', 'Yellow', 10, 20], ['w', 'White', 20, 40], ['k', 'Black', 100, 200]]
+  const H = CAT.map(([id, name, lo, hi]) => ({ id, name, color: '#8d8d8d', kg: Math.round((kg(lo) + kg(hi)) / 2 * 100) / 100 }))
+  const HS = Object.fromEntries(CAT.map(([id, , lo, hi]) => [id, { lo: kg(lo), hi: kg(hi), mid: Math.round((kg(lo) + kg(hi)) / 2 * 1000) / 1000 }]))
+  const step = (host, which) => act(() => host.querySelector(`.setup-step-${which}`).click())
+  const read = host => host.querySelector('.setup-range-read').textContent
+
+  it('steps heavier and lighter through the ladder, counts back to one each, doubling kept', () => {
+    activeWith([{ w: 0, r: 10, bands: ['w'], rig: { n: { w: 2 }, dbl: true } }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    expect(read(host)).toBe('80–160 lb')
+    step(host, 'heavier')
+    // Two Whites doubled are 120 lb at the middle; Orange + White + Yellow doubled is 105, Black 300.
+    expect(liveSets()[0]).toMatchObject({ bands: ['k'], rig: { dbl: true } })
+    expect(liveSets()[0].rig.n).toBeUndefined()
+    expect(read(host)).toBe('200–400 lb')
+    step(host, 'lighter')
+    expect(liveSets()[0]).toMatchObject({ bands: ['o', 'w', 'y'], rig: { dbl: true } })
+  })
+
+  it('switching singled and doubled keeps the bands and moves to that ladder', () => {
+    activeWith([{ w: 0, r: 10, bands: ['w'] }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    act(() => button(host, 'Doubled').click())
+    expect(liveSets()[0]).toMatchObject({ bands: ['w'], rig: { dbl: true } })
+    expect(read(host)).toBe('40–80 lb')
+    step(host, 'heavier')
+    expect(liveSets()[0]).toMatchObject({ bands: ['o', 'w'], rig: { dbl: true } })
+  })
+
+  it('has no lighter from the bottom nor heavier from the top', () => {
+    activeWith([{ w: 0, r: 10, bands: ['o'] }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step-lighter').disabled).toBe(true)
+    expect(host.querySelector('.setup-step-heavier').disabled).toBe(false)
+    expect(host.querySelector('.setup-step-heavier').getAttribute('aria-label')).toBe('Heavier: Yellow, 10–20 lb')
+  })
+
+  it('a band without a range turns it off and says so', () => {
+    activeWith([{ w: 0, r: 10, bands: ['w', 'n'] }], { unit: 'lb', bands: [...H, { id: 'n', name: 'Plain', color: '#8d8d8d' }], bandSpecs: HS })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step-lighter').disabled).toBe(true)
+    expect(host.querySelector('.setup-step-heavier').disabled).toBe(true)
+    expect(host.querySelector('.setup-range-why').textContent).toBe('Set this band\'s range')
+  })
+
+  it('from an empty setup, heavier picks the lightest band', () => {
+    activeWith([{ w: 0, r: 10 }], { unit: 'lb', bands: H, bandSpecs: HS })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step-lighter').disabled).toBe(true)
+    step(host, 'heavier')
+    expect(liveSets()[0].bands).toEqual(['o'])
+  })
+})

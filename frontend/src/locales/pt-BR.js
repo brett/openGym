@@ -4610,6 +4610,9 @@ export const PT_BR_OVERRIDES = {
   "Changed on another device: check the range": "Alterado em outro dispositivo: confira o intervalo",
   "Kit (optional)": "Kit (opcional)",
   "Kit (optional), like “X3”": "Kit (opcional), como “X3”",
+  "Lighter": "Mais leve",
+  "Heavier": "Mais pesada",
+  "Set this band's range": "Defina o intervalo desta banda",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

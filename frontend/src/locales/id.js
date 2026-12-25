@@ -6173,4 +6173,7 @@ export default {
   "Changed on another device: check the range": "Diubah di perangkat lain: periksa rentangnya",
   "Kit (optional)": "Set (opsional)",
   "Kit (optional), like “X3”": "Set (opsional), misalnya “X3”",
+  "Lighter": "Lebih ringan",
+  "Heavier": "Lebih berat",
+  "Set this band's range": "Atur rentang band ini",
 };

@@ -6115,4 +6115,7 @@ export default {
   "Changed on another device: check the range": "Muutettu toisella laitteella: tarkista vaihteluväli",
   "Kit (optional)": "Sarja (valinnainen)",
   "Kit (optional), like “X3”": "Sarja (valinnainen), esim. ”X3”",
+  "Lighter": "Kevyempi",
+  "Heavier": "Raskaampi",
+  "Set this band's range": "Aseta tämän kuminauhan vaihteluväli",
 }

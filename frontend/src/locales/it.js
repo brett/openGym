@@ -6218,4 +6218,7 @@ export default {
   "Changed on another device: check the range": "Modificato su un altro dispositivo: controlla l’intervallo",
   "Kit (optional)": "Kit (facoltativo)",
   "Kit (optional), like “X3”": "Kit (facoltativo), come «X3»",
+  "Lighter": "Più leggero",
+  "Heavier": "Più pesante",
+  "Set this band's range": "Imposta l’intervallo di questo elastico",
 }

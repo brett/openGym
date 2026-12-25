@@ -6208,4 +6208,7 @@ export default {
   "Changed on another device: check the range": "दूसरे डिवाइस पर बदला गया: रेंज जाँचें",
   "Kit (optional)": "किट (वैकल्पिक)",
   "Kit (optional), like “X3”": "किट (वैकल्पिक), जैसे “X3”",
+  "Lighter": "हल्का",
+  "Heavier": "भारी",
+  "Set this band's range": "इस बैंड की रेंज सेट करें",
 }

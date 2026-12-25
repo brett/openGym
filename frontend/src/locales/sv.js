@@ -6255,4 +6255,7 @@ export default {
   "Changed on another device: check the range": "Ändrat på en annan enhet: kontrollera intervallet",
   "Kit (optional)": "Set (valfritt)",
   "Kit (optional), like “X3”": "Set (valfritt), t.ex. ”X3”",
+  "Lighter": "Lättare",
+  "Heavier": "Tyngre",
+  "Set this band's range": "Ange det här bandets intervall",
 }

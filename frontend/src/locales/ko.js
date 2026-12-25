@@ -6208,4 +6208,7 @@ export default {
   "Changed on another device: check the range": "다른 기기에서 변경됨: 범위를 확인하세요",
   "Kit (optional)": "키트(선택)",
   "Kit (optional), like “X3”": "키트(선택), 예: “X3”",
+  "Lighter": "더 가볍게",
+  "Heavier": "더 무겁게",
+  "Set this band's range": "이 밴드의 범위를 설정하세요",
 }

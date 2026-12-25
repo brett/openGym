@@ -6287,4 +6287,7 @@ export default {
   "Changed on another device: check the range": "অন্য ডিভাইসে বদলানো হয়েছে: পরিসর দেখে নিন",
   "Kit (optional)": "কিট (ঐচ্ছিক)",
   "Kit (optional), like “X3”": "কিট (ঐচ্ছিক), যেমন “X3”",
+  "Lighter": "হালকা",
+  "Heavier": "ভারী",
+  "Set this band's range": "এই ব্যান্ডের পরিসর সেট করুন",
 }

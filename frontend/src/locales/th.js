@@ -6219,4 +6219,7 @@ export default {
   "Changed on another device: check the range": "มีการเปลี่ยนบนอุปกรณ์อื่น: ตรวจสอบช่วง",
   "Kit (optional)": "ชุด (ไม่บังคับ)",
   "Kit (optional), like “X3”": "ชุด (ไม่บังคับ) เช่น “X3”",
+  "Lighter": "เบากว่า",
+  "Heavier": "หนักกว่า",
+  "Set this band's range": "ตั้งช่วงของยางเส้นนี้",
 }

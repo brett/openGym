@@ -6208,4 +6208,7 @@ export default {
   "Changed on another device: check the range": "Zmieniono na innym urządzeniu: sprawdź zakres",
   "Kit (optional)": "Zestaw (opcjonalnie)",
   "Kit (optional), like “X3”": "Zestaw (opcjonalnie), np. „X3”",
+  "Lighter": "Lżej",
+  "Heavier": "Ciężej",
+  "Set this band's range": "Ustaw zakres tej gumy",
 }

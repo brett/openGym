@@ -6263,4 +6263,7 @@ export default {
   "Changed on another device: check the range": "تغيّر على جهاز آخر: تحقّق من النطاق",
   "Kit (optional)": "المجموعة (اختياري)",
   "Kit (optional), like “X3”": "المجموعة (اختياري)، مثل “X3”",
+  "Lighter": "أخف",
+  "Heavier": "أثقل",
+  "Set this band's range": "حدّد نطاق هذا الشريط",
 }

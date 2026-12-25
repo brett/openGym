@@ -6204,4 +6204,7 @@ export default {
   "Changed on another device: check the range": "Pakeista kitame įrenginyje: patikrinkite intervalą",
   "Kit (optional)": "Rinkinys (neprivaloma)",
   "Kit (optional), like “X3”": "Rinkinys (neprivaloma), pvz., „X3“",
+  "Lighter": "Lengvesnė",
+  "Heavier": "Sunkesnė",
+  "Set this band's range": "Nustatykite šios gumos intervalą",
 }

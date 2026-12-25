@@ -50,6 +50,47 @@ describe('the bands a new session starts with', () => {
   })
 })
 
+// Band setups PR 3: the climb goes through the mid-force ladder at the set's own doubling when every
+// band of its setup has a value; else nextBandsUp's list order when no band is counted twice; else
+// no automatic climb.
+describe('the band climb through the ladder', () => {
+  const top = sets => after(sets.map(x => ({ w: 0, r: 12, done: true, ...x })))
+  it('steps to the next midpoint, three bands where the ladder says so', () => {
+    // Green + Red + Yellow is 30 kg; nothing of these bands is above it.
+    expect(buildSets(top([{ bands: ['g', 'r'] }, { bands: ['g', 'r'] }]), cfg()).map(s => s.bands)).toEqual([['g', 'r', 'y'], ['g', 'r', 'y']])
+  })
+  it('keeps a doubled set doubled, on the doubled ladder', () => {
+    const rows = buildSets(top([{ bands: ['y'], rig: { dbl: true } }, { bands: ['y'], rig: { dbl: true } }]), cfg())
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true }], [['r'], { dbl: true }]])
+  })
+  it('counts on the last setup are counted in its midpoint', () => {
+    // Two Yellows are 10 kg, as much as Red: the next is Green, 15.
+    const rows = buildSets(top([{ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'], rig: { n: { y: 2 } } }]), cfg())
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['g'], undefined], [['g'], undefined]])
+  })
+  it('falls back to list order for bands without values, and does not climb a counted setup with one', () => {
+    const NOKG = BANDS.map(({ kg: _k, ...b }) => b)
+    const plain = sets => ({ bands: NOKG, workouts: [{ id: 'w1', d: '2026-11-01', entries: [{ id: BAND_EX, sets: sets.map(x => ({ w: 0, r: 12, done: true, ...x })) }] }] })
+    expect(buildSets(plain([{ bands: ['y'] }, { bands: ['y'] }]), cfg()).map(s => s.bands)).toEqual([['r'], ['r']])
+    const counted = plain([{ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'], rig: { n: { y: 2 } } }])
+    const rows = buildSets(counted, cfg({ repsMin: 8, repsMax: 12 }))
+    expect(rows.map(s => s.bands)).toEqual([['y'], ['y']])
+    // No climb, so the reps are not started again either.
+    expect(rows.map(s => s.r)).not.toEqual([8, 8])
+  })
+  it('stays put at the top of the ladder', () => {
+    expect(buildSets(top([{ bands: ['g', 'r', 'y'] }, { bands: ['g', 'r', 'y'] }]), cfg()).map(s => s.bands)).toEqual([['g', 'r', 'y'], ['g', 'r', 'y']])
+  })
+  it('reads the ranges in S.bandSpecs', () => {
+    // Yellow rated 2-30 kg (mid 16) is now heavier than Green (15): from Red, Green comes first.
+    const S = { ...top([{ bands: ['r'] }, { bands: ['r'] }]), bandSpecs: { y: { lo: 2, hi: 30, mid: 16 } } }
+    S.bands = BANDS.map(b => (b.id === 'y' ? { ...b, kg: 16 } : b))
+    expect(buildSets(S, cfg()).map(s => s.bands)).toEqual([['g'], ['g']])
+    const fromGreen = { ...S, workouts: top([{ bands: ['g'] }, { bands: ['g'] }]).workouts }
+    expect(buildSets(fromGreen, cfg()).map(s => s.bands)).toEqual([['y'], ['y']])
+  })
+})
+
 // #1351: an exercise done per side keeps its bands, one choice for the L/R pair.
 describe('per-side exercises with bands', () => {
   it("start with the plan's bands the first time and last time's after", () => {

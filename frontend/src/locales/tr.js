@@ -6208,4 +6208,7 @@ export default {
   "Changed on another device: check the range": "Başka bir cihazda değiştirildi: aralığı kontrol et",
   "Kit (optional)": "Set (isteğe bağlı)",
   "Kit (optional), like “X3”": "Set (isteğe bağlı), örneğin “X3”",
+  "Lighter": "Daha hafif",
+  "Heavier": "Daha ağır",
+  "Set this band's range": "Bu bandın aralığını gir",
 }

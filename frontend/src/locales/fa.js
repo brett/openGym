@@ -6174,4 +6174,7 @@ export default {
   "Changed on another device: check the range": "در دستگاه دیگری تغییر کرد: بازه را بررسی کنید",
   "Kit (optional)": "مجموعه (اختیاری)",
   "Kit (optional), like “X3”": "مجموعه (اختیاری)، مثل «X3»",
+  "Lighter": "سبک‌تر",
+  "Heavier": "سنگین‌تر",
+  "Set this band's range": "بازهٔ این کش را تعیین کنید",
 }

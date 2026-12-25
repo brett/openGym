@@ -6237,4 +6237,7 @@ export default {
   "Changed on another device: check the range": "Canviat en un altre dispositiu: revisa l’interval",
   "Kit (optional)": "Kit (opcional)",
   "Kit (optional), like “X3”": "Kit (opcional), com ara «X3»",
+  "Lighter": "Més lleugera",
+  "Heavier": "Més pesada",
+  "Set this band's range": "Indica l’interval d’aquesta banda",
 }

@@ -3,6 +3,8 @@
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
 import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
+import { withDoubled } from '../band-setup.ts'
+import { nextSetupUp } from '../band-ladder.ts'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
 import { failureSetSelected, hasFailurePlan } from '../failure-selection.ts'
@@ -43,8 +45,8 @@ export function buildSets(S: State, cfg: PlanCfg, options: BuildOptions = {}): S
  * The bands each work row starts with (lib/bands.js, Reddit): last time's, set by set, else the
  * plan's (`cfg.bands`). Bands go up like double progression goes up in weight: once every work
  * set last time reached the top of the reps (the range's top, else the plan's reps), each row
- * moves to the next heavier band and starts again from the bottom of the range. An exercise
- * that also carries weight, or whose progression is off, keeps last time's bands.
+ * moves to the next heavier setup (climbOf) and starts again from the bottom of the range. An
+ * exercise that also carries weight, or whose progression is off, keeps last time's bands.
  */
 function bandSeed(S: State, cfg: PlanCfg | null | undefined, options: BuildOptions = {}) {
   // @ts-expect-error usesBands's JS default (cfg = null) infers its cfg as null only
@@ -69,27 +71,40 @@ function bandSeed(S: State, cfg: PlanCfg | null | undefined, options: BuildOptio
 export function bandClimbReps(S: State, cfg: PlanCfg | null | undefined, options: BuildOptions = {}): number {
   const seed = bandSeed(S, cfg, options)
   if (!seed?.climb || !(seed.from! > 0)) return 0
+  const first = seed.lastWork[0]
+  return setBandsOf(first).length && climbOf(S, first) ? seed.from! : 0
+}
+
+/**
+ * The setup a row climbs to from last time's setup `prev` (band setups PR 3, lib/band-ladder.ts
+ * nextSetupUp): the mid-force ladder's next heavier entry at the set's own doubling when every
+ * band of it has a value; else, with no band counted twice, nextBandsUp's list order (bands with no
+ * values still climb); else none. Null at the top of the ladder too.
+ */
+function climbOf(S: State, prev: unknown): { ids: string[]; doubled: boolean } | null {
   const list = rangedBandsOf(S)
-  const first = setBandsOf(seed.lastWork[0])
-  return first.length && nextBandsUp(first, list) ? seed.from! : 0
+  return nextSetupUp(S as { bands?: unknown; bandSpecs?: unknown }, prev, ids => nextBandsUp(ids, list))
 }
 
 export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRow[], options: BuildOptions = {}): SetRow[] {
   const seed = bandSeed(S, cfg, options)
   if (!seed) return rows
   const { plan, lastWork, anyBands, climb, from } = seed
-  const list = rangedBandsOf(S)
   let wi = 0
   return rows.map(r => {
     if (isWarmupRow(r)) return r
     const prev = lastWork[wi] || lastWork[lastWork.length - 1]
     wi++
     let ids = anyBands ? setBandsOf(prev) : plan
-    if (!ids.length) ids = plan
+    // The setup the climb starts from: last time's row, counts and doubling included, else the plan's.
+    let cur: unknown = anyBands ? prev : { bands: plan }
+    if (!ids.length) { ids = plan; cur = { bands: plan } }
     if (!ids.length) return r
     if (climb) {
-      const up = nextBandsUp(ids, list)
-      if (up) return { ...withSetBands(r, up), ...(from! > 0 ? { r: from } : {}) }
+      const up = climbOf(S, cur)
+      // The ladder's entry is of the set's own doubling, so a doubled set stays doubled; seeding the
+      // rest of a setup (counts, later gear) is band setups PR 4.
+      if (up) return { ...withDoubled(withSetBands(r, up.ids), up.doubled), ...(from! > 0 ? { r: from } : {}) }
     }
     return withSetBands(r, ids)
   })

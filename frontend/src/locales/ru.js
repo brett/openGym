@@ -6212,4 +6212,7 @@ export default {
   "Changed on another device: check the range": "Изменено на другом устройстве: проверьте диапазон",
   "Kit (optional)": "Набор (необязательно)",
   "Kit (optional), like “X3”": "Набор (необязательно), например «X3»",
+  "Lighter": "Легче",
+  "Heavier": "Тяжелее",
+  "Set this band's range": "Задайте диапазон этой ленты",
 }

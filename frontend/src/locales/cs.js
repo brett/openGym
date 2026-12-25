@@ -6174,4 +6174,7 @@ export default {
   "Changed on another device: check the range": "Změněno na jiném zařízení: zkontrolujte rozsah",
   "Kit (optional)": "Sada (volitelné)",
   "Kit (optional), like “X3”": "Sada (volitelné), např. „X3“",
+  "Lighter": "Lehčí",
+  "Heavier": "Těžší",
+  "Set this band's range": "Nastavte rozsah této gumy",
 }

@@ -6174,4 +6174,7 @@ export default {
   "Changed on another device: check the range": "Đã đổi trên thiết bị khác: hãy kiểm tra khoảng",
   "Kit (optional)": "Bộ (tùy chọn)",
   "Kit (optional), like “X3”": "Bộ (tùy chọn), như “X3”",
+  "Lighter": "Nhẹ hơn",
+  "Heavier": "Nặng hơn",
+  "Set this band's range": "Hãy đặt khoảng cho dây này",
 };

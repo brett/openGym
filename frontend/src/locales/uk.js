@@ -6205,4 +6205,7 @@ export default {
   "Changed on another device: check the range": "Змінено на іншому пристрої: перевірте діапазон",
   "Kit (optional)": "Набір (необов’язково)",
   "Kit (optional), like “X3”": "Набір (необов’язково), наприклад «X3»",
+  "Lighter": "Легше",
+  "Heavier": "Важче",
+  "Set this band's range": "Задайте діапазон цієї стрічки",
 }

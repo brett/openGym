@@ -6208,4 +6208,7 @@ export default {
   "Changed on another device: check the range": "已在其他设备上更改：请检查范围",
   "Kit (optional)": "套装（可选）",
   "Kit (optional), like “X3”": "套装（可选），如“X3”",
+  "Lighter": "更轻",
+  "Heavier": "更重",
+  "Set this band's range": "请设置这根弹力带的范围",
 }

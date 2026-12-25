@@ -17,6 +17,7 @@ import {
   remainingSetIndexes, bandKits, bandKitOf, setupText, shortBandNames, setBandTotal, MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
+import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
 import { Button, Segmented } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { bandsSheet } from './Bands.jsx'
@@ -137,6 +138,12 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     mutate(row => addSetBand(row, id))
   }
   const remove = id => { setRefused(false); mutate(row => removeSetBand(row, id)) }
+  // The mid-force ladder (band setups PR 3): an empty setup climbs in the kit of the tab shown.
+  const ranged = withBandRanges(S.bands, S.bandSpecs)
+  const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
+  const stepTo = entry => { setRefused(false); mutate(row => withLadderEntry(row, entry)) }
+  const entrySet = entry => ({ bands: entry.ids, ...(isDoubled(set) ? { rig: { dbl: true } } : {}) })
+  const stepLabel = (word, entry) => (entry ? `${word}: ${setupText(entrySet(entry), bands)}, ${setRangeText(entrySet(entry), ranged, S.unit)}` : word)
   const applyRest = () => {
     update(s => {
       const e = s.active?.entries?.[entryIdx]
@@ -146,11 +153,19 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   }
   return <div className="setup-sheet">
     <h3>{title}</h3>
-    {/* The set's range, else its bands by name (band setups PR 1). The bar, platform and rope
-        pickers go below it (PR 6). */}
-    <div className="setup-range-slot" data-slot="range">
-      {counts.length > 0 && <div className="setup-range-read" role="status">{setRangeText(set, withBandRanges(S.bands, S.bandSpecs), S.unit) || setupText(set, bands)}</div>}
-    </div>
+    {/* The set's range, else its bands by name (band setups PR 1), between the ladder's lighter
+        and heavier steps (PR 3). A step puts that entry's bands on, one of each, doubling kept. The
+        bar, platform and rope pickers go below it (PR 6). */}
+    {bands.length > 0 && <div className="setup-range-slot" data-slot="range">
+      <div className="setup-range-row">
+        <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
+          onClick={() => ladder.lighter && stepTo(ladder.lighter)}><Icon name="chevronLeft" /></button>
+        <div className="setup-range-read" role="status">{counts.length ? setRangeText(set, ranged, S.unit) || setupText(set, bands) : '–'}</div>
+        <button type="button" className="setup-step setup-step-heavier" disabled={!ladder.heavier} aria-label={stepLabel(t('Heavier'), ladder.heavier)}
+          onClick={() => ladder.heavier && stepTo(ladder.heavier)}><Icon name="chevronRight" /></button>
+      </div>
+      {ladder.off === 'unranged' && <div className="muted small setup-range-why">{t('Set this band\'s range')}</div>}
+    </div>}
     {!bands.length ? <>
       <div className="muted small" style={{ marginBottom: 12 }}>{t('No bands yet. Add yours, then pick them here.')}</div>
       <Button icon="plus" onClick={() => bandsSheet()} style={{ marginBottom: 8 }}>{t('Add your bands')}</Button>

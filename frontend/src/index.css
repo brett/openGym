@@ -4723,7 +4723,12 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .setup-pill{width:7px;height:18px;border-radius:4px;background:var(--band);box-shadow:0 0 0 1.5px var(--band-ring)}
 .setup-names{overflow:hidden;text-overflow:ellipsis;min-width:0;color:var(--label-2)}
 .setup-range{white-space:nowrap;color:var(--label-2);font-variant-numeric:tabular-nums}
-.setup-range-read{text-align:center;font-weight:600;font-variant-numeric:tabular-nums;margin:0 0 12px}
+.setup-range-slot{margin:0 0 12px}
+.setup-range-row{display:flex;align-items:center;gap:8px}
+.setup-range-read{flex:1;min-width:0;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.setup-step{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--acc)}
+.setup-step:disabled{color:var(--label-3,var(--label-2));opacity:.5}
+.setup-range-why{text-align:center;margin-top:4px}
 /* The editor: kit tabs, four tiles a row, the singled/doubled switch and the two buttons. */
 .setup-sheet .setup-kits{margin-bottom:12px}
 .setup-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px;margin-bottom:8px}

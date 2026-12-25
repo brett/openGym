@@ -6115,4 +6115,7 @@ export default {
   "Changed on another device: check the range": "השתנה במכשיר אחר: כדאי לבדוק את הטווח",
   "Kit (optional)": "ערכה (לא חובה)",
   "Kit (optional), like “X3”": "ערכה (לא חובה), למשל “X3”",
+  "Lighter": "קל יותר",
+  "Heavier": "כבד יותר",
+  "Set this band's range": "צריך להגדיר את הטווח של הגומייה הזו",
 }

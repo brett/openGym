@@ -6211,4 +6211,7 @@ export default {
   "Changed on another device: check the range": "Másik eszközön módosult: ellenőrizd a tartományt",
   "Kit (optional)": "Készlet (nem kötelező)",
   "Kit (optional), like “X3”": "Készlet (nem kötelező), pl. „X3”",
+  "Lighter": "Könnyebb",
+  "Heavier": "Nehezebb",
+  "Set this band's range": "Add meg ennek a gumiszalagnak a tartományát",
 }
