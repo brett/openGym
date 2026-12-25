@@ -19,7 +19,7 @@
 // White (80–160 + 20–40 lb), the same 150 lb, come out a gram apart (68.0385 and 68.039 kg) and
 // both would show, one gram from each other. Ten grams is far below any real band's step and above
 // the rounding of four bands doubled (at most 4 g each side).
-import { setBandsOf, rangedBandsOf, bandRangeOf, setBandRange } from './bands.js'
+import { setBandsOf, bandsOf, rangedBandsOf, bandRangeOf, setBandRange } from './bands.js'
 import { setBandCounts, isDoubled, bandKitOf, sameKit, withBandCounts } from './band-setup.ts'
 import type { SetRow } from '../types/model.ts'
 
@@ -107,14 +107,18 @@ function cachedLadder(bands: RangedBand[], doubled: boolean): Ladder {
 }
 
 /**
- * The kit a set's ladder is built from: the kit of its first band, else (an empty setup) `fallback`
+ * The kit a set's ladder is built from: the kit of its first band that is still in the list, else (an empty setup) `fallback`
  * when given (the sheet's kit tab), else the kit of the lightest band that has a range (the first
  * of equal ones in list order), so the heavier step has somewhere to go. '' is the bands without a
  * kit, which are one kit of their own.
  */
 export function ladderKitOf(S: Profile, set: unknown, fallback: string | null = null): string {
   const ids: string[] = setBandsOf(set)
-  if (ids.length) return bandKitOf(S, ids[0]!)
+  // A band deleted from the profile has no kit: the first one that is still there gives it.
+  const known = new Set((bandsOf(S) as { id: string }[]).map(b => b.id))
+  const first = ids.find(id => known.has(id))
+  if (first) return bandKitOf(S, first)
+  if (ids.length) return ''
   if (fallback != null) return fallback
   let light: { id: string; mid: number } | null = null
   for (const b of rangedBandsOf(S) as RangedBand[]) {

@@ -168,7 +168,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
         {ladder.valued && <button type="button" className="setup-step setup-step-heavier" disabled={!ladder.heavier} aria-label={stepLabel(t('Heavier'), ladder.heavier)}
           onClick={() => ladder.heavier && stepTo(ladder.heavier)}><Icon name="chevronRight" /></button>}
       </div>
-      {ladder.valued && why && <div className="muted small setup-range-why">{why}</div>}
+      {(ladder.valued || ladder.off === 'deleted') && why && <div className="muted small setup-range-why">{why}</div>}
     </div>}
     {!bands.length ? <>
       <div className="muted small" style={{ marginBottom: 12 }}>{t('No bands yet. Add yours, then pick them here.')}</div>

@@ -153,8 +153,8 @@ function BandsSheet({ close }) {
  * While the fields are being typed in they are drafts of this editor, and nothing is saved: saving
  * each keystroke stored every prefix, so a high typed after a low of 20 read "20" as one value and
  * emptied itself on the way to 200, and clearing the low to retype it filled it from the high
- * (review P1-1, P1-2). The range is saved once, when focus leaves the two fields or the editor
- * closes; only then does one field left empty take the other's value. A field not touched keeps
+ * (review P1-1, P1-2). The range is saved once, when focus leaves the two fields, the editor
+ * closes or the page is hidden; only then does one field left empty take the other's value. A field not touched keeps
  * its stored kg, not its value rounded to a tenth for display (review P3-5).
  */
 function BandRangeFields({ band, spec, unit, shown, stored, onSet }) {
@@ -177,7 +177,18 @@ function BandRangeFields({ band, spec, unit, shown, stored, onSet }) {
   const latest = useRef(null)
   latest.current = { draft, onSet, commit }
   // Closing the editor (the row tapped again, the sheet's Done) unmounts the fields without a blur.
-  useEffect(() => () => latest.current.commit(), [])
+  // A page sent to the background or discarded (a phone switching app) has no blur either (review N2).
+  useEffect(() => {
+    const hide = () => latest.current.commit()
+    const vis = () => { if (document.visibilityState === 'hidden') hide() }
+    document.addEventListener('visibilitychange', vis)
+    window.addEventListener('pagehide', hide)
+    return () => {
+      document.removeEventListener('visibilitychange', vis)
+      window.removeEventListener('pagehide', hide)
+      hide()
+    }
+  }, [])
   const left = e => { if (!e.currentTarget.contains(e.relatedTarget)) commit() }
   const loShown = draft ? draft.lo : lo
   const hiShown = draft ? draft.hi : high

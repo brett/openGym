@@ -381,6 +381,25 @@ describe('the ladder stepper', () => {
     expect(host.querySelector('.setup-range-why').textContent).toBe('A band of this set was deleted, so its range is unknown')
   })
 
+  // Review N1: the note showed only when the deleted band was not first in the set.
+  it('a band since deleted is said whichever place it holds in the set', () => {
+    const kitted = Object.fromEntries(Object.entries(HS).map(([id, sp]) => [id, { ...sp, kit: 'X3' }]))
+    for (const bands of [['gone', 'w'], ['w', 'gone']]) {
+      activeWith([{ w: 0, r: 10, bands }], { unit: 'lb', bands: H, bandSpecs: kitted })
+      const host = openSheet(0)
+      expect(host.querySelector('.setup-range-why').textContent).toBe('A band of this set was deleted, so its range is unknown')
+      expect(host.querySelector('.setup-step-heavier')).not.toBe(null)
+    }
+  })
+
+  it('a band since deleted is said even when no band has a value', () => {
+    const plain = [{ id: 'p', name: 'Plain', color: '#8d8d8d' }]
+    activeWith([{ w: 0, r: 10, bands: ['gone', 'p'] }], { unit: 'lb', bands: plain, bandSpecs: undefined })
+    const host = openSheet(0)
+    expect(host.querySelector('.setup-step')).toBe(null)
+    expect(host.querySelector('.setup-range-why').textContent).toBe('A band of this set was deleted, so its range is unknown')
+  })
+
   it('without any values in the kit, there is no stepper and no note', () => {
     const plain = [{ id: 'p', name: 'Plain', color: '#8d8d8d' }, { id: 'q', name: 'Other', color: '#8d8d8d' }]
     activeWith([{ w: 0, r: 10, bands: ['p'] }], { unit: 'lb', bands: plain, bandSpecs: undefined })

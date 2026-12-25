@@ -124,6 +124,14 @@ describe('stepping', () => {
     expect(ladderStateOf(k, { bands: ['a'] }).heavier.ids).toEqual(['b'])
     expect(ladderStateOf(k, {}, 'HARAMBE 38in').heavier.ids).toEqual(['a'])
   })
+  // Review N1: a deleted band that is first used to give the set the kit '', in which no band is.
+  it('a deleted band first in the set does not change the kit: the ladder is the first existing band\'s', () => {
+    const k = { bands: [{ id: 'a', name: 'A', color: '#8d8d8d', kg: 5 }, { id: 'b', name: 'B', color: '#8d8d8d', kg: 10 }],
+      bandSpecs: { a: { kit: 'X3', lo: 4, hi: 6, mid: 5 }, b: { kit: 'X3', lo: 9, hi: 11, mid: 10 } } }
+    for (const bands of [['gone', 'a'], ['a', 'gone']]) {
+      expect(ladderStateOf(k, { bands })).toMatchObject({ off: 'deleted', missing: 'gone', valued: true, kit: 'X3' })
+    }
+  })
   it('says which band is missing a range, a deleted band, and a kit with no values at all', () => {
     const S2 = { bands: [...BANDS, { id: 'plain', name: 'Plain', color: '#8d8d8d' }], bandSpecs: SPECS }
     expect(ladderStateOf(S2, { bands: ['white', 'plain'] })).toMatchObject({ off: 'unranged', missing: 'plain', valued: true })

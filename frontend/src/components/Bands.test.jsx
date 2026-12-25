@@ -253,6 +253,31 @@ describe('the band editor\'s range and kit', () => {
     expect(state().bandSpecs.r).toEqual({ lo: 7.5, hi: 7.5, mid: 7.5 })
   })
 
+  // Review N2: a phone may discard the page with the field still focused: no blur, no unmount.
+  it('hiding the page saves what was typed, and the editor closed leaves no listener', () => {
+    open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757' }] })
+    keys(field('Low'), '12')
+    keys(field('High'), '20')
+    expect(state().bandSpecs).toBeUndefined()
+    const was = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+      expect(state().bandSpecs.r).toEqual({ lo: 12, hi: 20, mid: 16 })
+      // Typed again, then pagehide.
+      keys(field('Low'), '13')
+      act(() => { window.dispatchEvent(new Event('pagehide')) })
+      expect(state().bandSpecs.r).toMatchObject({ lo: 13, hi: 20 })
+      // Closed: nothing listens, and a band removed first is not brought back.
+      keys(field('Low'), '14')
+      act(() => [...host.querySelectorAll('.bandedit button')].find(b => /Remove/.test(b.textContent)).click())
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')) })
+      expect(state().bandSpecs).toBeUndefined()
+    } finally {
+      if (was) Object.defineProperty(document, 'visibilityState', was); else delete document.visibilityState
+    }
+  })
+
   // Review P3-5: the bound not edited kept its stored kg, not its value rounded for the field.
   it('editing one bound leaves the other as stored', () => {
     open({ unit: 'kg', bands: [{ id: 'w', name: 'White', color: '#ffffff', kg: 13.61 }], bandSpecs: { w: { lo: 9.072, hi: 18.144, mid: 13.608 } } })
