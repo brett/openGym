@@ -6209,4 +6209,6 @@ export default {
   "Doubled": "พับคู่",
   "Apply to the remaining sets": "ใช้กับเซ็ตที่เหลือ",
   "doubled": "พับคู่",
+  "{0} band": "ยางยืด {0} เส้น",
+  "{0} bands": "ยางยืด {0} เส้น",
 }

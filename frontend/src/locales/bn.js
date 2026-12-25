@@ -6277,4 +6277,6 @@ export default {
   "Doubled": "ডাবল",
   "Apply to the remaining sets": "বাকি সেটগুলোতে প্রয়োগ করুন",
   "doubled": "ডাবল",
+  "{0} band": "{0}টি ব্যান্ড",
+  "{0} bands": "{0}টি ব্যান্ড",
 }

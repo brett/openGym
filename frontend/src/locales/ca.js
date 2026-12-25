@@ -6227,4 +6227,6 @@ export default {
   "Doubled": "Doblada",
   "Apply to the remaining sets": "Aplica a les sèries que queden",
   "doubled": "doblada",
+  "{0} band": "{0} banda",
+  "{0} bands": "{0} bandes",
 }

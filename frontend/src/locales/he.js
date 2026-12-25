@@ -6105,4 +6105,6 @@ export default {
   "Doubled": "כפול",
   "Apply to the remaining sets": "החלה על הסטים שנותרו",
   "doubled": "כפול",
+  "{0} band": "גומייה {0}",
+  "{0} bands": "{0} גומיות",
 }

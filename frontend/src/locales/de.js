@@ -6218,4 +6218,6 @@ export default {
   "Doubled": "Doppelt",
   "Apply to the remaining sets": "Auf die restlichen Sätze anwenden",
   "doubled": "doppelt",
+  "{0} band": "{0} Band",
+  "{0} bands": "{0} Bänder",
 }

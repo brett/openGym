@@ -6138,4 +6138,6 @@ export default {
   "Doubled": "Dobbelt",
   "Apply to the remaining sets": "Brug på de resterende sæt",
   "doubled": "dobbelt",
+  "{0} band": "{0} elastik",
+  "{0} bands": "{0} elastikker",
 }

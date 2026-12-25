@@ -4600,6 +4600,8 @@ export const PT_BR_OVERRIDES = {
   "Doubled": "Dobrada",
   "Apply to the remaining sets": "Aplicar às séries restantes",
   "doubled": "dobrada",
+  "{0} band": "{0} banda",
+  "{0} bands": "{0} bandas",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

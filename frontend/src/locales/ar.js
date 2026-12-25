@@ -6253,4 +6253,6 @@ export default {
   "Doubled": "مزدوج",
   "Apply to the remaining sets": "طبّق على المجموعات المتبقية",
   "doubled": "مزدوج",
+  "{0} band": "{0} شريط",
+  "{0} bands": "{0} أشرطة",
 }

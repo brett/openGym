@@ -7,26 +7,42 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t } from '../lib/i18n.js'
-import { bandsOf } from '../lib/bands.js'
+import { t, tn } from '../lib/i18n.js'
+import { bandsOf, setBandsOf, bandRingStyle } from '../lib/bands.js'
+import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, addSetBand, removeSetBand, withDoubled, canAddBand, applySetupToRemaining,
-  remainingSetIndexes, bandKits, bandKitOf, setupText, MAX_BAND_COUNT, MAX_SETUP_BANDS,
+  remainingSetIndexes, bandKits, bandKitOf, setupText, shortBandNames, setBandTotal, MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { Button, Segmented } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { bandsSheet } from './Bands.jsx'
 
-// The names show beside the pills only while they are this short together ("Red + Yellow"), so
-// the chip stays one line on a phone; longer, the pills say it alone and the sheet has the names.
+// The names beside the pills stay within this many characters, so the chip stays one line on a
+// phone: the full names ("Red + Yellow"), else short ones without the kit's prefix and loop size
+// ("White + Black" for X3 White and X3 Black), else how many bands ("3 bands").
 export const CHIP_NAMES_MAX = 16
 const LONG_PRESS_MS = 500
 const GREY = '#8d8d8d'
 
 /** The chip under a set: its setup at a glance; a tap opens the editor. */
+/** What the chip says beside the pills (CHIP_NAMES_MAX). */
+export function chipNames(set, bands, S) {
+  const ids = setBandCounts(set).map(c => c.id)
+  if (!ids.length) return ''
+  const byId = new Map(bands.map(b => [b.id, b]))
+  const full = ids.map(id => byId.get(id)?.name || t('band')).join(' + ')
+  if (full.length <= CHIP_NAMES_MAX) return full
+  const short = shortBandNames(ids, bands, S).join(' + ')
+  if (short.length <= CHIP_NAMES_MAX) return short
+  const n = setBandTotal(set)
+  return tn('{0} band', '{0} bands', n)
+}
+
 export function SetupChip({ set, onOpen, label, disabled = false, className = '' }) {
   const list = useStore(s => s.S.bands)
+  const specs = useStore(s => s.S.bandSpecs)
   const bands = bandsOf({ bands: list })
   const byId = new Map(bands.map(b => [b.id, b]))
   const counts = setBandCounts(set)
@@ -39,15 +55,15 @@ export function SetupChip({ set, onOpen, label, disabled = false, className = ''
       </button>
     </div>
   }
-  const names = counts.map(c => byId.get(c.id)?.name || t('band')).join(' + ')
+  const names = chipNames(set, bands, { bandSpecs: specs })
   return <div className={'setupchip-row ' + className}>
     <button type="button" className="chip setupchip nocap" disabled={disabled} aria-label={label ? `${label}: ${said}` : said} onClick={onOpen}>
       {dbl && <span className="setup-dbl">{t('DBL')}</span>}
       {counts.map(c => <span key={c.id} className="setup-band" aria-hidden="true">
         {c.count > 1 && <span className="setup-n">{c.count}×</span>}
-        <span className="setup-pill" style={{ '--band': byId.get(c.id)?.color || GREY }} />
+        <span className="setup-pill band-ring" style={bandRingStyle(byId.get(c.id)?.color || GREY)} />
       </span>)}
-      {names.length <= CHIP_NAMES_MAX && counts.length > 0 && <span className="setup-names" aria-hidden="true">{names}</span>}
+      {names && <span className="setup-names" aria-hidden="true">{names}</span>}
       <Icon name="chevronRight" />
     </button>
   </div>
@@ -71,7 +87,7 @@ function BandTile({ band, count, canAdd, onAdd, onRemove }) {
     <button type="button" className="setup-tile-main" aria-label={count > 0 ? t('{0}, {1} picked', band.name, count) : band.name}
       aria-pressed={count > 0} onClick={tap} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
       onContextMenu={e => e.preventDefault()}>
-      <span className="setup-swatch" style={{ '--band': band.color || GREY }} aria-hidden="true">
+      <span className="setup-swatch band-ring" style={bandRingStyle(band.color || GREY)} aria-hidden="true">
         {count > 0 && <span className="setup-tick">{count > 1 ? `${count}×` : <Icon name="check" />}</span>}
       </span>
       <span className="setup-tile-name">{band.name}</span>
@@ -138,10 +154,15 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
         {refused ? t('At most {0} bands, {1} of one band, {2} in all.', MAX_SET_BANDS, MAX_BAND_COUNT, MAX_SETUP_BANDS) : t('Tap a band to add one. Hold it, or tap the minus, to take one away.')}
       </div>
     </>}
-    <Segmented className="setup-dbl-switch" value={isDoubled(set) ? 'dbl' : 'single'} onChange={v => mutate(row => withDoubled(row, v === 'dbl'))}
-      options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
+    {/* Doubling is of the bands: off until one is picked. */}
+    <fieldset className="setup-dbl-field" disabled={!counts.length}>
+      <Segmented className="setup-dbl-switch" value={isDoubled(set) ? 'dbl' : 'single'} onChange={v => mutate(row => withDoubled(row, v === 'dbl'))}
+        options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
+    </fieldset>
     <div className="setup-actions">
-      <Button disabled={!rest.length} onClick={applyRest}>{t('Apply to the remaining sets')}</Button>
+      {/* A warm-up's bands are its own: never copied onto the work sets. Without bands there is
+          nothing to copy, and copying would clear the sets below. */}
+      {!isWarmupRow(set) && <Button disabled={!rest.length || !setBandsOf(set).length} onClick={applyRest}>{t('Apply to the remaining sets')}</Button>}
       <Button variant="primary" onClick={close}>{t('Done')}</Button>
     </div>
   </div>

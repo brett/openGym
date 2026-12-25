@@ -6245,4 +6245,6 @@ export default {
   "Doubled": "Dubbelt",
   "Apply to the remaining sets": "Använd på återstående set",
   "doubled": "dubbelt",
+  "{0} band": "{0} band",
+  "{0} bands": "{0} band",
 }

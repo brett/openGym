@@ -6198,4 +6198,6 @@ export default {
   "Doubled": "더블",
   "Apply to the remaining sets": "남은 세트에 적용",
   "doubled": "더블",
+  "{0} band": "밴드 {0}개",
+  "{0} bands": "밴드 {0}개",
 }

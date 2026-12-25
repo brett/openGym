@@ -6194,4 +6194,6 @@ export default {
   "Doubled": "Dvigubai",
   "Apply to the remaining sets": "Taikyti likusioms serijoms",
   "doubled": "dvigubai",
+  "{0} band": "{0} guma",
+  "{0} bands": {"one": "{0} guma", "few": "{0} gumos", "many": "{0} gumos", "other": "{0} gumų"},
 }

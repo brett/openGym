@@ -9,6 +9,9 @@ import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { SetupChip, setupSheet } from './BandSetup.jsx'
 import Workout from '../views/Workout.jsx'
+import { BandChips } from './Bands.jsx'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
@@ -82,11 +85,11 @@ describe('the setup chip', () => {
     expect(chip.getAttribute('aria-label')).toBe('Bands for set 1: Red + 2× Yellow · doubled')
   })
 
-  it('leaves the names out when they would not fit, the pills say it alone', () => {
+  it('says how many bands when the names would not fit (review)', () => {
     activeWith([{ w: 0, r: 10 }])
     const host = mount(<SetupChip set={{ bands: ['hg', 'x', 'k'] }} onOpen={() => {}} />)
     expect(host.querySelectorAll('.setup-pill')).toHaveLength(3)
-    expect(host.querySelector('.setup-names')).toBe(null)
+    expect(host.querySelector('.setup-names').textContent).toBe('3 bands')
     expect(host.querySelector('.setup-dbl')).toBe(null)
   })
 })
@@ -199,5 +202,73 @@ describe('on the workout list', () => {
     expect(s.querySelector('h3').textContent).toBe('Set 2 · Bands')
     // The extra-weight fold of a band exercise is untouched.
     expect([...host.querySelectorAll('button')].some(b => b.textContent.includes('+ Extra weight'))).toBe(true)
+  })
+})
+
+// Review round: Brett's X3 White and X3 Black, real colours.
+describe('a picked black or white band stays visible (review)', () => {
+  const X3 = [{ id: 'w', name: 'X3 White', color: '#ffffff' }, { id: 'k', name: 'X3 Black', color: '#000000' }, { id: 'o', name: 'X3 Orange', color: '#f2994a' }]
+  const ring = el => [el.style.getPropertyValue('--band-ring-d'), el.style.getPropertyValue('--band-ring-l')]
+
+  it('the chip shows short names, and each pill a ring that shows on its theme', () => {
+    activeWith([{ w: 0, r: 10 }], { bands: X3, bandSpecs: undefined })
+    const host = mount(<SetupChip set={{ bands: ['w', 'k'] }} label="Bands for set 1" onOpen={() => {}} />)
+    expect(host.querySelector('.setup-names').textContent).toBe('White + Black')
+    const pills = [...host.querySelectorAll('.setup-pill')]
+    expect(pills.map(p => p.style.getPropertyValue('--band'))).toEqual(['#ffffff', '#000000'])
+    expect(pills.every(p => p.classList.contains('band-ring'))).toBe(true)
+    expect(ring(pills[0])).toEqual(['#ffffff', 'var(--label-2)'])
+    expect(ring(pills[1])).toEqual(['var(--label-2)', '#000000'])
+    // The full names still go to a screen reader.
+    expect(host.querySelector('.chip.setupchip').getAttribute('aria-label')).toBe('Bands for set 1: X3 White + X3 Black')
+  })
+
+  it('says how many bands when even the short names do not fit', () => {
+    activeWith([{ w: 0, r: 10 }], { bands: X3, bandSpecs: undefined })
+    const host = mount(<SetupChip set={{ bands: ['w', 'k', 'o'], rig: { n: { k: 2 } } }} onOpen={() => {}} />)
+    expect(host.querySelector('.setup-names').textContent).toBe('4 bands')
+  })
+
+  it('the sheet\'s swatches and the band chips carry the same rings', () => {
+    activeWith([{ w: 0, r: 10, bands: ['k'] }], { bands: X3, bandSpecs: undefined })
+    const sheet = openSheet()
+    const sw = tile(sheet, 'X3 Black').querySelector('.setup-swatch')
+    expect(sw.classList.contains('band-ring')).toBe(true)
+    expect(ring(sw)).toEqual(['var(--label-2)', '#000000'])
+    const chips = mount(<BandChips value={['k']} onToggle={() => {}} />)
+    const black = [...chips.querySelectorAll('.chip.band')].find(b => b.textContent === 'X3 Black')
+    expect(black.classList.contains('on-band')).toBe(true)
+    expect(ring(black)).toEqual(['var(--label-2)', '#000000'])
+  })
+
+  it('every band outline in the CSS is drawn with the ring, not the raw colour', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8')
+    for (const sel of ['.chip.band.on-band', '.setup-pill', '.setup-swatch', '.setup-tile.on .setup-swatch']) {
+      const rule = css.match(new RegExp(sel.replace(/[.]/g, '\\.') + '\\{([^}]*)\\}'))?.[1] || ''
+      expect(rule, sel).toMatch(/box-shadow:[^;]*var\(--band-ring\)/)
+    }
+  })
+})
+
+describe('apply and doubling guards (review)', () => {
+  it('a warm-up has no Apply to the remaining sets', () => {
+    activeWith([{ w: 0, r: 5, phase: 'warmup', bands: ['r'] }, { w: 0, r: 10, bands: ['k'] }])
+    const host = openSheet(0)
+    expect(button(host, 'Apply to the remaining sets')).toBeUndefined()
+    expect(button(host, 'Done')).toBeTruthy()
+  })
+
+  it('a set without bands cannot apply, nor be doubled', () => {
+    activeWith([{ w: 0, r: 10 }, { w: 0, r: 10, bands: ['k'], rig: { dbl: true } }])
+    const host = openSheet(0)
+    expect(button(host, 'Apply to the remaining sets').disabled).toBe(true)
+    expect(host.querySelector('.setup-dbl-field').disabled).toBe(true)
+    tap(host, 'Red')
+    expect(host.querySelector('.setup-dbl-field').disabled).toBe(false)
+    act(() => button(host, 'Doubled').click())
+    expect(liveSets()[0].rig).toEqual({ dbl: true })
+    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
+    expect(liveSets()[1]).toEqual({ w: 0, r: 10, bands: ['k'], rig: { dbl: true } })
   })
 })

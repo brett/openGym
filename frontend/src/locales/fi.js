@@ -6105,4 +6105,6 @@ export default {
   "Doubled": "Tuplattu",
   "Apply to the remaining sets": "Käytä jäljellä oleviin sarjoihin",
   "doubled": "tuplattu",
+  "{0} band": "{0} kuminauha",
+  "{0} bands": "{0} kuminauhaa",
 }

@@ -47,6 +47,35 @@ export function bandColourName(color) {
   const hue = hueNames()[col]
   return row === 0 ? t('Light {0}', hue) : row === 2 ? t('Dark {0}', hue) : hue
 }
+// A band's colour as a ring or an outline (a picked chip, a swatch, a setup pill) vanishes where it
+// matches what it sits on: black on the dark theme's cards, white on the light theme's. Below this
+// contrast with the card the ring is drawn in the secondary label colour instead.
+export const BAND_RING_MIN_CONTRAST = 1.5
+const SURFACE = { d: '#1c1c1e', l: '#ffffff' }
+const luminance = hex => {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+}
+/** WCAG contrast ratio of two #rrggbb colours. */
+export function contrastRatio(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m)
+  return (x + 0.05) / (y + 0.05)
+}
+/**
+ * The colour to draw a band's ring in, per theme: `{ d, l }` for dark and light, the band's own
+ * colour, or `var(--label-2)` where that would not stand out from the card.
+ */
+export function bandRing(color) {
+  const c = okColor(color) ? color.toLowerCase() : BAND_COLORS[0]
+  const pick = bg => (contrastRatio(c, bg) < BAND_RING_MIN_CONTRAST ? 'var(--label-2)' : c)
+  return { d: pick(SURFACE.d), l: pick(SURFACE.l) }
+}
+/** The style for an element of class `band-ring` (index.css): its --band and both theme rings. */
+export function bandRingStyle(color) {
+  const r = bandRing(color)
+  return { '--band': color, '--band-ring-d': r.d, '--band-ring-l': r.l }
+}
+
 /** Whether `color` is one of the palette's swatches (else it came from the colour input). */
 export const inBandPalette = color => BAND_PALETTE.some(row => row.includes(String(color || '').toLowerCase()))
 
@@ -127,6 +156,12 @@ export function toggleSetBand(set, id) {
     const rig = { ...out.rig }
     if (Object.keys(n).length) rig.n = n
     else delete rig.n
+    if (Object.keys(rig).length) out.rig = rig
+    else delete out.rig
+  }
+  // Doubling is of the bands: the last one unpicked takes it with it.
+  if (!next.length && isMap(out.rig) && 'dbl' in out.rig) {
+    const { dbl: _gone, ...rig } = out.rig
     if (Object.keys(rig).length) out.rig = rig
     else delete out.rig
   }

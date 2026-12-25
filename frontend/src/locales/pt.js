@@ -6198,4 +6198,6 @@ export default {
   "Doubled": "Dobrada",
   "Apply to the remaining sets": "Aplicar às séries restantes",
   "doubled": "dobrada",
+  "{0} band": "{0} banda",
+  "{0} bands": "{0} bandas",
 }

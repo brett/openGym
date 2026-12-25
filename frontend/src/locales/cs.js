@@ -6164,4 +6164,6 @@ export default {
   "Doubled": "Dvojitě",
   "Apply to the remaining sets": "Použít na zbývající série",
   "doubled": "dvojitě",
+  "{0} band": "{0} guma",
+  "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gumy", "other": "{0} gum"},
 }

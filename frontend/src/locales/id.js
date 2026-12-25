@@ -6163,4 +6163,6 @@ export default {
   "Doubled": "Ganda",
   "Apply to the remaining sets": "Terapkan ke set yang tersisa",
   "doubled": "ganda",
+  "{0} band": "{0} band",
+  "{0} bands": "{0} band",
 };

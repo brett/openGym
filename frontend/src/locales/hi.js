@@ -6198,4 +6198,6 @@ export default {
   "Doubled": "डबल",
   "Apply to the remaining sets": "बाकी सेटों पर लागू करें",
   "doubled": "डबल",
+  "{0} band": "{0} बैंड",
+  "{0} bands": "{0} बैंड",
 }

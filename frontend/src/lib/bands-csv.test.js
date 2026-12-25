@@ -114,6 +114,13 @@ describe('bands in the CSV', () => {
       expect(big.workouts[0].entries[0].sets[0].rig).toEqual({ n: { r: 4 }, dbl: true })
     })
 
+    it('writes no doubled for a set without bands (review)', () => {
+      const lone = JSON.parse(JSON.stringify(setup))
+      lone.workouts[0].entries[0].sets = [{ w: 0, r: 10, rig: { dbl: true }, done: true }]
+      const rows = parseCSV(workoutsCSV(lone).replace(/^\uFEFF/, ''))
+      expect(rows[1][rows[0].indexOf('doubled')]).toBe('')
+    })
+
     it('keeps the setup on a rebuilt per-side set', () => {
       const sided = { unit: 'kg', bands: G, workouts: [{ id: 'w4', d: '2026-11-04', start: 0, end: 0, name: 'Arms', entries: [{
         id: '0294', target: { mode: 'reps', side: true },

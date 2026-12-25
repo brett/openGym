@@ -6198,4 +6198,6 @@ export default {
   "Doubled": "Çift",
   "Apply to the remaining sets": "Kalan setlere uygula",
   "doubled": "çift",
+  "{0} band": "{0} bant",
+  "{0} bands": "{0} bant",
 }

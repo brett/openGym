@@ -6130,4 +6130,6 @@ export default {
   "Doubled": "ダブル",
   "Apply to the remaining sets": "残りのセットにも適用",
   "doubled": "ダブル",
+  "{0} band": "バンド{0}本",
+  "{0} bands": "バンド{0}本",
 }

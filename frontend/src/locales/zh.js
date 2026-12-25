@@ -6198,4 +6198,6 @@ export default {
   "Doubled": "双股",
   "Apply to the remaining sets": "应用到剩余各组",
   "doubled": "双股",
+  "{0} band": "{0} 根弹力带",
+  "{0} bands": "{0} 根弹力带",
 }

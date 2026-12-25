@@ -6201,4 +6201,6 @@ export default {
   "Doubled": "Duplázva",
   "Apply to the remaining sets": "Alkalmazás a hátralévő sorozatokra",
   "doubled": "duplázva",
+  "{0} band": "{0} gumi",
+  "{0} bands": "{0} gumi",
 }

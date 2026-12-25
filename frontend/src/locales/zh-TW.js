@@ -6191,4 +6191,6 @@ export default {
   "Doubled": "雙股",
   "Apply to the remaining sets": "套用到剩下的組",
   "doubled": "雙股",
+  "{0} band": "{0} 條彈力帶",
+  "{0} bands": "{0} 條彈力帶",
 }

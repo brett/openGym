@@ -6202,4 +6202,6 @@ export default {
   "Doubled": "Вдвое",
   "Apply to the remaining sets": "Применить к оставшимся подходам",
   "doubled": "вдвое",
+  "{0} band": "{0} резинка",
+  "{0} bands": {"one": "{0} резинка", "few": "{0} резинки", "many": "{0} резинок", "other": "{0} резинки"},
 }

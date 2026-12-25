@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand,
-  withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, setupText, countsFromNames,
+  withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, setupText, countsFromNames, shortBandNames,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from './band-setup.ts'
-import { toggleSetBand, setBandsOf } from './bands.js'
+import { toggleSetBand, setBandsOf, bandRing, bandRingStyle, contrastRatio } from './bands.js'
 
 const LIST = [
   { id: 'y', name: 'Yellow', color: '#f2c94c' },
@@ -112,13 +112,19 @@ describe('copying a setup to the remaining sets', () => {
     expect(out[3].rig).not.toBe(out[1].rig)
   })
 
-  it('a setup with no bands clears the followers', () => {
+  it('a set without bands copies to nothing, so the sets below keep theirs (review)', () => {
     const s = sets()
-    s[1] = { w: 0, r: 10, done: false }
-    const out = applySetupToRemaining(s, 1)
-    expect(out[3]).toEqual({ w: 0, r: 10, done: false, note: 'grip' })
-    expect(out[5]).toEqual({ w: 0, r: 10, done: false })
+    s[1] = { w: 0, r: 10, done: false, rig: { dbl: true } }
+    expect(remainingSetIndexes(s, 1)).toEqual([])
+    expect(applySetupToRemaining(s, 1)).toEqual(s)
     expect(withSetupOf({ r: 1, bands: ['k'] }, { bands: ['r'] })).toEqual({ r: 1, bands: ['r'] })
+  })
+
+  it('a warm-up\'s setup is never copied onto the work sets (review)', () => {
+    const s = sets()
+    s[0] = { ...s[0], bands: ['k'] }
+    expect(remainingSetIndexes(s, 0)).toEqual([])
+    expect(applySetupToRemaining(s, 0)).toEqual(s)
   })
 })
 
@@ -155,5 +161,44 @@ describe('a setup in words and from names', () => {
     const s = withBandCounts({ r: 8 }, countsFromNames(['Red', 'Red', 'Yellow'], LIST).counts)
     expect(s).toEqual({ r: 8, bands: ['r', 'y'], rig: { n: { r: 2 } } })
     expect(setBandsOf(s)).toEqual(['r', 'y'])
+  })
+})
+
+describe('doubling needs bands (review)', () => {
+  it('is not doubled without bands, cannot be doubled, and the last band unpicked takes dbl along', () => {
+    expect(isDoubled({ rig: { dbl: true } })).toBe(false)
+    expect(withDoubled({ r: 5 }, true)).toEqual({ r: 5 })
+    expect(removeSetBand({ r: 5, bands: ['r'], rig: { dbl: true, bar: 'x' } }, 'r')).toEqual({ r: 5, rig: { bar: 'x' } })
+    expect(removeSetBand({ r: 5, bands: ['r'], rig: { dbl: true } }, 'r')).toEqual({ r: 5 })
+    expect(toggleSetBand({ r: 5, bands: ['r'], rig: { dbl: true } }, 'r')).toEqual({ r: 5 })
+    expect(toggleSetBand({ bands: ['r', 'y'], rig: { dbl: true } }, 'r')).toEqual({ bands: ['y'], rig: { dbl: true } })
+  })
+})
+
+describe('short band names for the chip (review)', () => {
+  const X3 = [{ id: 'w', name: 'X3 White' }, { id: 'k', name: 'X3 Black' }, { id: 'h', name: 'Hv Green 38"' }, { id: 'o', name: 'Orange 41 in' }, { id: 's', name: 'Solo' }]
+  it('drops a prefix every band of the set shares, and a trailing loop size', () => {
+    expect(shortBandNames(['w', 'k'], X3)).toEqual(['White', 'Black'])
+    expect(shortBandNames(['h', 'o'], X3)).toEqual(['Hv Green', 'Orange'])
+    expect(shortBandNames(['w', 's'], X3)).toEqual(['X3 White', 'Solo'])
+  })
+  it('drops the kit\'s name in front, even for one band', () => {
+    expect(shortBandNames(['w'], X3, { bandSpecs: { w: { kit: 'x3' } } })).toEqual(['White'])
+    expect(shortBandNames(['w', 's'], X3, { bandSpecs: { w: { kit: 'X3' } } })).toEqual(['White', 'Solo'])
+  })
+  it('never leaves a name empty', () => {
+    expect(shortBandNames(['a'], [{ id: 'a', name: '41 in' }])).toEqual(['41 in'])
+    expect(shortBandNames(['a'], [{ id: 'a', name: 'x3' }], { bandSpecs: { a: { kit: 'x3' } } })).toEqual(['x3'])
+  })
+})
+
+describe('a band\'s ring stays visible (review: X3 Black on the dark theme)', () => {
+  it('falls back to the secondary label where the colour is the card\'s own', () => {
+    expect(contrastRatio('#000000', '#1c1c1e')).toBeLessThan(1.5)
+    expect(bandRing('#000000')).toEqual({ d: 'var(--label-2)', l: '#000000' })
+    expect(bandRing('#ffffff')).toEqual({ d: '#ffffff', l: 'var(--label-2)' })
+    expect(bandRing('#333333').d).toBe('var(--label-2)')
+    expect(bandRing('#eb5757')).toEqual({ d: '#eb5757', l: '#eb5757' })
+    expect(bandRingStyle('#000000')).toEqual({ '--band': '#000000', '--band-ring-d': 'var(--label-2)', '--band-ring-l': '#000000' })
   })
 })

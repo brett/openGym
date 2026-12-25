@@ -6208,4 +6208,6 @@ export default {
   "Doubled": "Doppio",
   "Apply to the remaining sets": "Applica alle serie rimanenti",
   "doubled": "doppio",
+  "{0} band": "{0} elastico",
+  "{0} bands": "{0} elastici",
 }

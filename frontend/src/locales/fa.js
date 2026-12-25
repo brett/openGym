@@ -6164,4 +6164,6 @@ export default {
   "Doubled": "دوبل",
   "Apply to the remaining sets": "اعمال روی ست‌های باقی‌مانده",
   "doubled": "دوبل",
+  "{0} band": "{0} کش",
+  "{0} bands": "{0} کش",
 }

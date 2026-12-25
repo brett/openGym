@@ -6,7 +6,7 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t } from '../lib/i18n.js'
 import { fmtNum } from '../lib/format.ts'
-import { bandsOf, cleanBands, starterBands, newBandId, setBandsOf, bandLabel, BAND_COLORS, BAND_PALETTE, inBandPalette, bandColourName, BAND_NAME_MAX, BAND_LEVEL_MAX, MAX_BANDS } from '../lib/bands.js'
+import { bandRingStyle, bandsOf, cleanBands, starterBands, newBandId, setBandsOf, bandLabel, BAND_COLORS, BAND_PALETTE, inBandPalette, bandColourName, BAND_NAME_MAX, BAND_LEVEL_MAX, MAX_BANDS } from '../lib/bands.js'
 import { Button, TextField, NumberField } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { useListReorder, moved } from '../lib/use-list-reorder.js'
@@ -29,8 +29,8 @@ export function BandChips({ value, onToggle, className = '', label }) {
   }
   return <div className={'bandchips ' + className} role="group" aria-label={label || t('Bands')}>
     {bands.map(b => (
-      <button key={b.id} type="button" className={'chip band nocap' + (picked.has(b.id) ? ' on-band' : '')}
-        style={{ '--band': b.color }} aria-pressed={picked.has(b.id)} onClick={() => onToggle(b.id)}>
+      <button key={b.id} type="button" className={'chip band nocap band-ring' + (picked.has(b.id) ? ' on-band' : '')}
+        style={bandRingStyle(b.color)} aria-pressed={picked.has(b.id)} onClick={() => onToggle(b.id)}>
         <span className="banddot" aria-hidden="true" />{b.name}{b.level && <span className="band-lvl">{b.level}</span>}
       </button>
     ))}

@@ -32,8 +32,8 @@ const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 /** The set's rig as stored, or null without one. */
 export const rigOf = (set: unknown): SetRig | null => (isMap(set) && isMap(set.rig) ? set.rig as SetRig : null)
 
-/** Whether the set's bands are doubled. */
-export const isDoubled = (set: unknown): boolean => rigOf(set)?.dbl === true
+/** Whether the set's bands are doubled. A `dbl` left on a set without bands means nothing. */
+export const isDoubled = (set: unknown): boolean => rigOf(set)?.dbl === true && setBandsOf(set).length > 0
 
 /**
  * Each band of the set with how many of it, in the order picked. A count out of 2..4 reads as one;
@@ -81,6 +81,8 @@ export function withBandCounts<T extends SetRow>(set: T, counts: BandCount[]): T
   for (const id of Object.keys(n)) if (!clean.includes(id)) delete n[id]
   if (Object.keys(n).length) rig.n = n
   else delete rig.n
+  // Doubling is of the bands: the last one unpicked takes it with it.
+  if (!clean.length) delete rig.dbl
   return withRig(out, rig) as T
 }
 
@@ -113,8 +115,9 @@ export function removeSetBand<T extends SetRow>(set: T, id: string): T {
   return withBandCounts(set, counts.flatMap(b => (b.id !== id ? [b] : b.count > 1 ? [{ id, count: b.count - 1 }] : [])))
 }
 
-/** The set singled or doubled; singled takes the key away. */
+/** The set singled or doubled; singled takes the key away. A set without bands cannot be doubled. */
 export function withDoubled<T extends SetRow>(set: T, on: boolean): T {
+  if (on && !setBandsOf(set).length) return set
   const out: SetRow = { ...(isMap(set) ? set : {}) }
   const rig: SetRig = { ...(rigOf(set) || {}) }
   if (on) rig.dbl = true
@@ -142,11 +145,13 @@ const open = (s: SetRow | null | undefined): boolean => !!s && !s.done && !s.sid
 
 /**
  * The rows after row `i` that "Apply to the remaining sets" changes: later work sets not done
- * yet. Warm-ups keep their own bands.
+ * yet. Warm-ups keep their own bands, and a warm-up's setup or a set without bands is copied to
+ * nothing (none), so the button never overwrites the work sets or clears their bands.
  */
 export function remainingSetIndexes(sets: SetRow[] | null | undefined, i: number): number[] {
   const list = Array.isArray(sets) ? sets : []
   const out: number[] = []
+  if (!list[i] || isWarmupRow(list[i]) || !setBandsOf(list[i]).length) return out
   for (let j = i + 1; j < list.length; j++) if (open(list[j]) && !isWarmupRow(list[j])) out.push(j)
   return out
 }
@@ -173,6 +178,30 @@ export function bandKits(S: { bandSpecs?: unknown } | null | undefined, bands: B
     if (k && !out.includes(k)) out.push(k)
   }
   return out
+}
+
+// A trailing loop size, as kits name their bands ("X3 Black 41 in", "Hv Green 38\"").
+const SIZE_TAIL = /\s*\d+(?:[.,]\d+)?\s*(?:in(?:ch(?:es)?)?|"|″|”|cm)\.?$/i
+
+/**
+ * The bands' names short enough for the setup chip: the kit's name in front ("X3 White" in kit
+ * "x3"), and a loop size at the end, taken off. Without kits, a first word every band of the set
+ * shares ("X3 White + X3 Black") goes too. A name that would be left empty stays whole.
+ */
+export function shortBandNames(ids: string[], list: Band[], S?: { bandSpecs?: unknown } | null): string[] {
+  const m = new Map(list.map(b => [b.id, b]))
+  const full = ids.map(id => m.get(id)?.name || t('band'))
+  const keep = (orig: string, next: string) => (next.trim() ? next.trim() : orig)
+  let out = full.map((name, k) => {
+    const kit = bandKitOf(S, ids[k] || '').toLowerCase()
+    return kit && name.toLowerCase().startsWith(kit + ' ') ? keep(name, name.slice(kit.length)) : name
+  })
+  const word = (x: string): string => x.split(/\s+/)[0] || ''
+  const lead = word(out[0] || '').toLowerCase()
+  if (out.length > 1 && out.every(x => x.split(/\s+/).length > 1 && word(x).toLowerCase() === lead)) {
+    out = out.map(x => keep(x, x.slice(word(x).length)))
+  }
+  return out.map(x => keep(x, x.replace(SIZE_TAIL, '')))
 }
 
 /**

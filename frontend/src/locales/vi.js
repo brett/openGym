@@ -6164,4 +6164,6 @@ export default {
   "Doubled": "Gập đôi",
   "Apply to the remaining sets": "Áp dụng cho các hiệp còn lại",
   "doubled": "gập đôi",
+  "{0} band": "{0} dây",
+  "{0} bands": "{0} dây",
 };
