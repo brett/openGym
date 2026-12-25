@@ -257,8 +257,8 @@ export default function FocusView({
       <div className="focus-extras">
         {sideDrops.map((drop, index) => <div className="focus-extra" key={`drop-${index}`}>
           <span>{t('Drop {0}', index + 1)}</span>
-          <Stepper label={t('Load')} ariaLabel="load" value={drop.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly || sideSet.done}
-            onChange={value => onMutateSet(setIdx, row => setSideDropAt(row, side, index, { w: value }))} />
+          {!hideLoad && <Stepper label={bandExtra ? t('Extra ({0})', S.unit) : t('Load')} ariaLabel="load" value={drop.w || 0} step={loadStep} onStep={stepLoad} disabled={readOnly || sideSet.done}
+            onChange={value => onMutateSet(setIdx, row => setSideDropAt(row, side, index, { w: value }))} />}
           <Stepper label={t('Reps')} ariaLabel="reps" value={drop.r || 0} step={1} decimal={false} disabled={readOnly || sideSet.done}
             onChange={value => onMutateSet(setIdx, row => setSideDropAt(row, side, index, { r: value }))} />
         </div>)}

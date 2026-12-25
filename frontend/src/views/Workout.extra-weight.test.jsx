@@ -39,7 +39,8 @@ const plus = () => [...container.querySelectorAll('button')].find(b => b.textCon
 const zeros = () => [{ w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }]
 const pluses = () => [...container.querySelectorAll('button')].filter(b => b.textContent.includes('+ Extra weight'))
 const heads = () => [...container.querySelectorAll('.sethead')].map(h => h.querySelector('.w-sp')?.textContent ?? null)
-// The same band exercise twice, told apart by occurrence, as a routine with it twice has them.
+// The same band exercise twice, told apart by occurrenceId. Production entries carry none today, so
+// two copies of one exercise share a reveal state (as curKey does); this tests the keying itself.
 const bandEntry = (occurrenceId, extra = {}) => ({ id: BAND_ROW, occurrenceId, target: { mode: 'reps', sets: 2, reps: 10 }, sets: zeros(), ...extra })
 const setActive = fn => act(() => useStore.setState(st => { const S = clone(st.S); fn(S.active); return { S } }))
 const dropRow = w => ({ w: 0, r: 10, done: false, type: 'dropset', drops: [{ w, r: 6 }] })
@@ -159,6 +160,17 @@ describe('extra weight on a band exercise, drop rows', () => {
     expect(dropLoad()).toBe(null)
     act(() => plus().click())
     expect(dropLoad()).toBeTruthy()
+    expect(container.querySelector('.focus-extra').textContent).toContain('Extra (kg)')
+  })
+
+  it('Focus: a left/right drop has no load stepper while folded, and an Extra one once shown', () => {
+    const sideDropLoad = () => container.querySelector('.focus-extra input[aria-label="load"]')
+    const side = { w: 0, r: 5, done: false, drops: [{ w: 0, r: 3 }] }
+    mount(BAND_ROW, [{ w: 0, r: 10, done: false, type: 'dropset', sides: { L: { ...side }, R: { ...side } } }], 'focus')
+    expect(container.querySelector('.focus-extra')).toBeTruthy()
+    expect(sideDropLoad()).toBe(null)
+    act(() => plus().click())
+    expect(sideDropLoad()).toBeTruthy()
     expect(container.querySelector('.focus-extra').textContent).toContain('Extra (kg)')
   })
 
