@@ -161,7 +161,8 @@ function BandRangeFields({ band, spec, unit, shown, stored, onSet }) {
   const info = bandRangeInfo(band, spec)
   const own = specRange(spec) ? [spec.lo, spec.hi] : band.kg > 0 ? [band.kg, band.kg] : [null, null]
   const lo = shown(own[0]), hi = shown(own[1])
-  const high = hi != null && hi !== lo ? hi : null
+  // One value or a range is decided by the stored kg, not by the values rounded for display.
+  const high = own[1] != null && own[1] !== own[0] ? hi : null
   // { lo, hi, loT, hiT }: the typed values and which of the two were typed in, null when nothing is.
   const [draft, setDraft] = useState(null)
   const edit = (key, v) => setDraft(d => ({ lo, hi: high, loT: false, hiT: false, ...d, [key]: v, [key + 'T']: true }))

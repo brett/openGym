@@ -287,6 +287,13 @@ describe('the band editor\'s range and kit', () => {
     expect(state().bandSpecs.w).toEqual({ lo: 8, hi: 18.144, mid: 13.072 })
   })
 
+  it('a low and high that round to the same tenth stay a range when only the low is edited', () => {
+    open({ unit: 'kg', bands: [{ id: 'w', name: 'White', color: '#ffffff', kg: 10.03 }], bandSpecs: { w: { lo: 10.01, hi: 10.04, mid: 10.025 } } })
+    keys(field('Low'), '9')
+    leave(field('Low'))
+    expect(state().bandSpecs.w).toMatchObject({ lo: 9, hi: 10.04 })
+  })
+
   // Review P3-4: the editor's own row is where you check what you typed.
   it('the row shows a tenth when the range is not whole', () => {
     open({ unit: 'kg', bands: [{ id: 'r', name: 'Red', color: '#eb5757', kg: 7.5 }] })
