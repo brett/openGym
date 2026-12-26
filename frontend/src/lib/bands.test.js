@@ -37,6 +37,11 @@ describe('bands on a set', () => {
     expect(s).toEqual({ w: 0, r: 15, done: false })
   })
 
+  it('picking a band drops a count an older app left behind, and an empty rig with it', () => {
+    expect(toggleSetBand({ r: 15, rig: { n: { r: 3 } } }, 'r')).toEqual({ r: 15, bands: ['r'] })
+    expect(toggleSetBand({ rig: { n: { r: 3, y: 2 }, dbl: true } }, 'r')).toEqual({ bands: ['r'], rig: { n: { y: 2 }, dbl: true } })
+  })
+
   it('never holds more than a few at once, nor junk', () => {
     let s = {}
     for (const id of ['a', 'b', 'c', 'd', 'e']) s = toggleSetBand(s, id)

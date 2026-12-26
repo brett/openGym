@@ -153,8 +153,9 @@ export function toggleSetBand(set, id) {
   const out = { ...(isMap(set) ? set : {}) }
   if (next.length) out.bands = next
   else delete out.bands
-  // An unpicked band's count (lib/band-setup.ts rig.n) goes with it; the rest of the rig stays.
-  if (!next.includes(id) && isMap(out.rig) && isMap(out.rig.n) && Object.hasOwn(out.rig.n, id)) {
+  // A band is in a set once: an unpicked band's count (lib/band-setup.ts rig.n) goes with it, and a
+  // count an older app left behind is dropped when the band is picked again. The rest of the rig stays.
+  if (isMap(out.rig) && isMap(out.rig.n) && Object.hasOwn(out.rig.n, id)) {
     const { [id]: _gone, ...n } = out.rig.n
     const rig = { ...out.rig }
     if (Object.keys(n).length) rig.n = n
