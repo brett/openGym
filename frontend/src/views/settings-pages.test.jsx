@@ -454,7 +454,7 @@ describe('the pages', () => {
   it('every old row has a home: the Workout page holds the warm-ups, rest, logging and the before/during rows', () => {
     mount('workout')
     expect([...host.querySelectorAll('.sect-t')].map(e => e.textContent)).toEqual(['Warm-ups', 'Rest', 'Logging', 'Before and during'])
-    expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Partial reps', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp', 'Layout',
+    expect(titles()).toEqual(['Automatic warm-ups', 'Rest timer', 'Rest between warm-ups', 'Rest before the next exercise', 'Rest-pause rest', 'Effort per set', 'Partial reps', 'Copy a set’s setup to the sets below', 'Shown under each exercise', 'Compare sets with last time', 'Record trophies', 'Cheer on a record', 'How close to a record', 'New exercises start with', 'Your warm-up ramp', 'Layout',
       'Collapse completed exercises', 'Skip completed exercises', 'Next exercise when the rest ends', 'Start button', 'Preview before starting', 'Weigh in before workouts', 'Daily check-in', 'Keep screen awake', 'Exercise animations', 'Live widget', 'Fine-tuning'])
     // QA 10-05: the "screen stays on" line is the awake row's own subtitle, not a section footer
     // that read as if it explained the animations above it.
@@ -768,5 +768,20 @@ describe('the equipment page with two gyms', () => {
     expect(mocks.S.equipProfiles[0].plates).toEqual(homePlates)
     expect(mocks.toast).toHaveBeenCalledWith('Using Big gym equipment')
     act(() => r.unmount()); h.remove()
+  })
+})
+
+// Band setups PR 4: copy-down is a plain switch on the Workout page, on until switched off.
+describe('Copy a set’s setup to the sets below', () => {
+  const sw = () => rowTitled('Copy a set’s setup to the sets below').querySelector('[role="switch"]')
+  it('is on for a profile that never chose, and the switch writes setupCopyDown', () => {
+    mount('workout')
+    expect(sw().getAttribute('aria-checked')).toBe('true')
+    act(() => sw().click())
+    expect(mocks.S.setupCopyDown).toBe(false)
+    mount('workout')
+    expect(sw().getAttribute('aria-checked')).toBe('false')
+    act(() => sw().click())
+    expect(mocks.S.setupCopyDown).toBe(true)
   })
 })

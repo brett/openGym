@@ -180,6 +180,21 @@ describe('bandSpecs edited on two devices', () => {
   })
 })
 
+// Band setups PR 4: S.setupCopyDown is a plain setting, stamped whole on both sides (not in
+// OWN_MERGE, PER_KEY or STAMPED_MAPS).
+describe('setupCopyDown is a plain stamped setting', () => {
+  it('the device stamps it, as the server does for a writer that does not stamp', () => {
+    const T = 1_800_000_000_000
+    const prev = { _ts: T, unit: 'kg', workouts: [], routines: [] }
+    const next = { ...clone(prev), setupCopyDown: false }
+    stampEdits(prev, next, T + 10)
+    expect(next.edited).toEqual({ setupCopyDown: T + 10 })
+    const sent = { ...clone(prev), setupCopyDown: false }
+    S.stampPut(clone(prev), sent, { overRead: true, now: T + 10 })
+    expect(sent.edited.setupCopyDown).toBeGreaterThanOrEqual(T + 10)
+  })
+})
+
 describe('the write ids are no setting', () => {
   it('neither a change nor a restored backup stamps them', () => {
     const prev = { _ts: 1, _wid: 'a', _wids: ['x'], restSec: 90 }

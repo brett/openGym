@@ -79,6 +79,22 @@ describe('Focus workout view', () => {
     expect(container.querySelector('.focus-bands .chip.setupchip').getAttribute('aria-label')).toBe('Bands for set 1: Red')
   })
 
+  // Band setups PR 4: the same sheet, so a band picked in Focus copies down too.
+  it('copies a band picked in Focus to the later sets that had the same setup', () => {
+    mount({ id: SQUAT, target: { sets: 2, reps: 10 }, sets: [{ w: 0, r: 10, done: false }, { w: 0, r: 10, done: false }] }, {
+      bands: [{ id: 'b-red', name: 'Red', color: '#eb5757' }], bandEx: { [SQUAT]: true },
+    })
+    act(() => container.querySelector('.focus-bands button').click())
+    const sheet = useUI.getState().sheets.at(-1)
+    sheetContainer = document.createElement('div')
+    document.body.appendChild(sheetContainer)
+    sheetRoot = createRoot(sheetContainer)
+    act(() => sheetRoot.render(sheet.render(() => useUI.getState().closeSheet(sheet.id))))
+    expect(sheetContainer.querySelector('.setup-follow').textContent).toBe('Also set 2')
+    act(() => [...sheetContainer.querySelectorAll('.setup-tile-main')].find(b => b.textContent.includes('Red')).click())
+    expect(useStore.getState().S.active.entries[0].sets.map(s => s.bands)).toEqual([['b-red'], ['b-red']])
+  })
+
   // FocusView.css spaces the steppers and greys a finished set's numbers through .focus-set,
   // which the set's wrapper had lost: the label sat closer to the stepper above it than to its own.
   it('gives the set its focus-set class, with complete once it is done', () => {

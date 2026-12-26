@@ -8,13 +8,14 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
-import { t, tn } from '../lib/i18n.js'
+import { t, tn, dateLocale } from '../lib/i18n.js'
 import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, setBandRange, bandRangeText } from '../lib/bands.js'
 import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
   remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
+  withCopyDown, setupFollowers, copyDownOn, setNumberOf,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -107,15 +108,28 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     return (mine && kits.find(k => sameKit(k, mine))) || 'all'
   })
   const [refused, setRefused] = useState(false)
+  // One edit is one store update: the row, and with copy-down on (Settings, S.setupCopyDown; band
+  // setups PR 4) every later set still to do that had the row's old setup (lib/band-setup.ts
+  // withCopyDown). The sheet is Workout's and Focus's alike, so both copy down.
   const mutate = fn => update(s => {
-    const row = s.active?.entries?.[entryIdx]?.sets?.[setIdx]
-    if (row) s.active.entries[entryIdx].sets[setIdx] = fn(row)
+    const e = s.active?.entries?.[entryIdx]
+    const row = e?.sets?.[setIdx]
+    if (!row) return
+    const next = fn(row)
+    e.sets = copyDownOn(s) ? withCopyDown(e.sets, setIdx, next) : e.sets.map((x, j) => (j === setIdx ? next : x))
   }, true)
   if (!set) return <><h3>{title}</h3><Button variant="primary" onClick={close}>{t('Done')}</Button></>
   const counts = setBandCounts(set)
   const isPicked = id => counts.some(c => c.id === id)
   const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => sameKit(bandKitOf(S, b.id), tab))
   const rest = remainingSetIndexes(sets, setIdx)
+  // The sets the next change goes to as well (copy-down): "Also sets 3 and 5", numbered as the list
+  // numbers them. Shown from a set without bands too: its first band goes to the empty sets below.
+  const follow = copyDownOn(S) ? setupFollowers(sets, setIdx) : []
+  const followText = follow.length
+    ? tn('Also set {1}', 'Also sets {1}', follow.length,
+      new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(follow.map(j => fmtNum(setNumberOf(sets, j)))))
+    : ''
   const tapBand = id => {
     if (!canAddBand(set, id)) { setRefused(true); return }
     setRefused(false)
@@ -172,6 +186,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
       <Segmented className="setup-dbl-switch" value={isDoubled(set) ? 'dbl' : 'single'} onChange={v => mutate(row => withDoubled(row, v === 'dbl'))}
         options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
     </fieldset>
+    {followText && <div className="muted small setup-follow" role="status">{followText}</div>}
     <div className="setup-actions">
       {/* A warm-up's bands are its own: never copied onto the work sets. Without bands there is
           nothing to copy, and copying would clear the sets below. */}

@@ -666,6 +666,12 @@ export default function Settings({ page = null, find = null, via = null, entryKe
             options={[{ value: 'off', label: t('Off') }, { value: 'fold', label: t('Fold') }, { value: 'open', label: t('Keep open') }]}
             value={partialsMode} onChange={v => update(s => { s.partials = v })} />
         </Row>
+        {/* Copy-down (band setups PR 4, lib/band-setup.ts withCopyDown): a change in a set's band
+            sheet goes to the later sets still to do that had the same setup. On unless switched off. */}
+        <Row icon="copy" iconTint="var(--teal)" title={t('Copy a set’s setup to the sets below')}
+          subtitle={t('A change to one set’s bands also goes to the later sets still to do that had the same setup.')}>
+          <Switch aria-label={t('Copy a set’s setup to the sets below')} checked={S.setupCopyDown !== false} onChange={v => update(s => { s.setupCopyDown = v })} />
+        </Row>
         {/* The line under each exercise that the rows are held against (#173). Tapping the line in
             a workout switches it too; this is where the choice can be found without knowing that. */}
         <SelectRow icon="history" iconTint="var(--blue)" title={t('Shown under each exercise')}

@@ -440,3 +440,52 @@ describe('the ladder stepper', () => {
     expect(liveSets()[0].bands).toEqual(['o'])
   })
 })
+
+// Band setups PR 4: copy-down. Every change made in the sheet goes to the later sets still to do
+// that had the same setup; rows that differed keep theirs.
+describe('copy-down (band setups PR 4)', () => {
+  const R = b => ({ w: 0, r: 10, bands: b })
+  const follow = host => host.querySelector('.setup-follow')?.textContent ?? null
+  it('a tap goes to the later open sets that had the same setup; a done set and a set that differed keep theirs', () => {
+    activeWith([R(['r']), { ...R(['r']), done: true }, R(['r']), R(['y']), R(['r'])])
+    const host = openSheet(0)
+    expect(follow(host)).toBe('Also sets 3 and 5')
+    tap(host, 'Yellow')
+    expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r'], ['r', 'y'], ['y'], ['r', 'y']])
+    expect(follow(host)).toBe('Also sets 3 and 5')
+  })
+  it('the doubled switch copies down too', () => {
+    activeWith([R(['r']), R(['r'])])
+    const host = openSheet(0)
+    expect(follow(host)).toBe('Also set 2')
+    act(() => button(host, 'Doubled').click())
+    expect(liveSets()).toEqual([{ w: 0, r: 10, bands: ['r'], rig: { dbl: true } }, { w: 0, r: 10, bands: ['r'], rig: { dbl: true } }])
+  })
+  it('from a set without bands, the first band goes to the sets below that had none', () => {
+    activeWith([{ w: 0, r: 10 }, { w: 0, r: 8 }])
+    const host = openSheet(0)
+    expect(follow(host)).toBe('Also set 2')
+    tap(host, 'Red')
+    expect(liveSets()).toEqual([{ w: 0, r: 10, bands: ['r'] }, { w: 0, r: 8, bands: ['r'] }])
+  })
+  it('a warm-up\'s change copies nothing and shows no line', () => {
+    activeWith([{ w: 0, r: 10, phase: 'warmup', warmup: true, bands: ['r'] }, R(['r'])])
+    const host = openSheet(0)
+    expect(follow(host)).toBe(null)
+    tap(host, 'Yellow')
+    expect(liveSets()[1]).toEqual({ w: 0, r: 10, bands: ['r'] })
+  })
+  it('taking off the last band copies nothing', () => {
+    activeWith([R(['r']), R(['r'])])
+    const host = openSheet(0)
+    tap(host, 'Red')
+    expect(liveSets()).toEqual([{ w: 0, r: 10 }, { w: 0, r: 10, bands: ['r'] }])
+  })
+  it('with the setting off nothing follows and there is no line', () => {
+    activeWith([R(['r']), R(['r'])], { setupCopyDown: false })
+    const host = openSheet(0)
+    expect(follow(host)).toBe(null)
+    tap(host, 'Yellow')
+    expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r']])
+  })
+})
