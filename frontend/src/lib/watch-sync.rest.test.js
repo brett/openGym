@@ -232,6 +232,41 @@ describe('a set\'s identity (#1162)', () => {
   })
 })
 
+describe('a set added on the watch keeps the band setup (band setups PR 4)', () => {
+  const mk = (row, extra = {}) => ({ unit: 'kg', workouts: [], routines: [], active: { id: 'w1', entries: [{ id: '0025', sets: [{ ...row, sid: 'a' }], ...extra }] } })
+  const setup = { bands: ['yellow', 'red'], rig: { doubled: true } }
+
+  it('a plain row takes the setup of the row it follows, as copies', () => {
+    const S = mk({ w: 0, r: 8, done: true, ...structuredClone(setup) })
+    expect(addWatchSet(S, { sid: 'n', exId: '0025', entryIdx: 0, after: 'a', r: 9 })).toBe(true)
+    const [src, row] = S.active.entries[0].sets
+    expect(row).toMatchObject({ sid: 'n', r: 9, done: false, bands: ['yellow', 'red'], rig: { doubled: true } })
+    row.bands.push('blue'); row.rig.doubled = false
+    expect(src.bands).toEqual(['yellow', 'red'])
+    expect(src.rig).toEqual({ doubled: true })
+  })
+
+  it('a per-side row takes it too, and a row with no setup gets none', () => {
+    const side = { w: null, r: 8, done: true }
+    const S = mk({ w: null, r: 8, done: true, sides: { L: { ...side }, R: { ...side } }, ...structuredClone(setup) })
+    expect(addWatchSet(S, { sid: 'n', exId: '0025', entryIdx: 0 })).toBe(true)
+    const [src, row] = S.active.entries[0].sets
+    expect(row).toMatchObject({ bands: ['yellow', 'red'], rig: { doubled: true }, done: false })
+    row.bands.push('blue')
+    expect(src.bands).toEqual(['yellow', 'red'])
+    const P = mk({ w: 60, r: 8, done: true })
+    addWatchSet(P, { sid: 'n', exId: '0025', entryIdx: 0 })
+    expect(P.active.entries[0].sets[1]).not.toHaveProperty('bands')
+    expect(P.active.entries[0].sets[1]).not.toHaveProperty('rig')
+  })
+
+  it('a row made after a warm-up is a work row and takes no setup', () => {
+    const S = mk({ w: 0, r: 8, done: true, phase: 'warmup', ...structuredClone(setup) })
+    addWatchSet(S, { sid: 'n', exId: '0025', entryIdx: 0 })
+    expect(S.active.entries[0].sets[1]).not.toHaveProperty('bands')
+  })
+})
+
 describe('the later of two changes of one set', () => {
   it('a done set edited here carries the edit\'s time', () => {
     expect(setStamp({ at: 5 })).toBe(5)

@@ -36,6 +36,7 @@ import { ownSetRest, restSecFor, warmupRestSecFor } from './supersetFlow.js'
 import { pyramidRestFor } from './pyramid.js'
 import { groupRoutines, folderOf, isArchive } from './routine-folders.js'
 import { setBandsOf, bandText } from './bands.js'
+import { withSetupOf } from './band-setup.ts'
 import { isOn } from './modules.js'
 import { MOBILE, nativePlatform } from './mobile.js'
 import { EXIDX, gifSrc, imgSrc, figureOf, isAssisted } from './exercises.ts'
@@ -1630,9 +1631,15 @@ function rowLike (l: LiveSetRow | null | undefined): LiveSetRow {
   if (l.min != null) return { min: l.min, ...(l.speed != null ? { speed: l.speed } : {}), done: false }
   if (isSideSet(l)) {
     const side = (v: SideHalf | null | undefined) => ({ w: v?.w ?? null, r: v?.r ?? null, done: false })
-    return { w: l.w ?? null, r: l.r ?? null, done: false, sides: { L: side(l.sides!.L), R: side(l.sides!.R) } }
+    return keepSetup({ w: l.w ?? null, r: l.r ?? null, done: false, sides: { L: side(l.sides!.L), R: side(l.sides!.R) } }, l)
   }
-  return { w: l.w ?? null, r: l.r ?? null, ...(l.sec != null ? { sec: l.sec } : {}), done: false }
+  return keepSetup({ w: l.w ?? null, r: l.r ?? null, ...(l.sec != null ? { sec: l.sec } : {}), done: false }, l)
+}
+
+// A work row made like `l` keeps its band setup (bands, doubling), copied and never shared (band
+// setups PR 4). The row made is a work row whatever `l` was, so a warm-up's setup is not carried.
+function keepSetup (row: LiveSetRow, l: LiveSetRow): LiveSetRow {
+  return isWarmupRow(l) ? row : withSetupOf(row, l)
 }
 
 /** The row for set `setIdx` of `exId` in saved workout `w`, made with its entry when missing. */
