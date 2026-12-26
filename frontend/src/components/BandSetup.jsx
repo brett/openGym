@@ -127,7 +127,9 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   // numbers them. Shown from a set without bands too: its first band goes to the empty sets below.
   const follow = copyDownOn(S) ? setupFollowers(sets, setIdx) : []
   const followText = follow.length
-    ? tn('Also set {1}', 'Also sets {1}', follow.length,
+    // The form is one set versus several, not the count: the count picks "one" for 21 in Russian,
+    // Ukrainian and Lithuanian. 2 is a plural in every language and the count is not shown ({0}).
+    ? tn('Also set {1}', 'Also sets {1}', follow.length === 1 ? 1 : 2,
       new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(follow.map(j => fmtNum(setNumberOf(sets, j)))))
     : ''
   const tapBand = id => {

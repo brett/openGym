@@ -10,6 +10,8 @@ import { useUI } from '../store/useUI.js'
 import { SetupChip, setupSheet } from './BandSetup.jsx'
 import Workout from '../views/Workout.jsx'
 import { BandChips } from './Bands.jsx'
+import { _setLangState } from '../lib/i18n-core.ts'
+import ru from '../locales/ru.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -487,5 +489,16 @@ describe('copy-down (band setups PR 4)', () => {
     expect(follow(host)).toBe(null)
     tap(host, 'Yellow')
     expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r']])
+  })
+  // The line's form follows one set versus several, not the count: in Russian 21 is "one" ("1, 21, 31").
+  describe('the line\'s plural form (Russian)', () => {
+    afterEach(() => _setLangState('en', {}, null, null))
+    it('21 following sets read as several, one as one', () => {
+      _setLangState('ru', ru, null, null)
+      activeWith(Array.from({ length: 22 }, () => R(['r'])))
+      expect(follow(openSheet(0))).toMatch(/^Также подходы /)
+      activeWith([R(['r']), R(['r'])])
+      expect(follow(openSheet(0))).toBe('Также подход 2')
+    })
   })
 })
