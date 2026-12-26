@@ -121,13 +121,24 @@ describe('copying a setup to the remaining sets', () => {
   it('changes later work sets not done yet, nothing else of them', () => {
     expect(remainingSetIndexes(sets(), 1)).toEqual([3, 5])
     const out = applySetupToRemaining(sets(), 1)
-    expect(out[3]).toEqual({ w: 0, r: 10, done: false, bands: ['r', 'y'], rig: { n: { r: 2 }, dbl: true }, note: 'grip' })
+    expect(out[3]).toEqual({ w: 0, r: 10, done: false, bands: ['r', 'y'], rig: { dbl: true }, note: 'grip' })
     expect(out[5].bands).toEqual(['r', 'y'])
     expect(out[2]).toEqual(sets()[2])
     expect(out[4]).toEqual(sets()[4])
     expect(out[0]).toEqual(sets()[0])
     // Its own copy of the rig: editing one set later never edits another.
     expect(out[3].rig).not.toBe(out[1].rig)
+  })
+
+  it('copies each band once, never an old count, and leaves the source as it was', () => {
+    const src = { bands: ['r', 'y'], rig: { n: { r: 3 }, dbl: true, future: { x: 1 } } }
+    const before = structuredClone(src)
+    const out = withSetupOf({ r: 1 }, src)
+    expect(out).toEqual({ r: 1, bands: ['r', 'y'], rig: { dbl: true, future: { x: 1 } } })
+    expect(out.rig.future).not.toBe(src.rig.future)
+    expect(src).toEqual(before)
+    expect(setBandCounts(out)).toEqual([{ id: 'r', count: 1 }, { id: 'y', count: 1 }])
+    expect(withSetupOf({}, { bands: ['r'], rig: { n: { r: 3 } } })).toEqual({ bands: ['r'] })
   })
 
   it('a set without bands copies to nothing, so the sets below keep theirs (review)', () => {

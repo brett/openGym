@@ -133,8 +133,9 @@ export function withDoubled<T extends SetRow>(set: T, on: boolean): T {
 }
 
 /**
- * `set` with the whole setup of `from`: its bands and its rig as they are (keys a later version
- * added included, since they belong to that setup). Nothing else of `set` changes.
+ * `set` with the setup of `from`: its bands and its rig (keys a later version added included,
+ * since they belong to that setup), except the band counts: a band is in a set once, so the copy
+ * never carries an old `rig.n` above one. `from` is not changed. Nothing else of `set` changes.
  */
 export function withSetupOf<T extends SetRow>(set: T, from: unknown): T {
   const out: SetRow = { ...(isMap(set) ? set : {}) }
@@ -142,7 +143,9 @@ export function withSetupOf<T extends SetRow>(set: T, from: unknown): T {
   if (ids.length) out.bands = ids
   else delete out.bands
   const rig = rigOf(from)
-  if (rig && Object.keys(rig).length) out.rig = structuredClone(rig)
+  const copy: SetRig = rig ? structuredClone(rig) : {}
+  delete copy.n
+  if (Object.keys(copy).length) out.rig = copy
   else delete out.rig
   return out as T
 }
