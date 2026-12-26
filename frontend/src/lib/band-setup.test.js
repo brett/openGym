@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand, tapSetBand,
   withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, sameKit, setupText, countsFromNames, shortBandNames,
+  sameSetup, setupFollowers, withCopyDown, copyDownOn, setNumberOf,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from './band-setup.ts'
 import { toggleSetBand, setBandsOf, bandRing, bandRingStyle, contrastRatio } from './bands.js'
@@ -236,5 +237,67 @@ describe('a band\'s ring stays visible (review: X3 Black on the dark theme)', ()
     expect(bandRing('#333333').d).toBe('var(--label-2)')
     expect(bandRing('#eb5757')).toEqual({ d: '#eb5757', l: '#eb5757' })
     expect(bandRingStyle('#000000')).toEqual({ '--band': '#000000', '--band-ring-d': 'var(--label-2)', '--band-ring-l': '#000000' })
+  })
+})
+
+// Band setups PR 4: copy-down. A change in the band sheet goes to the later open work rows whose
+// setup was the same as the edited row's old one; rows that differed keep theirs.
+describe('copy-down (band setups PR 4)', () => {
+  const R = { w: 0, r: 10, bands: ['r'] }
+  it('the same setup: bands as a set, doubling and other rig keys; counts and weight aside', () => {
+    expect(sameSetup({ bands: ['r', 'y'] }, { bands: ['y', 'r'] })).toBe(true)
+    expect(sameSetup({ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'] })).toBe(true)
+    expect(sameSetup({ w: 20, bands: ['y'] }, { w: 0, bands: ['y'] })).toBe(true)
+    expect(sameSetup({ bands: ['y'], rig: { dbl: true } }, { bands: ['y'] })).toBe(false)
+    expect(sameSetup({ bands: ['y'], rig: { bar: 'cyberbar', plat: 'cp' } }, { bands: ['y'], rig: { plat: 'cp', bar: 'cyberbar' } })).toBe(true)
+    expect(sameSetup({ bands: ['y'], rig: { bar: 'cyberbar' } }, { bands: ['y'] })).toBe(false)
+    expect(sameSetup({ bands: ['y'] }, { bands: ['y', 'r'] })).toBe(false)
+    // No bands either side is one setup; a dbl left on a set without bands means nothing.
+    expect(sameSetup({ w: 0, r: 8 }, { rig: { dbl: true } })).toBe(true)
+  })
+  it('followers change; a row that differed keeps its own, and a matching row after it still follows', () => {
+    const sets = [R, { ...R }, { w: 0, r: 10, bands: ['y'] }, { ...R, r: 8 }]
+    const out = withCopyDown(sets, 0, { ...R, bands: ['g'] })
+    expect(out.map(s => s.bands)).toEqual([['g'], ['g'], ['y'], ['g']])
+    expect(out[3]).toEqual({ w: 0, r: 8, bands: ['g'] })
+  })
+  it('a done row and a row with one side done do not follow', () => {
+    const side = { w: 0, r: 10, bands: ['r'], sides: { L: { w: 0, r: 5, done: true }, R: { w: 0, r: 5, done: false } } }
+    const sets = [R, { ...R, done: true }, side, { ...R }]
+    expect(setupFollowers(sets, 0)).toEqual([3])
+    expect(withCopyDown(sets, 0, { ...R, bands: ['g'] }).map(s => s.bands)).toEqual([['g'], ['r'], ['r'], ['g']])
+  })
+  it('a warm-up source and a source left without bands copy nothing', () => {
+    const warm = { w: 0, r: 10, bands: ['r'], phase: 'warmup', warmup: true }
+    expect(setupFollowers([warm, R], 0)).toEqual([])
+    expect(withCopyDown([warm, R], 0, { ...warm, bands: ['g'] })[1]).toBe(R)
+    expect(withCopyDown([R, { ...R }], 0, { w: 0, r: 10 })).toEqual([{ w: 0, r: 10 }, R])
+  })
+  it('followers get each band once, the doubling and the other rig keys of the new setup', () => {
+    const out = withCopyDown([R, { ...R }], 0, { ...R, bands: ['g'], rig: { n: { g: 3 }, dbl: true, bar: 'x3_bar' } })
+    expect(out[1]).toEqual({ w: 0, r: 10, bands: ['g'], rig: { dbl: true, bar: 'x3_bar' } })
+    // The source is the edit as made: its own count stays until its band is tapped off.
+    expect(out[0].rig.n).toEqual({ g: 3 })
+  })
+  it('a source with a stored count keeps its followers, written one each, on the next edit', () => {
+    const src = { w: 0, r: 10, bands: ['y'], rig: { n: { y: 2 } } }
+    const sets = [src, { w: 0, r: 10, bands: ['y'] }, { w: 0, r: 10, bands: ['y'] }]
+    const out = withCopyDown(sets, 0, withDoubled(src, true))
+    expect(out.slice(1).map(s => s.rig)).toEqual([{ dbl: true }, { dbl: true }])
+  })
+  it('never mutates the rows it was given', () => {
+    const sets = [R, { ...R }]
+    const before = JSON.stringify(sets)
+    withCopyDown(sets, 0, { ...R, bands: ['g'] })
+    expect(JSON.stringify(sets)).toBe(before)
+  })
+  it('is on unless the profile switched it off, and numbers rows as the list shows them', () => {
+    expect(copyDownOn({})).toBe(true)
+    expect(copyDownOn(null)).toBe(true)
+    expect(copyDownOn({ setupCopyDown: true })).toBe(true)
+    expect(copyDownOn({ setupCopyDown: false })).toBe(false)
+    const warm = { w: 0, r: 10, phase: 'warmup', warmup: true }
+    expect(setNumberOf([warm, R, R, R], 3)).toBe(3)
+    expect(setNumberOf([warm, R], 0)).toBe(1)
   })
 })

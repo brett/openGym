@@ -173,6 +173,68 @@ export function applySetupToRemaining(sets: SetRow[], i: number): SetRow[] {
   return sets.map((s, j) => (to.has(j) ? withSetupOf(s, from) : s))
 }
 
+// Copy-down (band setups design PR 4, HarambeFit's "autofill lower sets"): a change made in the band
+// sheet goes to the later work rows still open whose setup was the same as the edited row's old
+// one. No edited flags: rows that differed keep theirs, so last session's per-set differences
+// survive, and a row after a differing one still follows when it matches.
+
+/** A value as one string whatever the order of its keys (an undefined key counts as absent). */
+const stable = (v: unknown): string => {
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'
+  if (isMap(v)) return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
+  return v === undefined ? 'null' : JSON.stringify(v)
+}
+
+/** A setup's rig keys other than the counts and the doubling (gear, from PR 6), as one string. */
+function otherRig(set: unknown): string {
+  const { n: _n, dbl: _d, ...rest } = rigOf(set) || ({} as SetRig)
+  return stable(rest)
+}
+
+/**
+ * Whether two sets have the same setup for copy-down: the same bands as a set (order aside), the
+ * same doubling and the same other rig keys. Counts and added weight do not count, so a source
+ * holding an old 2× keeps the followers that were written one each.
+ */
+export function sameSetup(a: unknown, b: unknown): boolean {
+  const x: string[] = [...setBandsOf(a)].sort()
+  const y: string[] = [...setBandsOf(b)].sort()
+  if (x.length !== y.length || x.some((id, k) => id !== y[k])) return false
+  return isDoubled(a) === isDoubled(b) && otherRig(a) === otherRig(b)
+}
+
+/** Whether copy-down is on: S.setupCopyDown, a plain setting; a profile that never chose reads as on. */
+export const copyDownOn = (S: { setupCopyDown?: unknown } | null | undefined): boolean => S?.setupCopyDown !== false
+
+/**
+ * The rows that follow row `i` when its setup changes from `old` (its setup now, by default): the
+ * later work rows still open whose setup is the same as `old`. None from a warm-up.
+ */
+export function setupFollowers(sets: SetRow[] | null | undefined, i: number, old: unknown = sets?.[i]): number[] {
+  const list = Array.isArray(sets) ? sets : []
+  const out: number[] = []
+  if (!list[i] || isWarmupRow(list[i])) return out
+  for (let j = i + 1; j < list.length; j++) if (open(list[j]) && !isWarmupRow(list[j]) && sameSetup(list[j], old)) out.push(j)
+  return out
+}
+
+/**
+ * `sets` with row `i` replaced by `next`, and `next`'s setup copied (withSetupOf: each band once)
+ * to the rows that had row `i`'s old setup (setupFollowers). A row left without bands copies
+ * nothing, as Apply to the remaining sets refuses an empty source. Never mutates.
+ */
+export function withCopyDown(sets: SetRow[], i: number, next: SetRow): SetRow[] {
+  const out = sets.slice()
+  out[i] = next
+  if (!setBandsOf(next).length) return out
+  const to = new Set(setupFollowers(out, i, sets[i]))
+  return out.map((s, j) => (to.has(j) ? withSetupOf(s, next) : s))
+}
+
+/** The number row `j` shows in the list: warm-ups and work sets each counted from 1. */
+export const setNumberOf = (sets: SetRow[], j: number): number =>
+  sets.slice(0, j + 1).filter(x => isWarmupRow(x) === isWarmupRow(sets[j])).length
+
 /** The kit a band belongs to (bandSpecs[id].kit, band setups PR 1), '' for none. */
 export function bandKitOf(S: { bandSpecs?: unknown } | null | undefined, id: string): string {
   const specs = isMap(S?.bandSpecs) ? S!.bandSpecs as Record<string, unknown> : null
