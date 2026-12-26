@@ -55,6 +55,23 @@ describe('get_workout and preview_session say the setup', () => {
       { bands: [{ name: 'Green', count: 1 }], doubled: false, range: null },
     ])
   })
+  test('preview_session seeds last session\'s whole setup, each band once (band setups PR 4)', () => {
+    const S = base()
+    const wd = new Date(TODAY + 'T12:00:00').getDay()
+    S.routines = [{ id: 'rb', name: 'Bands', ex: [{ id: BAND_ROW, sets: 2, reps: 10, bands: ['g'] }] }]
+    S.week = { [wd]: 'rb' }
+    // Short of the reps (7 and 6 of 10), so the bands do not climb.
+    S.workouts = [{ id: 'w1', d: '2026-12-20', start: 1, end: 2, name: 'Bands', routineIds: ['rb'], entries: [{ id: BAND_ROW, rid: 'rb', target: { mode: 'reps', sets: 2, reps: 10 }, sets: [
+      { w: 0, r: 7, done: true, bands: ['y'], rig: { n: { y: 2 }, dbl: true } },
+      { w: 0, r: 6, done: true, bands: ['r'] },
+    ] }] }]
+    _seedStateForTests(S)
+    const r = byName.preview_session({})
+    expect(r.exercises[0].opening_sets.map(s => s.setup)).toEqual([
+      { bands: [{ name: 'Yellow', count: 1 }], doubled: true, range: { low: 10, high: 10, unit: 'kg' } },
+      { bands: [{ name: 'Red', count: 1 }], doubled: false, range: { low: 10, high: 10, unit: 'kg' } },
+    ])
+  })
 })
 
 // Band setups PR 1: ranges from S.bandSpecs in the setup, in the profile's unit, and a read tool

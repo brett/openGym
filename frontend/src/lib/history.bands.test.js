@@ -50,9 +50,9 @@ describe('the bands a new session starts with', () => {
   })
 })
 
-// Band setups PR 3: the climb goes through the mid-force ladder at the set's own doubling when every
-// band of its setup has a value; else nextBandsUp's list order when no band is counted twice; else
-// no automatic climb.
+// Band setups PR 3, as changed by PR 4: the climb goes through the mid-force ladder at the set's own
+// doubling when every band of its setup has a value; else nextBandsUp's list order on its distinct
+// ids, a counted setup included.
 describe('the band climb through the ladder', () => {
   const top = sets => after(sets.map(x => ({ w: 0, r: 12, done: true, ...x })))
   it('steps to the next midpoint, three bands where the ladder says so', () => {
@@ -68,22 +68,22 @@ describe('the band climb through the ladder', () => {
     const rows = buildSets(top([{ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'], rig: { n: { y: 2 } } }]), cfg())
     expect(rows.map(s => [s.bands, s.rig])).toEqual([[['g'], undefined], [['g'], undefined]])
   })
-  it('falls back to list order for bands without values, and does not climb a counted setup with one', () => {
+  it('falls back to list order for bands without values, a counted setup included, on its distinct ids', () => {
     const NOKG = BANDS.map(({ kg: _k, ...b }) => b)
     const plain = sets => ({ bands: NOKG, workouts: [{ id: 'w1', d: '2026-11-01', entries: [{ id: BAND_EX, sets: sets.map(x => ({ w: 0, r: 12, done: true, ...x })) }] }] })
     expect(buildSets(plain([{ bands: ['y'] }, { bands: ['y'] }]), cfg()).map(s => s.bands)).toEqual([['r'], ['r']])
     const counted = plain([{ bands: ['y'], rig: { n: { y: 2 } } }, { bands: ['y'], rig: { n: { y: 2 } } }])
     const rows = buildSets(counted, cfg({ repsMin: 8, repsMax: 12 }))
-    // Last time's setup, two Yellows, not one: no step down.
-    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['y'], { n: { y: 2 } }], [['y'], { n: { y: 2 } }]])
-    // No climb, so the reps are not started again either: last time's 12.
-    expect(rows.map(s => s.r)).toEqual([12, 12])
+    // Two Yellows climb like one (decision of 2026-12-25): Red, one of it, and the reps start again.
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['r'], undefined], [['r'], undefined]])
+    expect(rows.map(s => s.r)).toEqual([8, 8])
   })
   it('stays doubled at the top of the doubled ladder, and on a set that fell short', () => {
     const topped = buildSets(top([{ bands: ['y', 'r', 'g'], rig: { dbl: true } }, { bands: ['y', 'r', 'g'], rig: { dbl: true } }]), cfg())
     expect(topped.map(s => [s.bands, s.rig])).toEqual([[['y', 'r', 'g'], { dbl: true }], [['y', 'r', 'g'], { dbl: true }]])
     const short = buildSets(after([{ w: 0, r: 9, bands: ['r'], rig: { dbl: true, n: { r: 2 } }, done: true }, { w: 0, r: 12, bands: ['y'], done: true }]), cfg())
-    expect(short.map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true, n: { r: 2 } }], [['y'], undefined]])
+    // No climb: last time's setup, each band once (PR 4), doubling kept.
+    expect(short.map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true }], [['y'], undefined]])
   })
   it('stays put at the top of the ladder', () => {
     expect(buildSets(top([{ bands: ['g', 'r', 'y'] }, { bands: ['g', 'r', 'y'] }]), cfg()).map(s => s.bands)).toEqual([['g', 'r', 'y'], ['g', 'r', 'y']])
@@ -95,6 +95,44 @@ describe('the band climb through the ladder', () => {
     expect(buildSets(S, cfg()).map(s => s.bands)).toEqual([['g'], ['g']])
     const fromGreen = { ...S, workouts: top([{ bands: ['g'] }, { bands: ['g'] }]).workouts }
     expect(buildSets(fromGreen, cfg()).map(s => s.bands)).toEqual([['y'], ['y']])
+  })
+})
+
+// Band setups PR 4: a session starts each work row with last session's whole setup at its index
+// (bands, doubling, any other rig key), each band once.
+describe('whole-setup seeding (band setups PR 4)', () => {
+  it('takes last time\'s setup at each index, each band once, and leaves the reps alone', () => {
+    const S = after([
+      { w: 0, r: 9, bands: ['y'], rig: { n: { y: 2 }, dbl: true, bar: 'cyberbar' }, done: true },
+      { w: 0, r: 8, bands: ['r'], done: true },
+    ])
+    expect(buildSets(S, cfg())).toEqual([
+      { w: 0, r: 9, done: false, bands: ['y'], rig: { dbl: true, bar: 'cyberbar' } },
+      { w: 0, r: 8, done: false, bands: ['r'] },
+    ])
+  })
+  it('does not count warm-ups in the index', () => {
+    const S = after([
+      { w: 0, r: 15, bands: ['y'], phase: 'warmup', warmup: true, done: true },
+      { w: 0, r: 9, bands: ['g'], done: true },
+      { w: 0, r: 8, bands: ['r'], done: true },
+    ])
+    expect(buildSets(S, cfg()).map(s => s.bands)).toEqual([['g'], ['r']])
+  })
+  it('a row at an index whose set had no bands takes the plan\'s, singled', () => {
+    const S = after([{ w: 0, r: 9, bands: ['g'], rig: { dbl: true }, done: true }, { w: 0, r: 8, done: true }])
+    expect(buildSets(S, cfg({ bands: ['y'] })).map(s => [s.bands, s.rig])).toEqual([[['g'], { dbl: true }], [['y'], undefined]])
+  })
+  it('an index past the end of last session takes its last work row', () => {
+    const S = after([{ w: 0, r: 9, bands: ['g'], rig: { dbl: true }, done: true }, { w: 0, r: 8, bands: ['r'], done: true }])
+    expect(buildSets(S, cfg({ sets: 3 })).map(s => [s.bands, s.rig])).toEqual([[['g'], { dbl: true }], [['r'], undefined], [['r'], undefined]])
+  })
+  it('a climb keeps last time\'s other rig keys and its doubling', () => {
+    const S = after([
+      { w: 0, r: 12, bands: ['y'], rig: { dbl: true, bar: 'cyberbar' }, done: true },
+      { w: 0, r: 12, bands: ['y'], rig: { dbl: true, bar: 'cyberbar' }, done: true },
+    ])
+    expect(buildSets(S, cfg()).map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true, bar: 'cyberbar' }], [['r'], { dbl: true, bar: 'cyberbar' }]])
   })
 })
 

@@ -158,9 +158,12 @@ describe('the climb progression takes', () => {
     const NOKG = BANDS.slice(0, 3).map(({ kg: _k, ...b }) => b)
     expect(up({ bands: NOKG }, { bands: ['yellow'] })).toEqual({ ids: ['white'], doubled: false })
   })
-  it('no automatic climb for a counted setup with an unvalued band', () => {
+  it('a counted setup with an unvalued band climbs by nextBandsUp on its distinct ids (band setups PR 4)', () => {
     const S2 = { bands: [...BANDS, { id: 'plain', name: 'Plain', color: '#8d8d8d' }], bandSpecs: SPECS }
-    expect(up(S2, { bands: ['plain'], rig: { n: { plain: 2 } } })).toBeNull()
-    expect(up(S2, { bands: ['plain', 'white'], rig: { n: { white: 2 } } })).toBeNull()
+    const list = withBandRanges(S2.bands, S2.bandSpecs)
+    const one = up(S2, { bands: ['plain'], rig: { n: { plain: 2 } } })
+    expect(one).not.toBeNull()
+    expect(one).toEqual({ ids: nextBandsUp(['plain'], list), doubled: false })
+    expect(up(S2, { bands: ['plain', 'white'], rig: { n: { white: 2 }, dbl: true } })).toEqual({ ids: nextBandsUp(['plain', 'white'], list), doubled: true })
   })
 })

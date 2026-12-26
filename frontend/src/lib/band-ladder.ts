@@ -20,7 +20,7 @@
 // both would show, one gram from each other. Ten grams is far below any real band's step and above
 // the rounding of four bands doubled (at most 4 g each side).
 import { setBandsOf, bandsOf, rangedBandsOf, bandRangeOf, setBandRange } from './bands.js'
-import { setBandCounts, isDoubled, bandKitOf, sameKit, withBandCounts } from './band-setup.ts'
+import { isDoubled, bandKitOf, sameKit, withBandCounts } from './band-setup.ts'
 import type { SetRow } from '../types/model.ts'
 
 export const LADDER_MAX_BANDS = 4
@@ -183,11 +183,11 @@ export function withLadderEntry<T extends SetRow>(set: T, entry: LadderEntry): T
 /**
  * The next heavier setup for progression (lib/history/build-sets.ts), from the setup `cur`:
  *   1. every band of it has a range or kg: the ladder's next heavier entry at its own doubling,
- *      from the kit's bands that have values;
- *   2. else, no count above one: lib/bands.js nextBandsUp, which falls back to list order, so
- *      bands without values still climb (`fallback`);
- *   3. else no climb: nextBandsUp sees distinct ids only and could step down (two 10 kg bands to
- *      one 15 kg), and the setup sheet's stepper says why it is off.
+ *      from the kit's bands that have values (its counts count in its midpoint);
+ *   2. else lib/bands.js nextBandsUp on its distinct ids, which falls back to list order, so bands
+ *      without values still climb (`fallback`). A counted setup climbs this way too (band setups
+ *      PR 4, decision of 2026-12-25): the climbed row has each band once, as every setup the app
+ *      writes now does.
  * Returns the ids and whether doubled, or null for no climb (the top of the ladder included).
  */
 export function nextSetupUp(S: Profile, cur: unknown, fallback: (ids: string[]) => string[] | null): { ids: string[]; doubled: boolean } | null {
@@ -195,7 +195,6 @@ export function nextSetupUp(S: Profile, cur: unknown, fallback: (ids: string[]) 
   if (!ids.length) return null
   const st = ladderStateOf(S, cur)
   if (!st.off) return st.heavier ? { ids: st.heavier.ids, doubled: isDoubled(cur) } : null
-  if (setBandCounts(cur).some(c => c.count > 1)) return null
   const up = fallback(ids)
   return up ? { ids: up, doubled: isDoubled(cur) } : null
 }

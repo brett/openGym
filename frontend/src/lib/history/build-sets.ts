@@ -3,7 +3,7 @@
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
 import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
-import { withDoubled, withBandCounts, setBandCounts, isDoubled } from '../band-setup.ts'
+import { withDoubled, withSetupOf } from '../band-setup.ts'
 import { nextSetupUp } from '../band-ladder.ts'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
@@ -42,8 +42,8 @@ export function buildSets(S: State, cfg: PlanCfg, options: BuildOptions = {}): S
 }
 
 /**
- * The bands each work row starts with (lib/bands.js, Reddit): last time's, set by set, else the
- * plan's (`cfg.bands`). Bands go up like double progression goes up in weight: once every work
+ * The setup each work row starts with (lib/bands.js, Reddit; band setups PR 4): last time's whole
+ * setup, set by set and each band once, else the plan's bands (`cfg.bands`). Bands go up like double progression goes up in weight: once every work
  * set last time reached the top of the reps (the range's top, else the plan's reps), each row
  * moves to the next heavier setup (climbOf) and starts again from the bottom of the range. An
  * exercise that also carries weight, or whose progression is off, keeps last time's bands.
@@ -78,8 +78,8 @@ export function bandClimbReps(S: State, cfg: PlanCfg | null | undefined, options
 /**
  * The setup a row climbs to from last time's setup `prev` (band setups PR 3, lib/band-ladder.ts
  * nextSetupUp): the mid-force ladder's next heavier entry at the set's own doubling when every
- * band of it has a value; else, with no band counted twice, nextBandsUp's list order (bands with no
- * values still climb); else none. Null at the top of the ladder too.
+ * band of it has a value; else nextBandsUp's list order on its distinct ids (bands with no values
+ * still climb, a counted setup too). Null at the top of the ladder.
  */
 function climbOf(S: State, prev: unknown): { ids: string[]; doubled: boolean } | null {
   const list = rangedBandsOf(S)
@@ -95,22 +95,20 @@ export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRo
     if (isWarmupRow(r)) return r
     const prev = lastWork[wi] || lastWork[lastWork.length - 1]
     wi++
-    let ids = anyBands ? setBandsOf(prev) : plan
-    // The setup the climb starts from: last time's row, counts and doubling included, else the plan's.
-    let cur: unknown = anyBands ? prev : { bands: plan }
-    if (!ids.length) { ids = plan; cur = { bands: plan } }
-    if (!ids.length) return r
+    // Band setups PR 4: the row at this work-set index last time gives its whole setup (bands,
+    // doubling, any other rig key); one without bands, or no history with bands, the plan's bands.
+    const cur: unknown = anyBands && setBandsOf(prev).length ? prev : { bands: plan }
+    if (!setBandsOf(cur).length) return r
+    // Each band once (withSetupOf): a stored count above one is not copied, so an old 2× Yellow
+    // seeds one Yellow, which the chip shows (decision of 2026-12-25).
+    const seeded = withSetupOf(r, cur)
     if (climb) {
+      // The climb starts from last time's setup, counts in its midpoint, and the climbed row takes
+      // the ladder's bands at the set's own doubling, each once, keeping the other rig keys.
       const up = climbOf(S, cur)
-      // The ladder's entry is of the set's own doubling, so a doubled set stays doubled; seeding the
-      // rest of a setup (counts, later gear) is band setups PR 4.
-      if (up) return { ...withDoubled(withSetBands(r, up.ids), up.doubled), ...(from! > 0 ? { r: from } : {}) }
+      if (up) return { ...withDoubled(withSetBands(seeded, up.ids), up.doubled), ...(from! > 0 ? { r: from } : {}) }
     }
-    // No climb: last time's bands with their counts and doubling, as a climb keeps doubling. Seeding
-    // the ids alone halved a doubled set at the top of its ladder and turned 2× Yellow into one,
-    // the step down rule 3 exists to prevent (review P2-1). The plan's bands have neither.
-    if (cur === prev) return withDoubled(withBandCounts(r, setBandCounts(prev)), isDoubled(prev))
-    return withSetBands(r, ids)
+    return seeded
   })
 }
 
