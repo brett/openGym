@@ -92,27 +92,34 @@ function withRig(set: SetRow, rig: SetRig): SetRow {
   return set
 }
 
-/** Whether one more of band `id` fits: four of one band, four distinct, eight in all. */
+/**
+ * Whether a tap on band `id` does something: a picked band always (the tap takes it off), an
+ * unpicked one while there are fewer than four bands and eight in all. The sheet never makes a
+ * count past one; an older setup's count only lowers the room left for another band.
+ */
 export function canAddBand(set: unknown, id: string): boolean {
   const counts = setBandCounts(set)
-  if (counts.reduce((a, b) => a + b.count, 0) >= MAX_SETUP_BANDS) return false
-  const have = counts.find(b => b.id === id)
-  return have ? have.count < MAX_BAND_COUNT : counts.length < MAX_SET_BANDS
+  if (counts.some(b => b.id === id)) return true
+  return counts.length < MAX_SET_BANDS && counts.reduce((a, b) => a + b.count, 0) < MAX_SETUP_BANDS
 }
 
-/** The set with one more of band `id` (a tap on its tile); the set as it was when it does not fit. */
+/** The set with band `id` picked, one of it; the set as it was when it is picked already or does not fit. */
 export function addSetBand<T extends SetRow>(set: T, id: string): T {
-  if (!canAddBand(set, id)) return set
   const counts = setBandCounts(set)
-  const have = counts.find(b => b.id === id)
-  return withBandCounts(set, have ? counts.map(b => (b.id === id ? { id, count: b.count + 1 } : b)) : [...counts, { id, count: 1 }])
+  if (counts.some(b => b.id === id) || !canAddBand(set, id)) return set
+  return withBandCounts(set, [...counts, { id, count: 1 }])
 }
 
-/** The set with one fewer of band `id` (a long press or the minus); the last one unpicks it. */
+/** The set without band `id`, whatever its count; the set as it was when it is not picked. */
 export function removeSetBand<T extends SetRow>(set: T, id: string): T {
   const counts = setBandCounts(set)
   if (!counts.some(b => b.id === id)) return set
-  return withBandCounts(set, counts.flatMap(b => (b.id !== id ? [b] : b.count > 1 ? [{ id, count: b.count - 1 }] : [])))
+  return withBandCounts(set, counts.filter(b => b.id !== id))
+}
+
+/** A tap on band `id`'s tile: a picked band comes off, an unpicked one goes on when it fits. */
+export function tapSetBand<T extends SetRow>(set: T, id: string): T {
+  return setBandCounts(set).some(b => b.id === id) ? removeSetBand(set, id) : addSetBand(set, id)
 }
 
 /** The set singled or doubled; singled takes the key away. A set without bands cannot be doubled. */

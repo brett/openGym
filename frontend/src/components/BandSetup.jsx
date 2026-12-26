@@ -1,11 +1,11 @@
 // A set's band setup on the workout screens (band setups design PR 2, Brett's mockup A2): one
 // compact chip per set in place of a chip for every band, and the sheet it opens, where the bands
-// are picked with counts and the set is singled or doubled (lib/band-setup.ts).
+// are picked and the set is singled or doubled (lib/band-setup.ts).
 //
 // The chip: DBL when doubled, one tall pill per band in its colour (2× before it for a count), and
 // the set's range in the profile's unit ("171–331 lb", band setups PR 1) when every band has one,
 // else the band names when they are short enough to fit beside the pills. Without bands, "+ Bands".
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t, tn } from '../lib/i18n.js'
@@ -13,8 +13,8 @@ import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, setBandRange, bandR
 import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
-  setBandCounts, isDoubled, addSetBand, removeSetBand, withDoubled, canAddBand, applySetupToRemaining,
-  remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal, MAX_BAND_COUNT, MAX_SETUP_BANDS,
+  setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
+  remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -26,7 +26,6 @@ import { bandsSheet } from './Bands.jsx'
 // phone: the full names ("Red + Yellow"), else short ones without the kit's prefix and loop size
 // ("White + Black" for X3 White and X3 Black), else how many bands ("3 bands").
 export const CHIP_NAMES_MAX = 16
-const LONG_PRESS_MS = 500
 const GREY = '#8d8d8d'
 
 /** The chip under a set: its setup at a glance; a tap opens the editor. */
@@ -79,30 +78,15 @@ export function SetupChip({ set, onOpen, label, disabled = false, className = ''
   </div>
 }
 
-/** One band's tile: a tap adds one, a long press or the minus takes one away. */
-function BandTile({ band, count, canAdd, onAdd, onRemove }) {
-  const timer = useRef(null)
-  const held = useRef(false)
-  const stop = () => { window.clearTimeout(timer.current); timer.current = null }
-  const start = () => {
-    stop()
-    held.current = false
-    timer.current = window.setTimeout(() => { held.current = true; timer.current = null; if (count > 0) onRemove() }, LONG_PRESS_MS)
-  }
-  const tap = () => {
-    if (held.current) { held.current = false; return }
-    onAdd()
-  }
-  return <div className={'setup-tile' + (count > 0 ? ' on' : '') + (!canAdd ? ' full' : '')}>
-    <button type="button" className="setup-tile-main" aria-label={count > 0 ? t('{0}, {1} picked', band.name, count) : band.name}
-      aria-pressed={count > 0} onClick={tap} onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
-      onContextMenu={e => e.preventDefault()}>
+/** One band's tile: a tap picks the band, a second tap takes it off. */
+function BandTile({ band, picked, canAdd, onTap }) {
+  return <div className={'setup-tile' + (picked ? ' on' : '') + (!canAdd ? ' full' : '')}>
+    <button type="button" className="setup-tile-main" aria-label={band.name} aria-pressed={picked} onClick={onTap}>
       <span className="setup-swatch band-ring" style={bandRingStyle(band.color || GREY)} aria-hidden="true">
-        {count > 0 && <span className="setup-tick">{count > 1 ? `${count}×` : <Icon name="check" />}</span>}
+        {picked && <span className="setup-tick"><Icon name="check" /></span>}
       </span>
       <span className="setup-tile-name">{band.name}</span>
     </button>
-    {count > 0 && <button type="button" className="setup-minus" aria-label={t('One {0} fewer', band.name)} onClick={onRemove}><Icon name="minus" /></button>}
   </div>
 }
 
@@ -129,15 +113,14 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   }, true)
   if (!set) return <><h3>{title}</h3><Button variant="primary" onClick={close}>{t('Done')}</Button></>
   const counts = setBandCounts(set)
-  const countOf = id => counts.find(c => c.id === id)?.count || 0
+  const isPicked = id => counts.some(c => c.id === id)
   const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => sameKit(bandKitOf(S, b.id), tab))
   const rest = remainingSetIndexes(sets, setIdx)
-  const add = id => {
+  const tapBand = id => {
     if (!canAddBand(set, id)) { setRefused(true); return }
     setRefused(false)
-    mutate(row => addSetBand(row, id))
+    mutate(row => tapSetBand(row, id))
   }
-  const remove = id => { setRefused(false); mutate(row => removeSetBand(row, id)) }
   // The mid-force ladder (band setups PR 3): an empty setup climbs in the kit of the tab shown.
   const ranged = withBandRanges(S.bands, S.bandSpecs)
   const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
@@ -177,11 +160,11 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
       {kits.length > 0 && <Segmented className="setup-kits" value={tab} onChange={v => setTab(v)}
         options={[...kits.map(k => ({ value: k, label: k })), { value: 'all', label: t('All') }]} />}
       <div className="setup-tiles" role="group" aria-label={t('Bands')}>
-        {shown.map(b => <BandTile key={b.id} band={b} count={countOf(b.id)} canAdd={canAddBand(set, b.id)}
-          onAdd={() => add(b.id)} onRemove={() => remove(b.id)} />)}
+        {shown.map(b => <BandTile key={b.id} band={b} picked={isPicked(b.id)} canAdd={canAddBand(set, b.id)}
+          onTap={() => tapBand(b.id)} />)}
       </div>
       <div className="muted small setup-hint" role="status">
-        {refused ? t('At most {0} bands, {1} of one band, {2} in all.', MAX_SET_BANDS, MAX_BAND_COUNT, MAX_SETUP_BANDS) : t('Tap a band to add one. Hold it, or tap the minus, to take one away.')}
+        {refused ? t('At most {0} bands.', MAX_SET_BANDS) : t('Tap a band to pick it. Tap it again to take it off.')}
       </div>
     </>}
     {/* Doubling is of the bands: off until one is picked. */}

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Band setups PR 2 (mockup A2): one setup chip per set, and the sheet it opens, where bands are
-// picked with counts, singled or doubled, and copied to the remaining sets.
+// picked, singled or doubled, and copied to the remaining sets.
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
@@ -127,23 +127,34 @@ describe('the setup editor', () => {
     expect(host.querySelector('.setup-kits button.on').textContent).toBe('All')
   })
 
-  it('adds one per tap with a tick, a count past one, and the minus takes one away', () => {
+  it('a tap picks a band at one with a tick, a second tap takes it off, and there is no minus', () => {
     activeWith([{ w: 0, r: 10 }])
     const host = openSheet()
     tap(host, 'Red')
-    expect(liveSets()[0].bands).toEqual(['r'])
-    expect(tile(host, 'Red').querySelector('.setup-tick svg')).toBeTruthy()
-    tap(host, 'Red')
-    expect(liveSets()[0].rig).toEqual({ n: { r: 2 } })
-    expect(tile(host, 'Red').querySelector('.setup-tick').textContent).toBe('2×')
-    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
     expect(liveSets()[0]).toEqual({ w: 0, r: 10, bands: ['r'] })
-    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
+    expect(tile(host, 'Red').querySelector('.setup-tick svg')).toBeTruthy()
+    expect(tile(host, 'Red').querySelector('.setup-tick').textContent).toBe('')
+    expect(tile(host, 'Red').querySelector('.setup-tile-main').getAttribute('aria-pressed')).toBe('true')
+    expect(tile(host, 'Red').querySelector('.setup-tile-main').getAttribute('aria-label')).toBe('Red')
+    expect(host.querySelector('.setup-minus')).toBe(null)
+    tap(host, 'Red')
     expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
-    expect(tile(host, 'Red').querySelector('.setup-minus')).toBe(null)
+    expect(tile(host, 'Red').querySelector('.setup-tick')).toBe(null)
+    expect(tile(host, 'Red').querySelector('.setup-tile-main').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('a long press takes one away and is not also a tap', () => {
+  it('a stored count of three shows picked, without a count, and one tap removes the band', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 3 } } }])
+    const host = openSheet()
+    expect(tile(host, 'Red').className).toContain('on')
+    expect(tile(host, 'Red').querySelector('.setup-tick svg')).toBeTruthy()
+    expect(tile(host, 'Red').querySelector('.setup-tick').textContent).toBe('')
+    expect(host.querySelector('.setup-minus')).toBe(null)
+    tap(host, 'Red')
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10, bands: ['y'] })
+  })
+
+  it('a long press does nothing of its own: the tap that follows toggles once', () => {
     vi.useFakeTimers()
     try {
       activeWith([{ w: 0, r: 10, bands: ['r'], rig: { n: { r: 3 } } }])
@@ -151,18 +162,29 @@ describe('the setup editor', () => {
       const main = tile(host, 'Red').querySelector('.setup-tile-main')
       act(() => { main.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
       act(() => { vi.advanceTimersByTime(600) })
+      expect(liveSets()[0].rig).toEqual({ n: { r: 3 } })
       act(() => { main.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); main.click() })
-      expect(liveSets()[0].rig).toEqual({ n: { r: 2 } })
+      expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
     } finally { vi.useRealTimers() }
   })
 
-  it('stops at the limits and says why', () => {
-    activeWith([{ w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 4, y: 4 } } }])
+  it('stops at four bands and says why, while a picked band can still come off', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r', 'y', 'hg', 'x'] }])
     const host = openSheet()
     act(() => button(host, 'All').click())
     tap(host, 'Black')
-    expect(liveSets()[0].bands).toEqual(['r', 'y'])
-    expect(host.querySelector('.setup-hint').textContent).toBe('At most 4 bands, 4 of one band, 8 in all.')
+    expect(liveSets()[0].bands).toEqual(['r', 'y', 'hg', 'x'])
+    expect(host.querySelector('.setup-hint').textContent).toBe('At most 4 bands.')
+    expect(tile(host, 'Black').className).toContain('full')
+    expect(tile(host, 'Red').className).not.toContain('full')
+    tap(host, 'Red')
+    expect(liveSets()[0].bands).toEqual(['y', 'hg', 'x'])
+  })
+
+  it('says how to pick and unpick', () => {
+    activeWith([{ w: 0, r: 10 }])
+    const host = openSheet()
+    expect(host.querySelector('.setup-hint').textContent).toBe('Tap a band to pick it. Tap it again to take it off.')
   })
 
   it('switches singled and doubled, keeping the bands', () => {
@@ -275,7 +297,7 @@ describe('apply and doubling guards (review)', () => {
     expect(host.querySelector('.setup-dbl-field').disabled).toBe(false)
     act(() => button(host, 'Doubled').click())
     expect(liveSets()[0].rig).toEqual({ dbl: true })
-    act(() => tile(host, 'Red').querySelector('.setup-minus').click())
+    tap(host, 'Red')
     expect(liveSets()[0]).toEqual({ w: 0, r: 10 })
     expect(liveSets()[1]).toEqual({ w: 0, r: 10, bands: ['k'], rig: { dbl: true } })
   })

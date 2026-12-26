@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand,
+  setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand, tapSetBand,
   withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, sameKit, setupText, countsFromNames, shortBandNames,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from './band-setup.ts'
@@ -35,30 +35,48 @@ describe('counts on a set', () => {
     expect(setBandCounts(s).map(c => c.count)).toEqual([4, 2, 1, 1])
   })
 
-  it('adds one per tap up to four of a band, four bands and eight in all', () => {
+  it('picks a band at one, never more, up to four bands and eight in all', () => {
     let s = { w: 0, r: 10, done: false }
-    for (let i = 0; i < 6; i++) s = addSetBand(s, 'r')
-    expect(bandCountOf(s, 'r')).toBe(MAX_BAND_COUNT)
-    expect(s.rig).toEqual({ n: { r: 4 } })
-    expect(canAddBand(s, 'r')).toBe(false)
-    s = addSetBand(addSetBand(addSetBand(s, 'y'), 'y'), 'y')
-    s = addSetBand(s, 'g')
-    expect(setBandTotal(s)).toBe(8)
-    expect(canAddBand(s, 'b')).toBe(false)
-    expect(addSetBand(s, 'b')).toBe(s)
-    // Four different bands at one each leave room for more of them, not a fifth band.
+    s = addSetBand(s, 'r')
+    expect(s).toEqual({ w: 0, r: 10, done: false, bands: ['r'] })
+    expect(addSetBand(s, 'r')).toBe(s)
+    expect(bandCountOf(s, 'r')).toBe(1)
+    s = addSetBand(addSetBand(addSetBand(s, 'y'), 'g'), 'b')
+    expect(s.bands).toEqual(['r', 'y', 'g', 'b'])
+    expect(s.rig).toBeUndefined()
+    expect(canAddBand(s, 'k')).toBe(false)
+    expect(addSetBand(s, 'k')).toBe(s)
+  })
+
+  it('a picked band is never full, an unpicked one is refused only by the size limits', () => {
     const four = { bands: ['r', 'y', 'g', 'b'] }
     expect(canAddBand(four, 'k')).toBe(false)
     expect(canAddBand(four, 'r')).toBe(true)
+    expect(canAddBand({ bands: ['r'] }, 'y')).toBe(true)
+    // Old data: three bands holding eight in all leave no room for a fourth band.
+    const heavy = { bands: ['r', 'y', 'g'], rig: { n: { r: 4, y: 3 } } }
+    expect(setBandTotal(heavy)).toBe(MAX_SETUP_BANDS)
+    expect(canAddBand(heavy, 'b')).toBe(false)
+    expect(canAddBand(heavy, 'r')).toBe(true)
   })
 
-  it('takes one away, the last one unpicks the band, and empty fields go', () => {
-    let s = { w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 2 } } }
+  it('a tap on a picked band removes it whatever its count, and empty fields go', () => {
+    let s = { w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 3 } } }
     s = removeSetBand(s, 'r')
-    expect(s).toEqual({ w: 0, r: 10, bands: ['r', 'y'] })
-    s = removeSetBand(removeSetBand(s, 'r'), 'y')
+    expect(s).toEqual({ w: 0, r: 10, bands: ['y'] })
+    s = removeSetBand(s, 'y')
     expect(s).toEqual({ w: 0, r: 10 })
     expect(removeSetBand(s, 'g')).toBe(s)
+    expect(tapSetBand({ bands: ['r'], rig: { n: { r: 3 } } }, 'r')).toEqual({})
+    expect(tapSetBand({}, 'r')).toEqual({ bands: ['r'] })
+    expect(tapSetBand({ bands: ['r', 'y', 'g', 'b'] }, 'k')).toEqual({ bands: ['r', 'y', 'g', 'b'] })
+  })
+
+  it('a stored count above one still reads, ranges and totals with the count until the band is tapped off', () => {
+    const s = { bands: ['r', 'y'], rig: { n: { r: 3 } } }
+    expect(setBandCounts(s)).toEqual([{ id: 'r', count: 3 }, { id: 'y', count: 1 }])
+    expect(setBandTotal(s)).toBe(4)
+    expect(tapSetBand(s, 'y')).toEqual({ bands: ['r'], rig: { n: { r: 3 } } })
   })
 
   it('doubles and singles, deleting the key rather than writing false', () => {

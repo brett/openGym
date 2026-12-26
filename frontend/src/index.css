@@ -4741,8 +4741,6 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .setup-tick{position:absolute;top:-7px;right:-9px;min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:var(--acc);color:var(--on-acc);font-size:var(--fs-caption);font-weight:700;display:grid;place-items:center;font-variant-numeric:tabular-nums}
 .setup-tick .icn{font-size:12px;--icon-stroke:2.6}
 .setup-tile-name{font-size:var(--fs-caption);line-height:1.2;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.setup-minus{position:absolute;top:0;left:0;width:24px;height:24px;border-radius:12px;background:var(--surface-3);color:var(--label);display:grid;place-items:center}
-.setup-minus .icn{font-size:12px}
 .setup-hint{margin:4px 0 12px}
 .setup-dbl-field{border:0;margin:0 0 14px;padding:0;min-width:0}
 .setup-dbl-field:disabled{opacity:.45}

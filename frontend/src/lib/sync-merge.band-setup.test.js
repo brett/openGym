@@ -2,7 +2,7 @@
 // syncs with the workout's own per-field merge (mergeEntry, `_f` stamps) and needs no rule of its own.
 import { describe, expect, it } from 'vitest'
 import { stampChange, mergeStates } from './sync-merge.ts'
-import { addSetBand, withDoubled } from './band-setup.ts'
+import { withDoubled } from './band-setup.ts'
 
 const clone = o => JSON.parse(JSON.stringify(o))
 // What the store does on update(): copy, change (an edited workout gets a new _ts), stamp.
@@ -22,7 +22,7 @@ describe('a set\'s rig in a synced workout', () => {
   for (const order of ['phone newer', 'laptop newer']) {
     it(`keeps the doubled set and the other device's note (${order})`, () => {
       const S = base()
-      const phone = edit(S, s => { s.workouts[0].entries[0].sets[0] = withDoubled(addSetBand(s.workouts[0].entries[0].sets[0], 'r'), true) }, order === 'phone newer' ? 5000 : 3000)
+      const phone = edit(S, s => { s.workouts[0].entries[0].sets[0] = withDoubled({ ...s.workouts[0].entries[0].sets[0], rig: { n: { r: 2 } } }, true) }, order === 'phone newer' ? 5000 : 3000)
       const laptop = edit(S, s => { s.workouts[0].note = 'felt strong' }, order === 'phone newer' ? 3000 : 5000)
       for (const [a, b] of [[phone, laptop], [laptop, phone]]) {
         const w = mergeStates(a, b).workouts[0]
