@@ -3,7 +3,8 @@
 // last session's whole setup, each band once.
 import { describe, expect, it } from 'vitest'
 import { buildPlannedEntry } from './session-start.js'
-import { isWarmupRow } from './workout-model.ts'
+import { applyPrescription } from './progression.ts'
+import { isWarmupRow, makeSideSet } from './workout-model.ts'
 
 const BANDS = [{ id: 'y', name: 'Yellow', color: '#f2c94c', kg: 5 }, { id: 'r', name: 'Red', color: '#eb5757', kg: 10 }]
 const BAND_EX = '0005' // band alternate biceps curl: its equipment is a band
@@ -30,5 +31,45 @@ describe('a planned session seeds the whole setup (band setups PR 4)', () => {
     ])
     const rows = work(buildPlannedEntry(S, cfg, routine))
     expect(rows.map(s => [s.bands, s.rig])).toEqual([[['y'], { dbl: true, bar: 'cyberbar' }], [['r'], undefined]])
+  })
+})
+
+// Planned set shaping runs after seeding (applyIntensifierPlan): a rest-pause exercise is rebuilt as
+// one work row, which used to come out with no bands (Codex, spec round 8).
+describe('a planned rest-pause band exercise keeps its seeded setup (band setups PR 4)', () => {
+  const restPause = (extra = {}) => ({ id: BAND_EX, mode: 'reps', sets: 3, reps: 8, weight: 0, intensifier: { type: 'restpause', totalReps: 8, restSec: 15 }, ...extra })
+  it('plain: the one rest-pause work row has last session\'s doubled band', () => {
+    const cfg = restPause()
+    const { S, routine } = stateWith(cfg, [{ w: 0, r: 5, done: true, bands: ['y'], rig: { dbl: true } }])
+    const rows = work(buildPlannedEntry(S, cfg, routine))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ type: 'restpause', act: true, bands: ['y'], rig: { dbl: true } })
+  })
+  it('per side: the row keeps the doubled band, its sides the rest-pause shape', () => {
+    const cfg = restPause({ side: true })
+    const { S, routine } = stateWith(cfg, [{ w: 0, r: 5, done: true, bands: ['y'], rig: { dbl: true }, sides: { L: { w: 0, r: 3, done: true }, R: { w: 0, r: 2, done: true } } }])
+    const rows = work(buildPlannedEntry(S, cfg, routine))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ bands: ['y'], rig: { dbl: true } })
+    expect(rows[0].sides.L).toMatchObject({ type: 'restpause', act: true })
+    expect(rows[0].sides.R).toMatchObject({ type: 'restpause', act: true })
+  })
+  it('a rest-pause lift without bands is rebuilt as it always was', () => {
+    const cfg = { id: '0025', mode: 'reps', sets: 3, reps: 8, weight: 60, intensifier: { type: 'restpause', totalReps: 8, restSec: 15 } }
+    const routine = { id: 'A', name: 'A', ex: [cfg] }
+    const rows = work(buildPlannedEntry({ unit: 'kg', exWeights: {}, routines: [routine], week: {}, dayPlan: {}, workouts: [] }, cfg, routine))
+    expect(rows).toHaveLength(1)
+    expect('bands' in rows[0]).toBe(false)
+    expect('rig' in rows[0]).toBe(false)
+  })
+})
+
+describe('a per-side row a policy adds keeps the setup (band setups PR 4)', () => {
+  it('takes the setup of the row it copies, as a plain row does', () => {
+    const seed = { ...makeSideSet({ w: 0, r: 16 }), bands: ['y'], rig: { dbl: true } }
+    const side = applyPrescription([seed], { kind: 'up', sets: 2, reps: 16, weight: 0 }, 2.5, 0, false)
+    expect(side.map(s => [s.bands, s.rig])).toEqual([[['y'], { dbl: true }], [['y'], { dbl: true }]])
+    const plain = applyPrescription([{ w: 0, r: 10, done: false, bands: ['y'], rig: { dbl: true } }], { kind: 'up', sets: 2, reps: 10, weight: 0 }, 2.5, 0, false)
+    expect(plain.map(s => [s.bands, s.rig])).toEqual([[['y'], { dbl: true }], [['y'], { dbl: true }]])
   })
 })

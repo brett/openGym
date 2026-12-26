@@ -19,6 +19,7 @@
 import { modeOf, repStep, rerampWarmups, isBw, isPerSide, entryExcluded, entryRoutineId, lastAcrossRoutines, restPauseGoal } from './history.ts'
 import { EXIDX, isAssisted, isLoadedEq, defaultIncrement } from './exercises.ts'
 import { isWarmupRow, isSideSet, syncSideAggregate, makeSideSet, isRestPauseSet } from './workout-model.ts'
+import { withSetupOf } from './band-setup.ts'
 import { normalizeRepRange } from './rep-range.js'
 import { nextRung } from './ladders.js'
 import { gymSplitView } from './gym-split.js'
@@ -1156,9 +1157,11 @@ export function applyPrescription(sets: SetRow[], p: Prescription | null | undef
     // something this particular row logged.
     const { drops, clusters, ...plainSeed } = seed
     while (out.filter(s => !isWarmupRow(s)).length < p.sets!) {
-      out.push(isSideSet(seed) ? makeSideSet({
+      // A per-side row is made fresh, so it takes the seed's band setup (band setups PR 4) the way a
+      // plain row keeps it by copying the seed: a band exercise's added set started with no bands.
+      out.push(isSideSet(seed) ? withSetupOf(makeSideSet({
         w: p.weight ?? seed.w, r: p.reps ?? seed.r,
-      }) : { ...plainSeed, done: false })
+      }), seed) : { ...plainSeed, done: false })
     }
   }
   // Triple progression's per-set aims, one per open work row in order (the rows grown above

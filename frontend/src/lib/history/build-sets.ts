@@ -334,16 +334,20 @@ function shapeRows(sets: SetRow[], cfg: ExerciseCfg | null | undefined, grid?: D
   const source = sets.find(s => !isWarmupRow(s))
   const w = (source || sets[0] || {} as SetRow).w || 0
   const rowOf = (weight: number, a: number, b: number): SetRow => ({ w: weight, r: a + b, done: false, type: 'restpause', act: true, clusters: splitBurstReps(b).map(r => ({ r, restSec })) })
+  // Band setups PR 4: the rebuilt row keeps the setup seedBands gave the work rows (bands, doubling
+  // and any other rig key of the first work row, each band once). Without it a planned rest-pause
+  // band exercise started with no bands. A row without bands or rig comes out as before.
+  const keep = (row: SetRow): SetRow => (source ? withSetupOf(row, source) : row)
   if (isPerSide(cfg)) {
     // Both numbers cover both limbs (issue #60), split the way makeSideSet splits a row's reps.
     const sideW = (key: Side) => source?.sides?.[key]?.w ?? w
     const row = rowOf(w, activation, burstReps)
-    return [...warm, syncSideAggregate({ ...row, sides: {
+    return [...warm, syncSideAggregate({ ...keep(row), sides: {
       L: rowOf(sideW('L'), Math.ceil(activation / 2), Math.ceil(burstReps / 2)),
       R: rowOf(sideW('R'), Math.floor(activation / 2), Math.floor(burstReps / 2)),
     } })]
   }
-  return [...warm, rowOf(w, activation, burstReps)]
+  return [...warm, keep(rowOf(w, activation, burstReps))]
 }
 
 /**
