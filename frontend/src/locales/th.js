@@ -6221,6 +6221,7 @@ export default {
   "Defaults": "ค่าเริ่มต้น",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "ยางยืดเส้นแรกของเซ็ตจะนำสิ่งเหล่านี้มาด้วย น้ำหนักบาร์รวมอยู่ในช่วงของเซ็ต",
   "Add the CyberPlate and X3 gear": "เพิ่มอุปกรณ์ CyberPlate และ X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "เพิ่มในอุปกรณ์ของคุณแล้ว: {0} บาร์ใหม่หนัก 0 จนกว่าคุณจะใส่น้ำหนัก",
   "Copy a set’s setup to the sets below": "คัดลอกการตั้งค่าของเซ็ตไปยังเซ็ตด้านล่าง",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "เมื่อเปลี่ยนยางยืดของเซ็ตหนึ่ง เซ็ตถัดไปที่ยังไม่ได้ทำและตั้งค่าเหมือนกันจะเปลี่ยนตามด้วย",
   "Also set {1}": "เซ็ต {1} ด้วย",

@@ -6142,6 +6142,7 @@ export default {
   "Defaults": "既定値",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "セットに最初のバンドを付けると、これらも一緒に設定されます。バーの重さはセットの範囲に含まれます。",
   "Add the CyberPlate and X3 gear": "CyberPlateとX3の器具を追加",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "器具に追加しました: {0}。新しいバーは重さを入れるまで0です。",
   "Copy a set’s setup to the sets below": "セットの設定を下のセットにコピー",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "あるセットのバンドを変えると、同じ設定だった後の未完了のセットにも反映されます。",
   "Also set {1}": "セット{1}にも",

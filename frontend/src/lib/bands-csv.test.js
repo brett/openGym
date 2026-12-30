@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { workoutsCSV, WORKOUT_COLUMNS } from './export-csv.js'
 import { parseWorkoutCSV, parseCSV, mergeImport } from './import-csv.js'
+import { setupKey } from './band-fingerprint.ts'
 
 // Reddit band colours: the CSV says "Red + Yellow" and our importer gives the set its bands back.
 const BANDS = [{ id: 'y', name: 'Yellow', color: '#f2c94c' }, { id: 'r', name: 'Red', color: '#eb5757' }]
@@ -69,7 +70,7 @@ describe('bands in the CSV', () => {
     it('writes the distinct names, the counts in their order and doubled', () => {
       const rows = table()
       const col = name => rows[0].indexOf(name)
-      expect(rows[0].slice(-9, -6)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
+      expect(rows[0].slice(-14, -11)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
       expect(rows.slice(1).map(r => [r[col('bands')], r[col('band_counts')], r[col('doubled')]])).toEqual([
         ['Red + Yellow', '2 + 1', 'yes'],
         ['Green', '', 'yes'],
@@ -153,8 +154,8 @@ describe('the range columns', () => {
   ] }] })
   const table = unit => parseCSV(workoutsCSV(doc(unit)).replace(/^\uFEFF/, ''))
 
-  it('are after band_counts and doubled, before the assist and recorded columns', () => {
-    expect(WORKOUT_COLUMNS.slice(-8)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high', 'band_assist', 'recorded_low', 'recorded_high', 'recorded_source'])
+  it('are after band_counts and doubled, before the assist, recorded and gear columns', () => {
+    expect(WORKOUT_COLUMNS.slice(-13)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high', 'band_assist', 'recorded_low', 'recorded_high', 'recorded_source', 'bar', 'platform', 'rope', 'spacers', 'wedges'])
   })
 
   it('write the range in the row\'s unit, counts and doubling included, blank when unknown', () => {
@@ -204,12 +205,84 @@ describe('band_assist and the recorded force (band setups PR 5)', () => {
     expect(col(rows, 'range_low')).toEqual(['', ''])
     expect(col(table(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp: '1|b:rx1|S|-|-|-' })), 'recorded_low')).toEqual(['', ''])
   })
-  it('leaves out a force recorded with gear until the file can carry gear (PR 6)', () => {
-    const geared = { w: 0, r: 8, bands: ['m'], rig: { bar: 'cyberbar' } }
-    const f = { lo: 56.7, hi: 104.33, src: 'harambefit', fp: '1|b:mx1|S|cyberbar|-|-' }
+  it('a force recorded with gear goes out with its gear and binds on the way back', () => {
+    const geared = { w: 0, r: 8, bands: ['m'], rig: { bar: 'cb' } }
+    const S = { ...doc(null), bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] } }
+    const entry = S.workouts[0].entries[0]
+    S.workouts[0].entries[0].sets[0] = { ...geared, done: true, force: { lo: 56.7, hi: 104.33, src: 'harambefit', fp: setupKey(geared, entry, { weight: false }) } }
+    const rows = table(S)
+    expect(col(rows, 'recorded_low')).toEqual(['56.7', ''])
+    expect(col(rows, 'bar')).toEqual(['CyberBar', ''])
+    const back = parseWorkoutCSV(workoutsCSV(S), { unit: 'kg', bands: M, bandGear: { bars: [{ id: 'g-other', name: 'CyberBar', kg: 5 }] } })
+    const set = back.workouts[0].entries[0].sets[0]
+    expect(set.rig).toEqual({ bar: 'g-other' })
+    expect(set.force.fp).toBe(setupKey(set, back.workouts[0].entries[0], { weight: false }))
+    expect(set.force.fp).toContain('g-other')
+    expect(back.recordedUnbound).toBe(0)
+  })
+  it('leaves out a force on a set whose bar was deleted: its name would be blank', () => {
+    const geared = { w: 0, r: 8, bands: ['m'], rig: { bar: 'gone' } }
     const S = doc(null)
-    S.workouts[0].entries[0].sets[0] = { ...geared, done: true, force: f }
-    expect(col(table(S), 'recorded_low')).toEqual(['', ''])
+    S.workouts[0].entries[0].sets[0] = { ...geared, done: true, force: { lo: 56.7, hi: 104.33, src: 'harambefit', fp: setupKey(geared, S.workouts[0].entries[0], { weight: false }) } }
+    const rows = table(S)
+    expect(col(rows, 'recorded_low')).toEqual(['', ''])
+    expect(col(rows, 'bar')).toEqual(['', ''])
+  })
+  describe('a force with gear binds only when the gear came in whole', () => {
+    const geared = { w: 0, r: 8, bands: ['m'], rig: { bar: 'cb', sp: 2 } }
+    const S = () => {
+      const s = { ...doc(null), bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] } }
+      s.workouts[0].entries[0].sets[0] = { ...geared, done: true, force: { lo: 56.7, hi: 104.33, src: 'harambefit', fp: setupKey(geared, s.workouts[0].entries[0], { weight: false }) } }
+      return s
+    }
+    it('binds with the importing profile\'s bar id', () => {
+      const back = parseWorkoutCSV(workoutsCSV(S()), { unit: 'kg', bands: M, bandGear: { bars: [{ id: 'mine', name: 'cyberbar', kg: 5 }] } })
+      const set = back.workouts[0].entries[0].sets[0]
+      expect(set.rig).toEqual({ bar: 'mine', sp: 2 })
+      expect(set.force.fp).toBe(setupKey(set, back.workouts[0].entries[0], { weight: false }))
+      expect(set.force.fp).toContain('mine')
+      expect(back.recordedUnbound).toBe(0)
+    })
+    it('a profile with 24 bars and not this one keeps the force without fp', () => {
+      const bars = Array.from({ length: 24 }, (_, i) => ({ id: 'b' + i, name: 'Bar ' + i, kg: 1 }))
+      const back = parseWorkoutCSV(workoutsCSV(S()), { unit: 'kg', bands: M, bandGear: { bars } })
+      const set = back.workouts[0].entries[0].sets[0]
+      expect(set.rig).toEqual({ sp: 2 })
+      expect(set.force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+      expect(back.recordedUnbound).toBe(1)
+      expect(back.gearAdded).toBeUndefined()
+    })
+    it('a spacers count out of range is dropped and the force does not bind', () => {
+      const lines = workoutsCSV(S()).split('\r\n')
+      const at = WORKOUT_COLUMNS.indexOf('spacers')
+      const cells = lines[1].split(',')
+      expect(cells[at]).toBe('2')
+      cells[at] = '25'
+      lines[1] = cells.join(',')
+      const back = parseWorkoutCSV(lines.join('\r\n'), { unit: 'kg', bands: M, bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] } })
+      const set = back.workouts[0].entries[0].sets[0]
+      expect(set.rig).toEqual({ bar: 'cb' })
+      expect(set.force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+      expect(back.recordedUnbound).toBe(1)
+    })
+    it('a per-side set whose second line brings the only setup gives it to the set, unbound', () => {
+      const sided = { ...doc(null), bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] } }
+      const one = { rig: { bar: 'cb' } }
+      sided.workouts[0].entries[0].sets[0] = { done: true, w: 0, r: 16, ...one, force: { lo: 56.7, hi: 104.33, src: 'harambefit', fp: setupKey(one, sided.workouts[0].entries[0], { weight: false }) },
+        sides: { L: { w: 0, r: 8, done: true }, R: { w: 0, r: 8, done: true } } }
+      const lines = workoutsCSV(sided).split('\r\n')
+      const at = WORKOUT_COLUMNS.indexOf('bar')
+      const cells = lines[1].split(',')
+      expect(cells[at]).toBe('CyberBar')
+      expect(lines[2].split(',')[at]).toBe('CyberBar')
+      cells[at] = ''
+      lines[1] = cells.join(',')
+      const back = parseWorkoutCSV(lines.join('\r\n'), { unit: 'kg', bands: M, bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] } })
+      const set = back.workouts[0].entries[0].sets[0]
+      expect(set.rig).toEqual({ bar: 'cb' })
+      expect(set.force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+      expect(back.recordedUnbound).toBe(1)
+    })
   })
   it('in pounds on an lb profile', () => {
     const rows = table({ ...doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp }), unit: 'lb' })
@@ -299,5 +372,72 @@ describe('band_assist and the recorded force (band setups PR 5)', () => {
     expect(back.workouts[0].entries[0].assisted).toBe(true)
     const plain = parseWorkoutCSV(workoutsCSV(doc(null)), { unit: 'kg', bands: M })
     expect('assisted' in plain.workouts[0].entries[0]).toBe(false)
+  })
+})
+
+describe('the gear columns (band setups PR 6)', () => {
+  const GEAR = { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [{ id: 'cp', name: 'CyberPlate (Main)' }], ropes: [{ id: 'bk', name: 'Black' }], dflt: {} }
+  const doc = () => ({ unit: 'kg', bands: BANDS, bandGear: GEAR, workouts: [{ id: 'w', d: '2026-11-01', start: 0, end: 0, name: 'Pull', entries: [
+    { id: '0005', target: { mode: 'reps' }, sets: [
+      { w: 0, r: 15, bands: ['r'], rig: { dbl: true, bar: 'cb', plat: 'cp', rope: 'bk', sp: 2 }, done: true },
+      { w: 0, r: 12, rig: { bar: 'cb' }, done: true },
+      { w: 0, r: 10, bands: ['y'], rig: { bar: 'gone' }, done: true },
+    ] },
+  ] }] })
+
+  it('are the last five columns', () => {
+    expect(WORKOUT_COLUMNS.slice(-5)).toEqual(['bar', 'platform', 'rope', 'spacers', 'wedges'])
+  })
+  it('write names and counts, blank for none or a deleted entry', () => {
+    const rows = parseCSV(workoutsCSV(doc()).replace(/^\uFEFF/, ''))
+    const at = name => rows[0].indexOf(name)
+    expect(rows.slice(1).map(r => ['bar', 'platform', 'rope', 'spacers', 'wedges'].map(c => r[at(c)]))).toEqual([
+      ['CyberBar', 'CyberPlate (Main)', 'Black', '2', ''],
+      ['CyberBar', '', '', '', ''],
+      ['', '', '', '', ''],
+    ])
+  })
+  it('read back onto the set, matched by name to the importing profile\'s ids', () => {
+    const mine = { bars: [{ id: 'g-mine', name: 'cyberbar', kg: 5 }], platforms: [{ id: 'p2', name: 'CyberPlate (Main)' }], ropes: [{ id: 'r2', name: 'BLACK' }] }
+    const back = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: mine })
+    expect(back.workouts[0].entries[0].sets.map(s => s.rig)).toEqual([
+      { dbl: true, bar: 'g-mine', plat: 'p2', rope: 'r2', sp: 2 }, { bar: 'g-mine' }, undefined,
+    ])
+    expect(back.gearAdded).toBeUndefined()
+    expect(back.bandGear).toBeUndefined()
+  })
+  it('a name the profile lacks comes in as a new entry, a bar at 0 kg, and merges by id', () => {
+    const back = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: {} })
+    expect(back.gearAdded).toEqual(['CyberBar', 'CyberPlate (Main)', 'Black'])
+    expect(back.bandGear.bars).toEqual([expect.objectContaining({ name: 'CyberBar', kg: 0 })])
+    const ids = [back.bandGear.bars[0].id, back.bandGear.platforms[0].id, back.bandGear.ropes[0].id]
+    expect(new Set(ids).size).toBe(3)
+    expect(back.workouts[0].entries[0].sets[1].rig).toEqual({ bar: ids[0] })
+    // The same file parsed again makes the same ids.
+    const again = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: {} })
+    expect([again.bandGear.bars[0].id, again.bandGear.platforms[0].id, again.bandGear.ropes[0].id]).toEqual(ids)
+    const into = { unit: 'kg', workouts: [], customEx: [], exWeights: {}, bands: BANDS, bandGear: { ropes: [{ id: 'keep', name: 'Keep' }] } }
+    mergeImport(into, back)
+    expect(into.bandGear.ropes.map(r => r.name)).toEqual(['Keep', 'Black'])
+    expect(into.bandGear.bars.map(b => b.name)).toEqual(['CyberBar'])
+  })
+  it('a new id never takes one the profile already uses', () => {
+    const first = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: {} })
+    const taken = { ropes: [{ id: first.bandGear.bars[0].id, name: 'Other' }] }
+    const back = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: taken })
+    expect(back.bandGear.bars[0].id).not.toBe(taken.ropes[0].id)
+  })
+  it('an older file without the columns imports as before', () => {
+    const lines = workoutsCSV(doc()).split('\r\n')
+    const cut = row => row.split(',').slice(0, WORKOUT_COLUMNS.length - 5).join(',')
+    const old = lines.map(l => (l ? cut(l) : l)).join('\r\n')
+    const back = parseWorkoutCSV(old, { unit: 'kg', bands: BANDS, bandGear: GEAR })
+    expect(back.workouts[0].entries[0].sets.map(s => s.rig)).toEqual([{ dbl: true }, undefined, undefined])
+    expect(back.gearAdded).toBeUndefined()
+  })
+  it('a foreign CSV\'s bar column is not gear', () => {
+    const back = parseWorkoutCSV('Date,Exercise,Reps,Weight,bar\n2026-11-01,Squat,5,100,Olympic\n', { unit: 'kg', bandGear: GEAR })
+    expect(back.workouts[0].entries[0].sets[0].rig).toBeUndefined()
+    expect(back.gearAdded).toBeUndefined()
   })
 })

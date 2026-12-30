@@ -6207,6 +6207,7 @@ export default {
   "Defaults": "За замовчуванням",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Перша резинка в підході приносить їх із собою. Вага грифа входить у діапазон підходу.",
   "Add the CyberPlate and X3 gear": "Додати спорядження CyberPlate і X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Додано до твого інвентарю: {0}. Новий гриф важить 0, доки ти не вкажеш його вагу.",
   "Copy a set’s setup to the sets below": "Копіювати налаштування підходу в підходи нижче",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Якщо змінити резинки в одному підході, зміняться й наступні невиконані підходи з тим самим налаштуванням.",
   "Also set {1}": "Також підхід {1}",

@@ -6176,6 +6176,7 @@ export default {
   "Defaults": "Mặc định",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Dây đầu tiên của một hiệp sẽ mang theo các mục này. Trọng lượng thanh đòn nằm trong khoảng của hiệp.",
   "Add the CyberPlate and X3 gear": "Thêm dụng cụ CyberPlate và X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Đã thêm vào thiết bị của bạn: {0}. Thanh đòn mới nặng 0 cho đến khi bạn nhập trọng lượng.",
   "Copy a set’s setup to the sets below": "Sao chép thiết lập của một hiệp sang các hiệp bên dưới",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Đổi dây của một hiệp thì các hiệp sau chưa tập có cùng thiết lập cũng đổi theo.",
   "Also set {1}": "Cả hiệp {1}",

@@ -6257,6 +6257,7 @@ export default {
   "Defaults": "Standardval",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Ett sets första band tar med sig dessa. Stångens vikt ingår i setets intervall.",
   "Add the CyberPlate and X3 gear": "Lägg till CyberPlate- och X3-utrustningen",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Tillagt i din utrustning: {0}. En ny stång väger 0 tills du anger dess vikt.",
   "Copy a set’s setup to the sets below": "Kopiera ett sets uppsättning till seten nedanför",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "En ändring av ett sets band gäller också de senare seten som återstår och hade samma uppsättning.",
   "Also set {1}": "Även set {1}",

@@ -6213,6 +6213,7 @@ export default {
   "Defaults": "Alapértelmezések",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "A sorozat első gumija ezeket is magával hozza. A rúd súlya a sorozat tartományának része.",
   "Add the CyberPlate and X3 gear": "CyberPlate és X3 eszközök hozzáadása",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Hozzáadva az eszközeidhez: {0}. Egy új rúd 0, amíg meg nem adod a súlyát.",
   "Copy a set’s setup to the sets below": "Sorozat beállításának másolása az alatta lévő sorozatokra",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Ha egy sorozat gumijait módosítod, a későbbi, még hátralévő, azonos beállítású sorozatok is változnak.",
   "Also set {1}": "Szintén: {1}. sorozat",

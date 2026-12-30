@@ -6176,6 +6176,7 @@ export default {
   "Defaults": "Výchozí",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "První guma v sérii přinese tohle s sebou. Hmotnost osy je součástí rozsahu série.",
   "Add the CyberPlate and X3 gear": "Přidat vybavení CyberPlate a X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Přidáno do vybavení: {0}. Nová osa váží 0, dokud nezadáš její hmotnost.",
   "Copy a set’s setup to the sets below": "Kopírovat nastavení série do sérií pod ní",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Změna gum jedné série se přenese i na další dosud neodcvičené série se stejným nastavením.",
   "Also set {1}": "Také série {1}",

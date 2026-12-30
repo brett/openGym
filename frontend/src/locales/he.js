@@ -6117,6 +6117,7 @@ export default {
   "Defaults": "ברירות מחדל",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "הגומייה הראשונה בסט מביאה איתה את אלה. משקל המוט הוא חלק מטווח הסט.",
   "Add the CyberPlate and X3 gear": "הוספת ציוד CyberPlate ו-X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "נוסף לציוד שלך: {0}. מוט חדש שוקל 0 עד שמזינים את משקלו.",
   "Copy a set’s setup to the sets below": "העתקת הגדרת סט לסטים שמתחת",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "שינוי בגומיות של סט עובר גם לסטים הבאים שעוד לא בוצעו ושהייתה להם אותה הגדרה.",
   "Also set {1}": "גם סט {1}",

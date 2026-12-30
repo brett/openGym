@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "Varsayılanlar",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Bir setin ilk bandı bunları da getirir. Barın ağırlığı setin aralığına dahildir.",
   "Add the CyberPlate and X3 gear": "CyberPlate ve X3 ekipmanını ekle",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Ekipmanına eklendi: {0}. Yeni bir bar, ağırlığını girene kadar 0 sayılır.",
   "Copy a set’s setup to the sets below": "Bir setin düzenini alttaki setlere kopyala",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Bir setin bantlarını değiştirmek, aynı düzene sahip sonraki yapılmamış setleri de değiştirir.",
   "Also set {1}": "{1}. set de",

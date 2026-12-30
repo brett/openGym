@@ -705,6 +705,10 @@ function ImportSummary({ parsed: initial, text, close }) {
     {parsed.recordedUnbound > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
       {t('Recorded band force kept but not used, its bands didn’t match: {0}', parsed.recordedUnbound)}
     </div>}
+    {/* Bars, platforms and ropes the file named that the profile did not have (band setups PR 6). */}
+    {!isBW && parsed.gearAdded?.length > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
+      {t('Added to your gear: {0}. A new bar weighs 0 until you set its weight.', new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(parsed.gearAdded))}
+    </div>}
     {/* The file rated its sets. Say so: the column is off by default, so the ratings would
         otherwise arrive invisibly and look like they had been dropped. */}
     {!isBW && (parsed.rirSets + parsed.rpeSets) > 0 && <div className="small dim" style={{ marginBottom: 10 }}>

@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "Domyślne",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Pierwsza guma w serii przynosi je ze sobą. Waga gryfu jest częścią zakresu serii.",
   "Add the CyberPlate and X3 gear": "Dodaj sprzęt CyberPlate i X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Dodano do twojego sprzętu: {0}. Nowy gryf waży 0, dopóki nie podasz jego wagi.",
   "Copy a set’s setup to the sets below": "Kopiuj ustawienie serii do serii poniżej",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Zmiana gum w jednej serii przechodzi też na kolejne niezrobione serie, które miały to samo ustawienie.",
   "Also set {1}": "Także seria {1}",

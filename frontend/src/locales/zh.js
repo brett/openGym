@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "默认",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "一组的第一根弹力带会带上这些。杆的重量计入该组的范围。",
   "Add the CyberPlate and X3 gear": "添加 CyberPlate 和 X3 器械",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "已添加到你的器械：{0}。新杆在你填写重量前按 0 计。",
   "Copy a set’s setup to the sets below": "把一组的设置复制到下面各组",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "改动一组的弹力带时，后面尚未完成、设置相同的组也会一起改。",
   "Also set {1}": "还有第 {1} 组",

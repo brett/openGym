@@ -6220,6 +6220,7 @@ export default {
   "Defaults": "Predefiniti",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Il primo elastico di una serie porta con sé questi. Il peso del bilanciere fa parte dell’intervallo della serie.",
   "Add the CyberPlate and X3 gear": "Aggiungi l’attrezzatura CyberPlate e X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Aggiunto alla tua attrezzatura: {0}. Un bilanciere nuovo pesa 0 finché non ne indichi il peso.",
   "Copy a set’s setup to the sets below": "Copia la configurazione di una serie a quelle sotto",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Una modifica agli elastici di una serie vale anche per le serie successive ancora da fare che avevano la stessa configurazione.",
   "Also set {1}": "Anche la serie {1}",

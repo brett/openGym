@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "기본값",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "세트에 첫 밴드를 넣으면 이것들도 함께 들어갑니다. 바 무게는 세트 범위에 포함됩니다.",
   "Add the CyberPlate and X3 gear": "CyberPlate와 X3 장비 추가",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "장비에 추가됨: {0}. 새 바는 무게를 입력할 때까지 0입니다.",
   "Copy a set’s setup to the sets below": "세트 설정을 아래 세트에 복사",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "한 세트의 밴드를 바꾸면 같은 설정이던 이후의 남은 세트에도 적용됩니다.",
   "Also set {1}": "{1}세트에도",

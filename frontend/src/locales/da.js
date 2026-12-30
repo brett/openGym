@@ -6150,6 +6150,7 @@ export default {
   "Defaults": "Standarder",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Et sæts første elastik tager disse med. Stangens vægt er en del af sættets interval.",
   "Add the CyberPlate and X3 gear": "Tilføj CyberPlate- og X3-udstyret",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Tilføjet til dit udstyr: {0}. En ny stang vejer 0, til du angiver dens vægt.",
   "Copy a set’s setup to the sets below": "Kopiér et sæts opsætning til sættene nedenunder",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "En ændring af ét sæts elastikker gælder også de senere sæt, der mangler og havde samme opsætning.",
   "Also set {1}": "Også sæt {1}",

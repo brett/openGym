@@ -6289,6 +6289,7 @@ export default {
   "Defaults": "ডিফল্ট",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "সেটের প্রথম ব্যান্ডের সঙ্গে এগুলোও আসে। বারের ওজন সেটের পরিসরের অংশ।",
   "Add the CyberPlate and X3 gear": "CyberPlate ও X3 সরঞ্জাম যোগ করুন",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "আপনার সরঞ্জামে যোগ হয়েছে: {0}। নতুন বারের ওজন 0, যতক্ষণ না আপনি তা দেন।",
   "Copy a set’s setup to the sets below": "একটি সেটের সেটআপ নিচের সেটগুলোতে কপি করুন",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "একটি সেটের ব্যান্ড বদলালে পরের যে সেটগুলো এখনও বাকি আর একই সেটআপ ছিল, সেগুলোও বদলায়।",
   "Also set {1}": "সেট {1}-এও",

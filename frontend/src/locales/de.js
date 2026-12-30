@@ -6230,6 +6230,7 @@ export default {
   "Defaults": "Standards",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Das erste Band eines Satzes bringt diese mit. Das Gewicht der Stange gehört zum Bereich des Satzes.",
   "Add the CyberPlate and X3 gear": "CyberPlate- und X3-Ausrüstung hinzufügen",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Zu deiner Ausrüstung hinzugefügt: {0}. Eine neue Stange wiegt 0, bis du ihr Gewicht einträgst.",
   "Copy a set’s setup to the sets below": "Setup eines Satzes auf die Sätze darunter übertragen",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Änderst du die Bänder eines Satzes, ändern sich auch die späteren offenen Sätze mit demselben Setup.",
   "Also set {1}": "Auch Satz {1}",

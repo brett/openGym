@@ -6206,6 +6206,7 @@ export default {
   "Defaults": "Numatytieji",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Pirmoji serijos guma atsineša ir šiuos. Grifo svoris įeina į serijos intervalą.",
   "Add the CyberPlate and X3 gear": "Pridėti CyberPlate ir X3 įrangą",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Pridėta prie tavo įrangos: {0}. Naujas grifas sveria 0, kol nenurodai jo svorio.",
   "Copy a set’s setup to the sets below": "Kopijuoti serijos nustatymą į žemiau esančias serijas",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Pakeitus vienos serijos gumas, keičiasi ir vėlesnės dar neatliktos serijos su tuo pačiu nustatymu.",
   "Also set {1}": "Taip pat serija {1}",

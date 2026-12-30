@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "डिफ़ॉल्ट",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "सेट का पहला बैंड इन्हें साथ लाता है। बार का वज़न सेट की रेंज का हिस्सा है।",
   "Add the CyberPlate and X3 gear": "CyberPlate और X3 का सामान जोड़ें",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "आपके उपकरण में जोड़ा गया: {0}। नया बार तब तक 0 माना जाता है जब तक आप उसका वज़न न डालें।",
   "Copy a set’s setup to the sets below": "किसी सेट का सेटअप नीचे के सेटों पर कॉपी करें",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "किसी सेट के बैंड बदलने पर बाद के बाकी सेट भी बदलते हैं जिनका सेटअप वही था।",
   "Also set {1}": "सेट {1} पर भी",

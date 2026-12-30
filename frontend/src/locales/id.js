@@ -6175,6 +6175,7 @@ export default {
   "Defaults": "Bawaan",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Band pertama sebuah set membawa ini juga. Berat batang termasuk dalam rentang set.",
   "Add the CyberPlate and X3 gear": "Tambah perlengkapan CyberPlate dan X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Ditambahkan ke perlengkapanmu: {0}. Batang baru beratnya 0 sampai kamu mengisinya.",
   "Copy a set’s setup to the sets below": "Salin pengaturan satu set ke set di bawahnya",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Perubahan band pada satu set juga berlaku untuk set berikutnya yang belum selesai dan pengaturannya sama.",
   "Also set {1}": "Juga set {1}",

@@ -4612,6 +4612,7 @@ export const PT_BR_OVERRIDES = {
   "Defaults": "Padrões",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "A primeira banda de uma série traz estes junto. O peso da barra faz parte do intervalo da série.",
   "Add the CyberPlate and X3 gear": "Adicionar o equipamento CyberPlate e X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Adicionado ao seu equipamento: {0}. Uma barra nova pesa 0 até você informar o peso.",
   "Copy a set’s setup to the sets below": "Copiar a configuração de uma série para as de baixo",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Uma mudança nas bandas de uma série também vale para as próximas séries ainda não feitas que tinham a mesma configuração.",
   "Also set {1}": "Também a série {1}",

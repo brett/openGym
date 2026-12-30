@@ -6210,6 +6210,7 @@ export default {
   "Defaults": "Par défaut",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Le premier élastique d’une série apporte ces choix avec lui. Le poids de la barre fait partie de la plage de la série.",
   "Add the CyberPlate and X3 gear": "Ajouter l’équipement CyberPlate et X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Ajouté à ton équipement : {0}. Une nouvelle barre pèse 0 tant que tu n’as pas indiqué son poids.",
   "Copy a set’s setup to the sets below": "Copier la configuration d’une série aux séries suivantes",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Un changement d’élastiques sur une série s’applique aussi aux séries suivantes encore à faire qui avaient la même configuration.",
   "Also set {1}": "Aussi la série {1}",

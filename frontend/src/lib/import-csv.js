@@ -24,7 +24,8 @@
 import { normalizeTempo } from './tempo.js'
 import { cleanRepHold } from './rep-hold.ts'
 import { cleanBands, bandsFromCell, effectiveAssist } from './bands.js'
-import { withBandCounts, withDoubled, setBandCounts } from './band-setup.ts'
+import { withBandCounts, withDoubled, setBandCounts, rigGearOf, withRigGear, hasSetup } from './band-setup.ts'
+import { cleanGear, gearFromName, GEAR_KINDS, GEAR_RIG_KEY } from './band-gear.ts'
 import { setupKey } from './band-fingerprint.ts'
 import { EXDB, EXIDX, canonicalExId, isCardio as isCardioEx } from './exercises.ts'
 import { uid } from './format.ts'
@@ -158,6 +159,13 @@ const COLUMNS = [
   ['recordedLow', ['recorded low']],
   ['recordedHigh', ['recorded high']],
   ['recordedSource', ['recorded source']],
+  // A set's bar, platform and rope by name, its spacers and wedges as counts (ours writes them,
+  // lib/band-gear.ts; band setups PR 6). Read only from our own header.
+  ['bar', ['bar']],
+  ['platform', ['platform']],
+  ['rope', ['rope']],
+  ['spacers', ['spacers']],
+  ['wedges', ['wedges']],
   // A set's own note and its colour tag (ours writes them: lib/set-notes.js, lib/set-tags.js).
   ['setNote', ['set note']],
   ['setColor', ['set color', 'set colour']],
@@ -684,10 +692,13 @@ export function parseWorkoutCSV(text, opts = {}) {
  * catalogue when the app's own display name leaves out what it means (Liftosaur's "Front Raise"
  * is a dumbbell one). `skipped` counts rows the caller already threw away.
  */
-export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = [], skipped: preSkipped = 0, matches, skip, from, to, notes: keepNotes = true, effort: keepEffort = true, bands: ownBands = [] } = {}) {
+export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = [], skipped: preSkipped = 0, matches, skip, from, to, notes: keepNotes = true, effort: keepEffort = true, bands: ownBands = [], bandGear: ownGear = null } = {}) {
   // Bands by name (lib/bands.js): matched to the profile's, a name it lacks becomes a new band.
   const bandList = cleanBands(ownBands)
   const addedBands = []
+  // Gear by name (lib/band-gear.ts gearFromName), the same way: the profile's, plus what the file adds.
+  let gearNow = cleanGear(ownGear)
+  const gearAdded = []
   // Our own export (lib/export-csv.js) says more than the others: the catalogue id, which side of
   // a per-side set a row is, a drop-set's drops as rows of their own. Read that way only when the
   // header says it is ours.
@@ -899,11 +910,41 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       }
     }
     if (own && !timed && !isCardio && /^(yes|true|1)$/i.test(cell(r, 'doubled').trim())) Object.assign(set, withDoubled(set, true))
+    // The gear (band setups PR 6): names matched to this profile's bars, platforms and ropes; a
+    // missing one is made (a bar at 0 kg, listed in the summary); spacers and wedges as counts.
+    // The force below binds only when the set as imported carries exactly the gear the row names:
+    // a name that cannot be bound (a full list) or a count withRigGear drops keeps it unbound.
+    let gearComplete = true
+    if (own && !timed && !isCardio) {
+      const patch = {}
+      const want = {}
+      let i = 0
+      for (const [col, kind] of [['bar', 'bars'], ['platform', 'platforms'], ['rope', 'ropes']]) {
+        const name = map[col] !== undefined ? cell(r, col).trim() : ''
+        if (!name) continue
+        const got = gearFromName(gearNow, kind, name, 1_700_000_000_000 + gearAdded.length * 100 + i++)
+        gearNow = got.gear
+        if (got.added) gearAdded.push(got.added)
+        const k = GEAR_RIG_KEY[kind]
+        if (got.id) { patch[k] = got.id; want[k] = got.id } else gearComplete = false
+      }
+      for (const [col, k] of [['spacers', 'sp'], ['wedges', 'wd']]) {
+        const raw = map[col] !== undefined ? cell(r, col).trim() : ''
+        if (!raw) continue
+        patch[k] = Number(raw)
+        want[k] = Number(raw)
+      }
+      if (Object.keys(patch).length) Object.assign(set, withRigGear(set, patch))
+      // Read back from the final set: a count outside 1 to 20 (or not whole) was dropped.
+      const g = rigGearOf(set)
+      if (Object.entries(want).some(([k, v]) => g[k] !== v)) gearComplete = false
+    }
     // The set's recorded force (band setups PR 5), kept in the row's unit until the conversion pass
     // below. It may bind to the set's setup (`fp`) only on a complete match, judged on the set as
     // finally imported: every name of the bands cell found a band of its own, band_counts is blank
     // or has one count per name, and the set, after withBandCounts and withDoubled clamped it,
-    // carries exactly those bands at those counts. Else it is kept without `fp`, never a load.
+    // carries exactly those bands at those counts, and exactly the gear the row names (above).
+    // Else it is kept without `fp`, never a load.
     if (own && !isCardio) {
       const lo = num(cell(r, 'recordedLow')), hi = num(cell(r, 'recordedHigh'))
       if (lo > 0 && hi >= lo) {
@@ -912,7 +953,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
         const counts = bandMatch?.counts || []
         const want = m.map((id, k) => ({ id, count: counts.length ? Number(counts[k]) : 1 }))
         const got = setBandCounts(set)
-        const complete = m.length === names.length && m.every((id, k) => id && m.indexOf(id) === k)
+        const complete = gearComplete && m.length === names.length && m.every((id, k) => id && m.indexOf(id) === k)
           && (!counts.length || counts.length === names.length)
           && got.length === want.length && want.every(x => got.some(g => g.id === x.id && g.count === x.count))
         const src = cell(r, 'recordedSource')
@@ -1008,9 +1049,13 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       // The other side of the set the previous row started: same set number, side not yet filled.
       if (prev && prev._sides && prev._no === setNo && !prev._sides.includes(side)) {
         prev.sides[side] = half
-        // The set's recorded force is its first line's. A setup this side brings was not the one
-        // that force was judged against, so the force stays but no longer binds.
-        if (set.bands && !prev.bands) { prev.bands = set.bands; if (set.rig) prev.rig = set.rig; if (prev._rec) prev._rec.bind = false }
+        // The set's recorded force is its first line's. A setup this side brings (bands or gear)
+        // was not the one that force was judged against, so the force stays but no longer binds.
+        if (hasSetup(set) && !hasSetup(prev)) {
+          if (set.bands) prev.bands = set.bands
+          if (set.rig) prev.rig = set.rig
+          if (prev._rec) prev._rec.bind = false
+        }
         // The failure this side showed is the set's, as on the first side.
         if (set.failure) prev.failure = true
         prev._sides.push(side)
@@ -1143,6 +1188,8 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
   return {
     kind: 'workouts', source, workouts, customEx: [...created.values()],
     ...(addedBands.length ? { bands: addedBands } : {}),
+    // The profile's gear with what the file added, and the names added (for the summary).
+    ...(gearAdded.length ? { bandGear: gearNow, gearAdded } : {}),
     // distinct library exercises behind the matched rows — the summary calls this
     // "exercises matched", and counting rows there made three exercises read as five
     matched: matchedIds.length,
@@ -1522,6 +1569,13 @@ export function mergeImport(S, parsed) {
   S.customEx = [...S.customEx, ...customs]
   // Bands the file named that this profile did not have yet (lib/bands.js bandsFromCell).
   if (parsed.bands?.length) S.bands = cleanBands([...(Array.isArray(S.bands) ? S.bands : []), ...parsed.bands])
+  // Gear the file named that this profile did not have yet (band setups PR 6), added by id.
+  if (parsed.bandGear) {
+    const own = cleanGear(S.bandGear)
+    const next = { ...own }
+    for (const kind of GEAR_KINDS) next[kind] = [...own[kind], ...parsed.bandGear[kind].filter(e => !own[kind].some(x => x.id === e.id))]
+    S.bandGear = cleanGear(next)
+  }
   S.workouts = [...S.workouts, ...fresh].sort((a, b) => (a.d === b.d ? (a.start || 0) - (b.start || 0) : a.d < b.d ? -1 : 1))
   // seed the weight suggestions from the newest imported set of each lift
   fresh.forEach(w => w.entries.forEach(e => {

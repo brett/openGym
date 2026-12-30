@@ -6176,6 +6176,7 @@ export default {
   "Defaults": "پیش‌فرض‌ها",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "اولین کشِ یک ست این‌ها را هم با خود می‌آورد. وزن میله بخشی از بازه‌ی ست است.",
   "Add the CyberPlate and X3 gear": "افزودن تجهیزات CyberPlate و X3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "به تجهیزاتت اضافه شد: {0}. میله‌ی جدید تا وقتی وزنش را وارد نکنی 0 حساب می‌شود.",
   "Copy a set’s setup to the sets below": "کپی چیدمان یک ست به ست‌های پایین‌تر",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "تغییر کش‌های یک ست به ست‌های بعدیِ انجام‌نشده که همان چیدمان را داشتند هم می‌رود.",
   "Also set {1}": "ست {1} هم",

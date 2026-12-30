@@ -6265,6 +6265,7 @@ export default {
   "Defaults": "الافتراضيات",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "أول شريط في المجموعة يجلب هذه معه. وزن البار جزء من نطاق المجموعة.",
   "Add the CyberPlate and X3 gear": "أضف معدات CyberPlate وX3",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "أُضيف إلى معداتك: {0}. وزن البار الجديد 0 إلى أن تحدده.",
   "Copy a set’s setup to the sets below": "انسخ إعداد المجموعة إلى المجموعات التالية",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "أي تغيير في أشرطة مجموعة ينتقل أيضًا إلى المجموعات اللاحقة التي لم تُنجز بعد وكان لها الإعداد نفسه.",
   "Also set {1}": "وأيضًا المجموعة {1}",

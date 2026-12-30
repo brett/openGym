@@ -6117,6 +6117,7 @@ export default {
   "Defaults": "Oletukset",
   "A set’s first band brings these along. A bar’s weight is part of the set’s range.": "Sarjan ensimmäinen kuminauha tuo nämä mukanaan. Tangon paino kuuluu sarjan vaihteluväliin.",
   "Add the CyberPlate and X3 gear": "Lisää CyberPlate- ja X3-välineet",
+  "Added to your gear: {0}. A new bar weighs 0 until you set its weight.": "Lisätty välineisiisi: {0}. Uusi tanko painaa 0, kunnes annat sen painon.",
   "Copy a set’s setup to the sets below": "Kopioi sarjan asetelma alla oleviin sarjoihin",
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Kun muutat sarjan kuminauhoja, muutos menee myös myöhempiin tekemättömiin sarjoihin, joilla oli sama asetelma.",
   "Also set {1}": "Myös sarja {1}",
