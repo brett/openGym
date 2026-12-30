@@ -194,7 +194,20 @@ describe('set trends with an explicit assist switch', () => {
     const cur = [set(0, 8, ['b-blue'])]
     const prev = [set(0, 8, ['b-red'])]
     expect(setTrendsFor({ id: BAND_PULLUP, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: -1 })
-    expect(setTrendsFor({ id: BAND_PULLUP, assisted: false, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: 1 })
+    // Both sessions logged as not assisted (last time's own switch rides along on lastEntryFor).
+    expect(setTrendsFor({ id: BAND_PULLUP, assisted: false, target: { mode: 'reps' }, sets: cur }, { sets: prev, assisted: false, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: 1 })
+  })
+  // Assisted and not assisted are two setups that never share a record (spec: "the two never share
+  // records or a load rule"), so a set is not held against last time's across a change of assistance.
+  test('no arrow across a change of assistance: 20 kg of help, then 10 kg of resistance', () => {
+    const then = { sets: [set(0, 8, ['b-blue'])], assisted: true, target: { mode: 'reps' } }
+    const now = { id: ROW, assisted: false, target: { mode: 'reps' }, sets: [set(0, 8, ['b-red'])] }
+    expect(setTrendsFor(now, then, { bands: BANDS })).toEqual([null])
+    // And the other way round, and for a plan's switch, and for sets with no bands.
+    expect(setTrendsFor({ ...now, assisted: true, sets: [set(0, 8, ['b-red'])] }, { ...then, assisted: false }, { bands: BANDS })).toEqual([null])
+    expect(setTrendsFor({ id: ROW, target: { mode: 'reps', assisted: true }, sets: [set(20, 8)] }, { sets: [set(25, 8)], target: { mode: 'reps' } }, { bands: BANDS })).toEqual([null])
+    // The same assistance both times, explicit on one side and the exercise's own on the other, still compares.
+    expect(setTrendsFor({ id: BAND_PULLUP, assisted: true, target: { mode: 'reps' }, sets: [set(0, 8, ['b-red'])] }, { sets: [set(0, 8, ['b-blue'])], target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: 1 })
   })
 })
 
@@ -219,10 +232,9 @@ describe('the recorded force as a load', () => {
     const entry = { id: ROW, assisted: true, target: { mode: 'reps' }, sets: [now] }
     // Both loads known: 20 kg of help today against 10 last time, so more help reads as down.
     expect(setTrendsFor(entry, last, { bands: BANDS })[0]).toMatchObject({ dir: -1, by: 'w', delta: 10 })
-    // Without the switch on last time, its set keys without A: the force is stale, and both
-    // sets compare as they were logged.
+    // Without the switch on last time, it was not assisted: another setup, so no arrow at all.
     const { assisted: _drop, ...bare } = last
-    expect(setTrendsFor(entry, bare, { bands: BANDS })[0]).toMatchObject({ dir: 0, delta: 0 })
+    expect(setTrendsFor(entry, bare, { bands: BANDS })[0]).toBe(null)
   })
 })
 

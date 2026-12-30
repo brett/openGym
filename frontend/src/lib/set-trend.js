@@ -22,6 +22,8 @@
 //    machine, or one named so like the band assisted pull-up) more band is less. A band with
 //    no resistance set leaves both sets as they always were: nothing is guessed. A set's bar
 //    counts with its bands (band setups PR 6); a bar since deleted is a load not known.
+//  - Assisted and not assisted are two setups (effectiveAssist on each entry, the way the setup
+//    key's A reads it): across a change of assistance no set is marked.
 //
 // Nothing is stored: it is worked out from the log whenever a row is drawn.
 import { isWarmupRow, isSideSet, hasCompletedWork } from './workout-model.ts'
@@ -109,6 +111,10 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
   // Last time's sets are read on last time's entry: its own assist switch and plan, so a recorded
   // force keyed with |A there stays current (band setups PR 5).
   const lastEn = { id: entry.id, assisted: last?.assisted, target: last?.target }
+  // Assisted and not assisted are two setups that never share a record or a load rule (the
+  // setup key's A), so across a change of assistance there is no arrow: 20 kg of help is not
+  // "more" than 10 kg of resistance, nor less.
+  if (assisted == null && effectiveAssist(entry) !== effectiveAssist(lastEn)) return rows.map(() => null)
   let n = -1
   return rows.map(s => {
     if (!s || isWarmupRow(s)) return null
