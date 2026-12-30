@@ -261,3 +261,81 @@ describe('one decision for the live marks, the finish summary and an edit save (
     expect(rebuildPrHistory([a, b], [CURL], null, { state: S0([a]), ...opts })[1].prs).toEqual([CURL])
   })
 })
+
+// The per-prefix rebuild Task 3b first shipped: each judged workout held by sessionPrs against
+// workouts.slice(0, i). Kept here as the oracle the incremental rebuild must match exactly.
+function rebuildByPrefix(workouts, exerciseIds, moved = null, { state, ...opts } = {}) {
+  const ids = new Set(exerciseIds || [])
+  if (!ids.size) return workouts
+  return workouts.map((w, i) => {
+    const had = w.prs || []
+    const trains = (w.entries || []).some(e => ids.has(e.id))
+    if (!trains || (w !== moved && !had.some(id => ids.has(id)))) return w
+    const { prs: leads } = sessionPrs({ ...(state || {}), workouts: workouts.slice(0, i) }, w.entries, opts)
+    const kept = [...new Set((w.entries || []).map(e => e.id))]
+      .filter(id => ids.has(id) && leads.includes(id) && (w === moved || had.includes(id)))
+    const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]
+    if (prs.length === had.length && prs.every((id, k) => id === had[k])) return w
+    return { ...w, prs }
+  })
+}
+
+describe('the incremental rebuild gives exactly the per-prefix badges', () => {
+  // A small deterministic generator (mulberry32), so a failure names its seed.
+  const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+  const BENCH = '0025', CURL = '0315', MACHINE = '1432'
+  const EX = [ROW, BAND_PULLUP, BENCH, CURL, MACHINE]
+  function history(seed, n) {
+    const R = rng(seed)
+    const pick = list => list[Math.floor(R() * list.length)]
+    const int = (lo, hi) => lo + Math.floor(R() * (hi - lo + 1))
+    const row = exId => {
+      const w = exId === MACHINE ? pick([0, 10, 20, 30, 40]) : exId === BAND_PULLUP || exId === ROW ? pick([0, 0, 5, 10]) : int(4, 20) * 5
+      const s = { w, r: int(0, 12), done: R() > 0.15 }
+      if ((exId === ROW || exId === BAND_PULLUP) && R() > 0.25) s.bands = R() > 0.5 ? [pick(['r', 'y', 'u', 'm'])] : ['r', pick(['y', 'u'])]
+      if (s.bands && R() > 0.8) s.rig = { dbl: true }
+      if (R() > 0.9) s.warmup = true
+      if (R() > 0.92) { s.sec = 30; delete s.r }
+      if (R() > 0.85) s.sides = { L: { w: s.w, r: int(1, 12), done: R() > 0.2 }, R: { w: s.w + pick([0, 5]), r: int(1, 12), done: R() > 0.2 } }
+      if (R() > 0.9) s.rir = int(0, 3)
+      return s
+    }
+    const entry = exId => {
+      const e = { id: exId, target: { mode: 'reps', ...(exId === CURL ? { dbLoad: pick(['each', 'total']) } : {}) }, sets: Array.from({ length: int(1, 4) }, () => row(exId)) }
+      if (exId === ROW && R() > 0.85) e.assisted = true
+      if (R() > 0.9) { e.sets = R() > 0.5 ? [] : [{ done: true, r: 5 }]; e.topW = int(2, 30) * 5 } // legacy topW only
+      else if (R() > 0.7) e.topW = int(2, 30) * 5 // a stale or matching topW beside loaded rows
+      return e
+    }
+    return Array.from({ length: n }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 0, 1) + i * 86400000).toISOString().slice(0, 10)
+      const entries = Array.from({ length: int(1, 4) }, () => entry(pick(EX)))
+      return { id: 'w' + i, d, start: Date.parse(d + 'T10:00:00Z'), entries, prs: R() > 0.4 ? [...new Set(entries.map(e => e.id))].filter(() => R() > 0.3) : [] }
+    })
+  }
+  const opts = { bands: B, unit: 'kg', formula: 'epley' }
+  it('over varied histories, with and without a moved workout', () => {
+    let judged = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const ws = history(seed, 40)
+      const R = rng(seed * 7)
+      const moved = R() > 0.3 ? ws[Math.floor(R() * ws.length)] : null
+      const ids = EX.filter(() => R() > 0.3)
+      const state = S0(ws)
+      const want = rebuildByPrefix(ws, ids, moved, { state, ...opts })
+      const got = rebuildPrHistory(ws, ids, moved, { state, ...opts })
+      expect(got.map(w => w.prs), `seed ${seed}`).toEqual(want.map(w => w.prs))
+      judged += want.filter((w, i) => w !== ws[i]).length
+    }
+    // The histories really move badges, so the comparison is not of two unchanged lists.
+    expect(judged).toBeGreaterThan(50)
+  })
+  it('with the formula and unit read from the state when not given', () => {
+    for (let seed = 100; seed <= 110; seed++) {
+      const ws = history(seed, 30)
+      const state = { ...S0(ws), oneRmFormula: 'brzycki', unit: 'lb' }
+      expect(rebuildPrHistory(ws, EX, ws[5], { state, bands: B }).map(w => w.prs), `seed ${seed}`)
+        .toEqual(rebuildByPrefix(ws, EX, ws[5], { state, bands: B }).map(w => w.prs))
+    }
+  })
+})

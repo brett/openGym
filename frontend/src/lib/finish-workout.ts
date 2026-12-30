@@ -5,7 +5,7 @@ import { bestWeightForEntry, bestWeightFor, cleanupSg } from './history.ts'
 import { hasCompletedWork, isSideSet } from './workout-model.ts'
 import { beatsWeight } from './exercises.ts'
 import { is1RMRecord, formulaOf } from './onerm.ts'
-import { workoutRecordKinds } from './set-records.js'
+import { workoutRecordKinds, weightPrIds } from './set-records.js'
 import { hasSetup } from './band-fingerprint.ts'
 import { rangedBandsOf } from './bands.js'
 import type { Band } from './band-setup.ts'
@@ -132,9 +132,8 @@ export const prOptionsOf = (S: Partial<State> | null | undefined): { formula: st
 export function sessionPrs(H: State, entries: Entry[] | null | undefined, { formula = formulaOf(H), bands, unit }: { formula?: string; bands?: Band[]; unit?: string } = {}): { prs: string[]; e1prs: ({ id: string } & OneRmRecord)[] } {
   const list = entries || []
   const kinds: string[][][] = workoutRecordKinds(H, list, { formula, bands, unit, stored: true })
-  const prs: string[] = []
+  const prs: string[] = weightPrIds(list, kinds)
   const e1prs: ({ id: string } & OneRmRecord)[] = []
-  list.forEach((e, i) => { if (kinds[i]!.some(k => k.includes('weight')) && !prs.includes(e.id)) prs.push(e.id) })
   list.forEach((e, i) => {
     if (prs.includes(e.id)) return
     const rows = e.sets || []

@@ -9,7 +9,10 @@
 // existed) so the date arithmetic and the badge surgery are testable without the UI.
 import { insertChronological, backfillStart } from './backfill.js'
 import { stampWorkout } from './sync-merge.ts'
-import { deviceZone, sessionPrs } from './finish-workout.ts'
+import { deviceZone } from './finish-workout.ts'
+import { prJudge } from './set-records.js'
+import { formulaOf } from './onerm.ts'
+import { knownBands } from './bands.js'
 import type { Band } from './band-setup.ts'
 import type { ISODate, Millis, State, Workout } from '../types/model.ts'
 
@@ -64,21 +67,30 @@ export function retimeWorkout(w: Workout, iso: ISODate, time?: string): Workout 
 // earned the first time one date was nudged. Revoking a claim the order has falsified is a
 // correction; handing out new ones is an invention.
 //
-// No running best is kept here any more: each judged session is held by sessionPrs against the
-// sessions before it in the new order (and `state`'s profile: unit, formula, bands), exactly as the
-// finish summary judged it, so band setups and dumbbell meanings read the same at finish and here.
+// Each judged session is held against the sessions before it in the new order (and `state`'s
+// profile: unit, formula, bands) exactly as the finish summary judged it (sessionPrs): one pass in
+// order with one running baseline per exercise and dumbbell meaning (set-records.js prJudge, built
+// as recordBaseline builds it and judged by the same workoutRecordKinds rules), so band setups and
+// dumbbell meanings read the same at finish and here, and a rebuild over years costs one pass.
 //
 // Only `exerciseIds` are reconsidered — every other badge in history is left exactly as it was.
-export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<string> | null | undefined, moved: object | null = null, { state, ...opts }: PrRebuildOptions = {}): Workout[] {
+export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<string> | null | undefined, moved: object | null = null, { state, formula, bands, unit }: PrRebuildOptions = {}): Workout[] {
   const ids = new Set(exerciseIds || [])
   if (!ids.size) return workouts
-  return workouts.map((w, i) => {
+  const judge = prJudge(ids, {
+    formula: formula || formulaOf(state as State),
+    bands: bands || knownBands(),
+    unit: unit || (state?.unit === 'lb' ? 'lb' : 'kg'),
+  })
+  return workouts.map(w => {
     const had = w.prs || []
     const trains = (w.entries || []).some(e => ids.has(e.id))
     // Only the moved session can gain a badge, and only a held one can be lost: the rest are left
-    // alone without judging them, which keeps a rebuild over years of imported history cheap.
-    if (!trains || (w !== moved && !had.some(id => ids.has(id)))) return w
-    const { prs: leads } = sessionPrs({ ...(state || {}), workouts: workouts.slice(0, i) } as State, w.entries, opts)
+    // alone without judging them (imported history is filed with `prs: []`), though every one
+    // still raises the bar for the sessions after it.
+    if (!trains || (w !== moved && !had.some(id => ids.has(id)))) { judge.add(w); return w }
+    const leads = judge.judge(w.entries)
+    judge.add(w)
     const kept = [...new Set((w.entries || []).map(e => e.id))]
       .filter(id => ids.has(id) && leads.includes(id) && (w === moved || had.includes(id)))
     const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]

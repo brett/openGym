@@ -23,7 +23,7 @@
 // setups with known loads and the same assistance, volume on resisted exercises, never e1rm.
 import { isWarmupRow, isSideSet } from './workout-model.ts'
 import { metricRowsForEntry, workoutAt, bestWeightFor, bestWeightForEntry } from './history.ts'
-import { isAssisted, beatsWeight } from './exercises.ts'
+import { isAssisted, beatsWeight, betterWeight } from './exercises.ts'
 import { estimate1RM, oneRmRepsOf, best1RM, weightedEstimate, FORMULAS, DEFAULT_FORMULA, REP_CAP } from './onerm.ts'
 import { entryAs, entryDbLoad } from './dumbbells.ts'
 import { setupKey, setupLoad } from './band-fingerprint.ts'
@@ -102,30 +102,59 @@ export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, 
   const key = exId + '|' + as + '|' + formula + '|' + unit
   const hit = byKey.get(key)
   if (hit && hit.list === bands) return hit
-  const points = [], bandPts = [], setups = new Map()
-  for (const w of ws) {
-    for (const en of w?.entries || []) {
-      if (en?.id !== exId) continue
-      for (const x of doneSides(en, as)) {
-        if (setupKey(x.row, en, { side: x.side })) {
-          const pt = bandPoint(x, en, unit, bands)
-          bandPts.push(pt)
-          setups.set(pt.key, Math.max(setups.get(pt.key) ?? 0, pt.rr))
-        } else points.push(pointOf(x.s))
+  const acc = baselineAcc(exId, as, formula, unit, bands)
+  for (const w of ws) baselineAdd(acc, w)
+  const base = baselineOf(acc)
+  byKey.set(key, base)
+  return base
+}
+
+// recordBaseline one workout at a time, so the incremental badge rebuild (prJudge) holds a running
+// baseline built exactly as recordBaseline builds it over the same workouts. `weight` and `e1rm`
+// are bestWeightFor's and best1RM's answers per workout, combined the way they combine them
+// (betterWeight across entries, the biggest estimate across workouts).
+function baselineAcc(exId, as, formula, unit, bands) {
+  return { exId, as, formula, unit, list: bands, assisted: isAssisted(exId), weight: 0, e1rm: 0, volume: 0, points: [], bandPts: [], setups: new Map() }
+}
+function baselineAdd(acc, w) {
+  const { exId, as, unit, list: bands } = acc
+  let trains = false
+  for (const en of w?.entries || []) {
+    if (en?.id !== exId) continue
+    trains = true
+    for (const x of doneSides(en, as)) {
+      if (setupKey(x.row, en, { side: x.side })) {
+        const pt = bandPoint(x, en, unit, bands)
+        acc.bandPts.push(pt)
+        acc.setups.set(pt.key, Math.max(acc.setups.get(pt.key) ?? 0, pt.rr))
+      } else {
+        const pt = pointOf(x.s)
+        acc.points.push(pt)
+        if (pt.w * pt.r > acc.volume) acc.volume = pt.w * pt.r
       }
     }
   }
-  const assisted = isAssisted(exId)
-  const base = {
-    exId, assisted, unit, list: bands,
+  if (!trains) return
+  const one = { workouts: [w] }
+  const top = bestWeightFor(one, exId, as)
+  if (top > 0) acc.weight = acc.weight > 0 ? betterWeight(exId, acc.weight, top) : top
+  if (!acc.assisted) {
+    const est = best1RM(one, exId, acc.formula, as)?.est || 0
+    if (est > acc.e1rm) acc.e1rm = est
+  }
+}
+// The baseline as markEntry reads it. It shares the accumulator's lists, which is safe because
+// markEntry never writes them and a running accumulator is only added to after a judgement.
+function baselineOf(acc) {
+  const { exId, assisted, unit, list, points, setups, bandPts } = acc
+  return {
+    exId, assisted, unit, list,
     any: points.length > 0 || bandPts.length > 0,
-    weight: bestWeightFor(H, exId, as),
-    e1rm: assisted ? 0 : (best1RM(H, exId, formula, as)?.est || 0),
-    volume: assisted ? 0 : Math.max(0, ...points.map(p => p.w * p.r)),
+    weight: acc.weight,
+    e1rm: assisted ? 0 : acc.e1rm,
+    volume: assisted ? 0 : acc.volume,
     points, setups, bandPts,
   }
-  byKey.set(key, base)
-  return base
 }
 
 const emptyBaseline = (exId, unit = 'kg', list = knownBands()) => ({
@@ -352,12 +381,70 @@ export function entryMarksAt(entries, idx, base, formula = DEFAULT_FORMULA, opts
  * @returns {string[][][]}
  */
 export function workoutRecordKinds(H, entries, { formula = DEFAULT_FORMULA, bands, unit, stored = false } = {}) {
+  return kindsAgainst(entries, (id, as) => recordBaseline(H, id, { as, formula, ...(bands ? { bands } : {}), ...(unit ? { unit } : {}) }), formula, stored)
+}
+
+// workoutRecordKinds with the baseline of (exercise, meaning) from `baseOf`; entries whose id is
+// not in `only` (when given) are not judged.
+function kindsAgainst(entries, baseOf, formula, stored, only = null) {
   const list = Array.isArray(entries) ? entries : []
   return list.map((e, i) => {
-    if (!e || e.id == null) return []
-    const base = recordBaseline(H, e.id, { as: entryDbLoad(e), formula, ...(bands ? { bands } : {}), ...(unit ? { unit } : {}) })
-    return entryMarksAt(list, i, base, formula, { stored })
+    if (!e || e.id == null || (only && !only.has(e.id))) return []
+    return entryMarksAt(list, i, baseOf(e.id, entryDbLoad(e)), formula, { stored })
   })
+}
+
+/**
+ * The exercises a workout's stored badges name, from its stored kinds: those a row of which has
+ * `weight` (sessionPrs' `prs`), in entry order.
+ * @param {any[] | null | undefined} entries
+ * @param {string[][][]} kinds
+ * @returns {string[]}
+ */
+export function weightPrIds(entries, kinds) {
+  const prs = []
+  ;(entries || []).forEach((e, i) => { if (kinds[i]?.some(k => k.includes('weight')) && !prs.includes(e.id)) prs.push(e.id) })
+  return prs
+}
+
+/**
+ * The stored badges of a run of workouts in date order, one at a time (the badge rebuild,
+ * workout-date.ts rebuildPrHistory): `judge(entries)` gives sessionPrs' `prs` for the exercises in
+ * `exIds` against every workout `add`ed so far, without re-reading them; `add(w)` files the next
+ * workout. One running baseline per exercise and dumbbell meaning, built as recordBaseline builds
+ * it (baselineAdd), so the answer is the one sessionPrs gives against the same workouts. Workouts
+ * are the STORED rows.
+ * @param {Iterable<string>} exIds
+ * @param {{ formula?: string, bands?: any[], unit?: string }} [opts]
+ */
+export function prJudge(exIds, { formula = DEFAULT_FORMULA, bands = knownBands(), unit = 'kg' } = {}) {
+  const ids = new Set(exIds)
+  const done = []
+  const accs = new Map()
+  const accFor = (id, as) => {
+    const key = id + '|' + as
+    let acc = accs.get(key)
+    if (!acc) {
+      // A meaning first met here reads every workout filed so far, once.
+      acc = baselineAcc(id, as, formula, unit, bands)
+      for (const w of done) baselineAdd(acc, w)
+      accs.set(key, acc)
+    }
+    return acc
+  }
+  return {
+    /** @param {any[] | null | undefined} entries @returns {string[]} */
+    judge(entries) {
+      const list = Array.isArray(entries) ? entries : []
+      return weightPrIds(list, kindsAgainst(list, (id, as) => baselineOf(accFor(id, as)), formula, true, ids))
+    },
+    /** @param {any} w */
+    add(w) {
+      if (!(w?.entries || []).some(e => ids.has(e?.id))) return
+      done.push(w)
+      for (const acc of accs.values()) baselineAdd(acc, w)
+    },
+  }
 }
 
 // The baseline of `exId` from the workouts of the STORED `S` before `w`.
