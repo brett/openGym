@@ -240,13 +240,14 @@ export const editingDone = (S: { active?: { editingWorkoutId?: unknown } | null 
 
 /**
  * The rows after row `i` that "Apply to the remaining sets" changes: later work sets not done
- * yet, or every later work set with `{ done: true }` (a past workout edited). Warm-ups keep their own bands, and a warm-up's setup or a set without bands is copied to
- * nothing (none), so the button never overwrites the work sets or clears their bands.
+ * yet, or every later work set with `{ done: true }` (a past workout edited). Warm-ups keep their own bands, and a warm-up's setup or a set without bands or gear is copied to
+ * nothing (none), so the button never overwrites the work sets or clears their bands with an
+ * empty setup. A gear-only setup (a bar on its own, band setups PR 6) is copied, bands cleared.
  */
 export function remainingSetIndexes(sets: SetRow[] | null | undefined, i: number, opts: Reach = {}): number[] {
   const list = Array.isArray(sets) ? sets : []
   const out: number[] = []
-  if (!list[i] || isWarmupRow(list[i]) || !setBandsOf(list[i]).length) return out
+  if (!list[i] || isWarmupRow(list[i]) || !hasSetup(list[i])) return out
   for (let j = i + 1; j < list.length; j++) if (reachable(list[j], opts)) out.push(j)
   return out
 }
@@ -307,14 +308,18 @@ export function setupFollowers(sets: SetRow[] | null | undefined, i: number, old
 
 /**
  * `sets` with row `i` replaced by `next`, and `next`'s setup copied (withSetupOf: each band once)
- * to the rows that had row `i`'s old setup (setupFollowers). A row left without bands copies
- * nothing, as Apply to the remaining sets refuses an empty source. `opts` as setupFollowers.
+ * to the rows that had row `i`'s old setup (setupFollowers). A row left with no bands and no gear
+ * copies nothing, as Apply to the remaining sets refuses an empty source, and neither does an
+ * edit that took row `i`'s last band off (it would clear the bands below), gear or not. A
+ * gear-only setup (band setups PR 6) copies. `opts` as setupFollowers.
  * Never mutates.
  */
 export function withCopyDown(sets: SetRow[], i: number, next: SetRow, opts: Reach = {}): SetRow[] {
   const out = sets.slice()
   out[i] = next
-  if (!setBandsOf(next).length) return out
+  // Nothing to copy from an empty setup, nor from an edit that took the last band off (it would
+  // clear the bands below); gear without bands (a bar on its own, band setups PR 6) copies.
+  if (!hasSetup(next) || (setBandsOf(sets[i]).length && !setBandsOf(next).length)) return out
   const to = new Set(setupFollowers(out, i, sets[i], opts))
   return out.map((s, j) => (to.has(j) ? withSetupOf(s, next) : s))
 }

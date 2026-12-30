@@ -3,7 +3,7 @@
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
 import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
-import { withDoubled, withSetupOf } from '../band-setup.ts'
+import { withDoubled, withSetupOf, hasSetup } from '../band-setup.ts'
 import { nextSetupUp } from '../band-ladder.ts'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
@@ -56,11 +56,13 @@ function bandSeed(S: State, cfg: PlanCfg | null | undefined, options: BuildOptio
   // Per-side sets keep one band choice for the pair (#1351), so they seed like any work set.
   const lastWork = last ? (last.sets || []).filter(x => !isWarmupRow(x)) : []
   const anyBands = lastWork.some(x => setBandsOf(x).length)
-  if (!anyBands && !plan.length) return null
+  // A setup is bands or gear (band setups PR 6: a bar on its own seeds too); the climb needs bands.
+  const anySetup = lastWork.some(hasSetup)
+  if (!anySetup && !plan.length) return null
   const top = cfg.repsMax! > 0 ? cfg.repsMax : cfg.reps
   const climb = anyBands && cfg.prog !== 'off' && !(cfg.weight! > 0) && top! > 0 && lastWork.every(x => !isSideSet(x) && Number(x.r) >= top!)
   const from = cfg.repsMin! > 0 ? cfg.repsMin : cfg.reps
-  return { plan, lastWork, anyBands, climb, from }
+  return { plan, lastWork, anyBands, anySetup, climb, from }
 }
 
 /**
@@ -89,20 +91,21 @@ function climbOf(S: State, prev: unknown): { ids: string[]; doubled: boolean } |
 export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRow[], options: BuildOptions = {}): SetRow[] {
   const seed = bandSeed(S, cfg, options)
   if (!seed) return rows
-  const { plan, lastWork, anyBands, climb, from } = seed
+  const { plan, lastWork, anySetup, climb, from } = seed
   let wi = 0
   return rows.map(r => {
     if (isWarmupRow(r)) return r
     const prev = lastWork[wi] || lastWork[lastWork.length - 1]
     wi++
     // Band setups PR 4: the row at this work-set index last time gives its whole setup (bands,
-    // doubling, any other rig key); one without bands, or no history with bands, the plan's bands.
-    const cur: unknown = anyBands && setBandsOf(prev).length ? prev : { bands: plan }
-    if (!setBandsOf(cur).length) return r
+    // doubling, gear, any other rig key); one with no bands and no gear, or no history with a
+    // setup, the plan's bands.
+    const cur: unknown = anySetup && hasSetup(prev) ? prev : { bands: plan }
+    if (!hasSetup(cur)) return r
     // Each band once (withSetupOf): a stored count above one is not copied, so an old 2× Yellow
     // seeds one Yellow, which the chip shows (decision of 2026-12-25).
     const seeded = withSetupOf(r, cur)
-    if (climb) {
+    if (climb && setBandsOf(cur).length) {
       // The climb starts from last time's setup, counts in its midpoint, and the climbed row takes
       // the ladder's bands at the set's own doubling, each once, keeping the other rig keys.
       const up = climbOf(S, cur)

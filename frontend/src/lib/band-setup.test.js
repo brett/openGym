@@ -332,11 +332,43 @@ describe('copy-down and Apply while a past workout is edited (band setups PR 5)'
     expect(remainingSetIndexes([{ w: 0, r: 10, done: true }, R], 0, { done: true })).toEqual([])
     expect(setupFollowers([R, warm, R], 0, R, { done: true })).toEqual([2])
   })
+  it('with { done: true } (editing a past workout) a gear-only source reaches done rows, and removing the last band still copies nothing', () => {
+    const D = { w: 0, r: 10, bands: ['r'], done: true }
+    const sets = [{ ...D }, { ...D }, { ...D, bands: ['y'] }]
+    expect(withCopyDown(sets, 0, { ...D, rig: { bar: 'cb' } }, { done: true }).map(s => s.rig?.bar)).toEqual(['cb', 'cb', undefined])
+    const bar = { w: 0, r: 10, rig: { bar: 'cb' }, done: true }
+    expect(remainingSetIndexes([bar, { w: 0, r: 10, done: true }], 0, { done: true })).toEqual([1])
+    const both = [{ ...D, rig: { bar: 'cb' } }, { ...D, rig: { bar: 'cb' } }]
+    expect(withCopyDown(both, 0, { w: 0, r: 10, rig: { bar: 'cb' }, done: true }, { done: true })[1]).toEqual(both[1])
+  })
   it('editingDone reads the editor flag, not a backfill', () => {
     expect(editingDone({ active: { editingWorkoutId: 'w1' } })).toBe(true)
     expect(editingDone({ active: {} })).toBe(false)
     expect(editingDone({ active: { backfill: true } })).toBe(false)
     expect(editingDone({ active: null })).toBe(false)
     expect(editingDone(null)).toBe(false)
+  })
+})
+
+// Band setups PR 6: a setup can be gear without bands (a bar on its own).
+describe('gear-only setups copy and apply', () => {
+  const rows = () => [
+    { w: 0, r: 10, rig: { bar: 'cb' } },
+    { w: 0, r: 10 },
+    { w: 0, r: 10, done: true },
+    { w: 0, r: 10 },
+  ]
+  it('Apply reaches the remaining open sets from a gear-only source', () => {
+    expect(remainingSetIndexes(rows(), 0)).toEqual([1, 3])
+    expect(applySetupToRemaining(rows(), 0).map(s => s.rig)).toEqual([{ bar: 'cb' }, { bar: 'cb' }, undefined, { bar: 'cb' }])
+  })
+  it('copy-down goes from a gear-only source to the rows that had its old setup', () => {
+    const sets = [{ w: 0, r: 10 }, { w: 0, r: 10 }, { w: 0, r: 10, bands: ['r'] }]
+    const out = withCopyDown(sets, 0, { w: 0, r: 10, rig: { bar: 'cb' } })
+    expect(out.map(s => s.rig?.bar)).toEqual(['cb', 'cb', undefined])
+  })
+  it('taking the last band off copies nothing, gear or not', () => {
+    const sets = [{ w: 0, r: 10, bands: ['r'], rig: { bar: 'cb' } }, { w: 0, r: 10, bands: ['r'], rig: { bar: 'cb' } }]
+    expect(withCopyDown(sets, 0, { w: 0, r: 10, rig: { bar: 'cb' } })[1]).toEqual(sets[1])
   })
 })

@@ -73,3 +73,15 @@ describe('a per-side row a policy adds keeps the setup (band setups PR 4)', () =
     expect(plain.map(s => [s.bands, s.rig])).toEqual([[['y'], { dbl: true }], [['y'], { dbl: true }]])
   })
 })
+
+describe('a bar-only setup seeds (band setups PR 6)', () => {
+  it('a row that had a bar and no bands starts with that bar', () => {
+    const cfg = { id: BAND_EX, mode: 'reps', sets: 2, reps: 8, weight: 0 }
+    const { S, routine } = stateWith(cfg, [
+      { w: 0, r: 5, done: true, rig: { bar: 'cb', plat: 'cp' } },
+      { w: 0, r: 5, done: true, bands: ['r'], rig: { bar: 'cb' } },
+    ])
+    const rows = work(buildPlannedEntry(S, cfg, routine))
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[undefined, { bar: 'cb', plat: 'cp' }], [['r'], { bar: 'cb' }]])
+  })
+})

@@ -239,9 +239,9 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     <GearFields value={rigGearOf(set)} gear={gear} onChange={patch => mutate(row => withRigGear(row, patch))} />
     {followText && <div className="muted small setup-follow" role="status">{followText}</div>}
     <div className="setup-actions">
-      {/* A warm-up's bands are its own: never copied onto the work sets. Without bands there is
-          nothing to copy, and copying would clear the sets below. */}
-      {!isWarmupRow(set) && <Button disabled={!rest.length || !setBandsOf(set).length} onClick={applyRest}>{t('Apply to the remaining sets')}</Button>}
+      {/* A warm-up's bands are its own: never copied onto the work sets. Without bands or gear
+          there is nothing to copy, and copying would clear the sets below. */}
+      {!isWarmupRow(set) && <Button disabled={!rest.length || !hasSetup(set)} onClick={applyRest}>{t('Apply to the remaining sets')}</Button>}
       <Button variant="primary" onClick={close}>{t('Done')}</Button>
     </div>
   </div>

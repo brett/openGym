@@ -293,6 +293,17 @@ describe('apply and doubling guards (review)', () => {
     expect(button(host, 'Done')).toBeTruthy()
   })
 
+  it('a set with a bar and no bands applies it to the open sets below, clearing their bands (band setups PR 6)', () => {
+    activeWith([{ w: 0, r: 10, rig: { bar: 'cb' } }, { w: 0, r: 10, bands: ['k'] }, { w: 0, r: 10, done: true, bands: ['k'] }],
+      { bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }] } })
+    const host = openSheet(0)
+    expect(button(host, 'Apply to the remaining sets').disabled).toBe(false)
+    act(() => button(host, 'Apply to the remaining sets').click())
+    expect(liveSets()).toEqual([
+      { w: 0, r: 10, rig: { bar: 'cb' } }, { w: 0, r: 10, rig: { bar: 'cb' } }, { w: 0, r: 10, done: true, bands: ['k'] },
+    ])
+  })
+
   it('a set without bands cannot apply, nor be doubled', () => {
     activeWith([{ w: 0, r: 10 }, { w: 0, r: 10, bands: ['k'], rig: { dbl: true } }])
     const host = openSheet(0)
