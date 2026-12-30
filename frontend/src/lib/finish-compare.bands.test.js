@@ -26,13 +26,18 @@ const set = (w, r, bands, extra = {}) => ({ w, r, done: true, ...(bands ? { band
 const entry = (id, sets, more = {}) => ({ id, target: { mode: 'reps' }, sets, ...more })
 const workout = (id, d, e) => ({ id, d, start: Date.parse(d + 'T10:00:00'), end: Date.parse(d + 'T11:00:00'), entries: [e] })
 
-// Both answers for one pair: the live arrow's direction (null for none) and the finish trend.
-function both(id, prev, cur, { prevMore = {}, curMore = {} } = {}) {
-  const then = entry(id, [prev], prevMore), now = entry(id, [cur], curMore)
-  const [live] = setTrendsFor(now, then, { unit: 'kg', bands: rangedBandsOf(S), gear: bandGearOf(S) })
+// Both answers for sessions of sets: the live arrows' directions (null for none) and the finish trend.
+function many(id, prev, cur, { prevMore = {}, curMore = {} } = {}) {
+  const then = entry(id, prev, prevMore), now = entry(id, cur, curMore)
+  const live = setTrendsFor(now, then, { unit: 'kg', bands: rangedBandsOf(S), gear: bandGearOf(S) }).map(t => (t ? t.dir : null))
   const w1 = workout('w1', '2026-12-01', then), w2 = workout('w2', '2026-12-03', now)
   const [row] = finishCompare({ ...S, workouts: [w1, w2] }, w2)
-  return { live: live ? live.dir : null, finish: row.trend }
+  return { live, finish: row.trend }
+}
+// One set a side.
+function both(id, prev, cur, more) {
+  const r = many(id, [prev], [cur], more)
+  return { live: r.live[0], finish: r.finish }
 }
 
 describe('the finish summary agrees with the live set arrow on a band set', () => {
@@ -50,6 +55,18 @@ describe('the finish summary agrees with the live set arrow on a band set', () =
   })
   test('the same setup for more reps is up on both', () => {
     expect(both(ROW, set(0, 8, ['b-red'], { rig: { bar: 'light' } }), set(0, 10, ['b-red'], { rig: { bar: 'light' } }))).toEqual({ live: 1, finish: 1 })
+  })
+  test('the same estimated 1RM is the same on both (12 kg × 10, then 15 kg × 2)', () => {
+    expect(both(ROW, set(2, 10, ['b-red']), set(5, 2, ['b-red']))).toEqual({ live: 0, finish: 0 })
+  })
+  test('every set up is up, whichever set is the heaviest (10 kg band: 10×10, 9×1, then 9.5×12, 11×1)', () => {
+    const r = many(ROW, [set(10, 10, ['b-red']), set(9, 1, ['b-red'])], [set(9.5, 12, ['b-red']), set(11, 1, ['b-red'])])
+    expect(r).toEqual({ live: [1, 1], finish: 1 })
+  })
+  test('the set arrows\' majority decides, then an extra set', () => {
+    expect(many(ROW, [set(0, 10, ['b-red']), set(0, 10, ['b-red']), set(0, 10, ['b-red'])], [set(0, 11, ['b-red']), set(0, 11, ['b-red']), set(0, 9, ['b-red'])]))
+      .toEqual({ live: [1, 1, -1], finish: 1 })
+    expect(many(ROW, [set(0, 10, ['b-red'])], [set(0, 10, ['b-red']), set(0, 6, ['b-red'])])).toEqual({ live: [0, null], finish: 1 })
   })
   test('doubled is the heavier setup', () => {
     const r = both(ROW, set(0, 10, ['b-red']), set(0, 8, ['b-red'], { rig: { dbl: true } }))

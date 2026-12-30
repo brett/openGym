@@ -5,8 +5,8 @@
 import { isWarmupRow, isFailureSet, dropsOf } from './workout-model.ts'
 import { buildPlannedEntry } from './session-start.js'
 import { workoutAt, modeOf, burstRepsOf } from './history.ts'
-import { setBandsOf, effectiveAssist, rangedBandsOf } from './bands.js'
-import { withSetupLoads, sameAssistance, lastEntryAs, setTrend } from './set-trend.js'
+import { setBandsOf, rangedBandsOf } from './bands.js'
+import { withSetupLoads, sameAssistance, lastEntryAs, setTrendsFor } from './set-trend.js'
 import { formulaOf } from './onerm.ts'
 import { bandGearOf } from './band-gear.ts'
 import { profileUnit } from './ex-unit.js'
@@ -56,29 +56,23 @@ export function trendOf(today, last) {
 }
 
 /**
- * The arrow of a lift, read the way the live set arrow reads its sets (set-trend.js): none across
- * a change of assistance (sameAssistance), and band sets by their setup's load on top of their
- * weight (withSetupLoads: bands, doubling, the bar, a recorded force). A band lift's session is
- * its reference set, the heaviest load (on bands that help, effectiveAssist, the least), held
- * against last time's with the live rule (setTrend: the estimated 1RM settles heavier for fewer
- * reps), then by total reps. Without a known load the sets are read as they always were.
+ * The arrow of a lift. None across a change of assistance, as the live set arrow (set-trend.js
+ * sameAssistance). A band lift (a set with a known setup load: bands, doubling, the bar, a
+ * recorded force; withSetupLoads) is read by the live arrows themselves, set N against set N
+ * (setTrendsFor): their majority decides, then an extra set (more sets is up). So a band set
+ * reads the same at the finish as under the row, the estimated 1RM settling heavier for fewer
+ * reps and more band being less on bands that help. Anything else, and a band whose load is not
+ * known, is read as it always was (trendOf).
  */
 function liftTrend(st, entry, lastEntry, today, last) {
   if (!last?.length) return null
   const lastEn = lastEntryAs(entry, lastEntry)
   if (!sameAssistance(entry, lastEn)) return null
-  const r = withSetupLoads(doneWork(entry), doneWork(lastEntry), entry, lastEn,
-    { unit: profileUnit(st), bands: rangedBandsOf(st), gear: bandGearOf(st) })
-  if (!r.loaded) return trendOf(today, last)
-  const assisted = effectiveAssist(entry)
-  const plain = sets => sets.map(s => ({ w: Number(s.w) || 0, r: Math.round(Number(s.r)) }))
-  const a = plain(r.cur), b = plain(r.prev)
-  const better = (x, y) => (assisted ? x.w < y.w : x.w > y.w) || (x.w === y.w && x.r > y.r)
-  const ref = sets => sets.reduce((m, s) => (!m || better(s, m) ? s : m), null)
-  const tr = setTrend(ref(a), ref(b), { assisted, formula: formulaOf(st) })
-  if (tr?.dir) return tr.dir
-  const dr = reps(a) - reps(b)
-  return dr ? Math.sign(dr) : 0
+  const opts = { unit: profileUnit(st), bands: rangedBandsOf(st), gear: bandGearOf(st) }
+  if (!withSetupLoads(doneWork(entry), doneWork(lastEntry), entry, lastEn, opts).loaded) return trendOf(today, last)
+  const then = { ...lastEn, sets: lastEntry.sets.filter(s => s && s.done && !isWarmupRow(s)) }
+  const sum = setTrendsFor(entry, then, { ...opts, formula: formulaOf(st) }).reduce((n, tr) => n + (tr ? tr.dir : 0), 0)
+  return Math.sign(sum || today.length - last.length)
 }
 
 /**
