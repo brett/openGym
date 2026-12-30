@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { workoutsOn, backfillStart, backfillEnd, insertChronological, completeBackfill, markAllSetsDone, historyAsOf, sessionHistory } from './backfill.js'
+import { recordBaseline } from './set-records.js'
+import { setupLastIndex } from './setup-last.js'
 
 const w = (id, d, start = 0) => ({ id, d, start })
 
@@ -132,6 +134,36 @@ describe('sessionHistory', () => {
     const legacy = [w('a', '2026-01-01', 10), { ...w(undefined, '2026-01-05', 10), id: undefined }, w('d', '2026-01-09', 10)]
     const old = { workouts: legacy, exWeights: {}, active: { d: '2026-01-05', start: 10, editingWorkoutId: '2026-01-05|10' } }
     expect(sessionHistory(old).workouts.map(x => x.d)).toEqual(['2026-01-01'])
+  })
+
+  // Codex (band setups PR 5 + 6): every render of a past session built a new history array, so
+  // the indexes kept per array (recordBaseline, setupLastIndex, gymSplitView) were rebuilt each
+  // render, 36 ms an exercise at 2000 workouts. The same log and the same session give the same
+  // array; a change to either gives a new one.
+  it('gives the same history array for the same log and session, a new one when either changes', () => {
+    const ex = { id: 'curl', sets: [{ w: 10, r: 8, done: true }] }
+    const log = [{ ...w('a', '2026-01-01', 10), entries: [ex] }, { ...w('b', '2026-01-05', 10), entries: [ex] }, { ...w('d', '2026-01-09', 10), entries: [ex] }]
+    const exWeights = { curl: { w: 10, d: '2026-01-02' } }
+    const active = { d: '2026-01-06', start: 50, backfill: { durationMin: 60 } }
+    // A render builds a new state object around the same stored arrays (exView, sessionGymView).
+    const first = sessionHistory({ unit: 'kg', workouts: log, exWeights, active })
+    const again = sessionHistory({ unit: 'kg', workouts: log, exWeights, active: { ...active } })
+    expect(again.workouts).toBe(first.workouts)
+    expect(again.exWeights).toBe(first.exWeights)
+    expect(recordBaseline(again, 'curl')).toBe(recordBaseline(first, 'curl'))
+    expect(setupLastIndex(again, 'curl')).toBe(setupLastIndex(first, 'curl'))
+    // A set logged (a new log array), another day, another start or the edited workout: new.
+    const logged = sessionHistory({ unit: 'kg', workouts: [...log], exWeights, active })
+    expect(logged.workouts).not.toBe(first.workouts)
+    expect(logged.workouts.map(x => x.id)).toEqual(['a', 'b'])
+    expect(sessionHistory({ workouts: log, exWeights, active: { ...active, d: '2026-01-10' } }).workouts.map(x => x.id)).toEqual(['a', 'b', 'd'])
+    expect(sessionHistory({ workouts: log, exWeights, active: { ...active, d: '2026-01-05', start: 5 } }).workouts.map(x => x.id)).toEqual(['a'])
+    expect(sessionHistory({ workouts: log, exWeights, active: { d: '2026-01-06', start: 50, editingWorkoutId: 'zz' } }).workouts.map(x => x.id)).toEqual(['a', 'b'])
+    expect(sessionHistory({ workouts: log, exWeights, active: { d: '2026-01-05', start: 10, editingWorkoutId: 'b' } }).workouts.map(x => x.id)).toEqual(['a'])
+    expect(sessionHistory({ workouts: log, exWeights, active: { d: '2026-01-05', start: 10, backfill: { replaceId: 'b' } } }).workouts.map(x => x.id)).toEqual(['a'])
+    // Working weights: the same object for the same weights and day; a new one when they change.
+    expect(sessionHistory({ workouts: log, exWeights: { ...exWeights }, active }).exWeights).not.toBe(first.exWeights)
+    expect(sessionHistory({ workouts: log, exWeights, active: { ...active, d: '2026-01-01' } }).exWeights).toEqual({})
   })
 })
 

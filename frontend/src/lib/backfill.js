@@ -29,11 +29,32 @@ export const backfillEnd = active => active.start + Math.max(1, active.backfill?
 // A view for reading only: the lists are new, everything else is S's own.
 // `strict` leaves out a workout started at the very same moment too: the one being edited, when
 // it predates ids and has none to leave it out by.
+//
+// The same log and the same cut give the same arrays (one remembered per stored array), so the
+// indexes kept per history array (set-records.js recordBaseline, setup-last.js, gym-split.js)
+// survive a re-render of a past session instead of being rebuilt on every one. Stored arrays are
+// replaced, never changed in place, so a new set or session is a new key.
+const cutCache = new WeakMap()
+const weightsCache = new WeakMap()
+const EMPTY_LOG = []
+const EMPTY_WEIGHTS = {}
 export function historyAsOf(S, { d, start = 0, replaceId = null, strict = false }) {
   const sameDayBefore = w => (strict ? (w.start || 0) < start : (w.start || 0) <= start)
   const filedBefore = w => (w.d || '') < d || ((w.d || '') === d && sameDayBefore(w))
-  const workouts = (S.workouts || []).filter(w => filedBefore(w) && !(replaceId != null && w.id === replaceId))
-  const exWeights = Object.fromEntries(Object.entries(S.exWeights || {}).filter(([, kept]) => !kept?.d || kept.d <= d))
+  const log = S.workouts || EMPTY_LOG
+  const cut = `${d}\u0000${start}\u0000${replaceId}\u0000${strict}`
+  let workouts = cutCache.get(log)?.[cut]
+  if (!workouts) {
+    workouts = log.filter(w => filedBefore(w) && !(replaceId != null && w.id === replaceId))
+    // One cut per array: a session reads one, so older ones are only kept until the log changes.
+    cutCache.set(log, { [cut]: workouts })
+  }
+  const kept = S.exWeights || EMPTY_WEIGHTS
+  let exWeights = weightsCache.get(kept)?.[d]
+  if (!exWeights) {
+    exWeights = Object.fromEntries(Object.entries(kept).filter(([, x]) => !x?.d || x.d <= d))
+    weightsCache.set(kept, { [d]: exWeights })
+  }
   return { ...S, workouts, exWeights }
 }
 
