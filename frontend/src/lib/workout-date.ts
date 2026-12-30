@@ -8,11 +8,14 @@
 // Kept pure and separate from backfill.js (which is about logging a session that never
 // existed) so the date arithmetic and the badge surgery are testable without the UI.
 import { insertChronological, backfillStart } from './backfill.js'
-import { bestWeightForEntry } from './history.ts'
-import { beatsWeight } from './exercises.ts'
 import { stampWorkout } from './sync-merge.ts'
-import { deviceZone } from './finish-workout.ts'
-import type { ISODate, Millis, Workout } from '../types/model.ts'
+import { deviceZone, sessionPrs } from './finish-workout.ts'
+import type { Band } from './band-setup.ts'
+import type { ISODate, Millis, State, Workout } from '../types/model.ts'
+
+/** What a badge rebuild judges with: the stored state's profile (its `workouts` are replaced), and
+ * the formula, band list and unit the finish summary used (sessionPrs). */
+export type PrRebuildOptions = { state?: Partial<State>; formula?: string; bands?: Band[]; unit?: string }
 
 /** What tells two copies of a workout apart: its id, or a legacy record's day and start. */
 type WorkoutKeyed = { id?: string | null; d?: ISODate; start?: Millis } | null | undefined
@@ -50,9 +53,9 @@ export function retimeWorkout(w: Workout, iso: ISODate, time?: string): Workout 
   return moved
 }
 
-// `prs` is written once, at finish, against the all-time best (bestWeightFor) — which reads as
-// chronological only because history normally grows forwards. Once a session moves, a badge it
-// was given may no longer be true.
+// `prs` is written once, at finish, by sessionPrs — which reads as chronological only because
+// history normally grows forwards. Once a session moves, or an edit changes what it lifted, a badge
+// it was given may no longer be true.
 //
 // The rule is deliberately asymmetric: a move can take a badge away from any session whose
 // claim the new order breaks, but only the session that moved can gain one. Imported and
@@ -61,30 +64,25 @@ export function retimeWorkout(w: Workout, iso: ISODate, time?: string): Workout 
 // earned the first time one date was nudged. Revoking a claim the order has falsified is a
 // correction; handing out new ones is an invention.
 //
+// No running best is kept here any more: each judged session is held by sessionPrs against the
+// sessions before it in the new order (and `state`'s profile: unit, formula, bands), exactly as the
+// finish summary judged it, so band setups and dumbbell meanings read the same at finish and here.
+//
 // Only `exerciseIds` are reconsidered — every other badge in history is left exactly as it was.
-export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<string> | null | undefined, moved: object | null = null): Workout[] {
+export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<string> | null | undefined, moved: object | null = null, { state, ...opts }: PrRebuildOptions = {}): Workout[] {
   const ids = new Set(exerciseIds || [])
   if (!ids.size) return workouts
-  const best = new Map()
-  return workouts.map(w => {
+  return workouts.map((w, i) => {
     const had = w.prs || []
-    const kept = []
-    let trains = false
-    for (const e of w.entries || []) {
-      if (!ids.has(e.id)) continue
-      trains = true
-      const top = bestWeightForEntry(e)
-      // Leads everything dated before it. The running best grows whether or not a badge is
-      // written, so a session that cannot gain one still raises the bar for the next. "Leads"
-      // is the finish sheet's own test (beatsWeight): on an assistance machine the record is the
-      // least help, so there a lighter load leads (issue #232).
-      const leads = beatsWeight(e.id, top, best.get(e.id) || 0)
-      if (leads) best.set(e.id, top)
-      if (leads && (w === moved || had.includes(e.id))) kept.push(e.id)
-    }
-    if (!trains) return w
+    const trains = (w.entries || []).some(e => ids.has(e.id))
+    // Only the moved session can gain a badge, and only a held one can be lost: the rest are left
+    // alone without judging them, which keeps a rebuild over years of imported history cheap.
+    if (!trains || (w !== moved && !had.some(id => ids.has(id)))) return w
+    const { prs: leads } = sessionPrs({ ...(state || {}), workouts: workouts.slice(0, i) } as State, w.entries, opts)
+    const kept = [...new Set((w.entries || []).map(e => e.id))]
+      .filter(id => ids.has(id) && leads.includes(id) && (w === moved || had.includes(id)))
     const prs = [...new Set([...had.filter(id => !ids.has(id)), ...kept])]
-    if (prs.length === had.length && prs.every((id, i) => id === had[i])) return w
+    if (prs.length === had.length && prs.every((id, k) => id === had[k])) return w
     return { ...w, prs }
   })
 }
@@ -96,7 +94,7 @@ export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<stri
 // The moved workout carries the time of the move (stampWorkout): a conflict with a copy that
 // still holds it where it was keeps the version edited last, not whichever copy is newer as a
 // whole — a phone that logged a weigh-in since would otherwise put it back.
-export function moveWorkout(workouts: Workout[] | null | undefined, ref: WorkoutKeyed, iso: ISODate, time?: string, now: Millis = Date.now(), zone: string | null = deviceZone()): Workout[] | null {
+export function moveWorkout(workouts: Workout[] | null | undefined, ref: WorkoutKeyed, iso: ISODate, time?: string, now: Millis = Date.now(), zone: string | null = deviceZone(), opts: PrRebuildOptions = {}): Workout[] | null {
   const list = Array.isArray(workouts) ? workouts : []
   const current = list.find(w => sameWorkout(w, ref))
   if (!current) return null
@@ -105,7 +103,7 @@ export function moveWorkout(workouts: Workout[] | null | undefined, ref: Workout
   const { tz: _old, ...retimed } = retimeWorkout(current, iso, time)
   const moved = stampWorkout({ ...retimed, ...(zone ? { tz: zone } : {}) }, now)
   const filed = insertChronological(list.filter(w => w !== current), moved)
-  return rebuildPrHistory(filed, (current.entries || []).map(e => e.id), moved)
+  return rebuildPrHistory(filed, (current.entries || []).map(e => e.id), moved, opts)
 }
 
 // The longest a session can be said to have run: a day. Past that it is a typo (99999 read as

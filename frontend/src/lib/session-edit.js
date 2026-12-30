@@ -10,7 +10,7 @@
 // between two copies keeps the version edited last (lib/sync-merge.js). So the edit replaces the
 // old copy wherever it is, is never joined by it as a duplicate, and an older copy cannot come
 // back over it on a 409.
-import { buildCompletedWorkout } from './finish-workout.ts'
+import { buildCompletedWorkout, prOptionsOf } from './finish-workout.ts'
 import { beatsWeight } from './exercises.ts'
 import { bestWeightForEntry, workoutVolume } from './history.ts'
 import { hasCompletedWork } from './workout-model.ts'
@@ -159,7 +159,7 @@ export function saveWorkoutEdit(state, now = Date.now()) {
   // leads with, and a later one loses its own if the edit raised the bar above it — the same
   // asymmetric rule a date move follows, so imported history never sprouts trophies.
   const touched = [...new Set([...list(current.entries), ...record.entries].map(e => e?.id).filter(id => id != null))]
-  state.workouts = rebuildPrHistory(state.workouts, touched, record)
+  state.workouts = rebuildPrHistory(state.workouts, touched, record, { state, ...prOptionsOf(state) })
   const saved = state.workouts.find(w => keyOf(w) === key)
   lowerKeptWeights(state, touched, current, saved)
   state.active = null

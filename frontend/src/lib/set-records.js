@@ -170,6 +170,27 @@ export function recordKindsOf(set, base, formula = DEFAULT_FORMULA) {
   return kinds
 }
 
+// The stored badges' tests on a set without a setup (lib/finish-workout.ts sessionPrs), against the
+// running best: the load test of isWeightPr and the estimate test of is1RMRecord, where a best of 0
+// (nothing loaded, nothing estimated before) is beaten. A set without reps (a weighted hold) is
+// tested for its load only. Applied judged or not; recordKindsOf stays the live trophy's rule.
+function storedKindsOf(set, base, formula = DEFAULT_FORMULA) {
+  const w = num(set.w), r = Math.round(num(set.r))
+  const kinds = []
+  if (w > 0 && beatsWeight(base.exId, w, base.weight)) kinds.push('weight')
+  if (r > 0 && !base.assisted && w > 0) {
+    const est = estimate1RM(w, oneRmRepsOf(set, r), formula, set.rir ?? null)
+    if (est != null && est > base.e1rm + EPS) kinds.push('e1rm')
+  }
+  return kinds
+}
+
+// The baseline with one more load folded into its weight only (a stored badge's weighted hold).
+function foldLoad(base, w) {
+  const better = w > 0 && (base.weight <= 0 || (base.assisted ? w < base.weight : w > base.weight))
+  return better ? { ...base, weight: w } : base
+}
+
 // The baseline with one more done set folded in, for the sets after it in the same session.
 function fold(base, set, formula) {
   const w = num(set.w), r = Math.round(num(set.r))
@@ -221,8 +242,11 @@ function foldBand(base, pt, s, formula) {
  * `{ marks, running }`. Marks only when `judged` (the history before the session holds the
  * exercise); every done side is folded either way, so the next entry or session is held against
  * this one. `as` is the meaning the baseline reads loads in: keys always come from the stored rows.
+ * `stored` adds the stored badges' rule (finish-workout.ts sessionPrs) on rows without a setup: a
+ * first load or estimate counts, judged or not, and so does the load of a done weighted hold
+ * (storedKindsOf). Rows with a setup are judged the same either way.
  */
-export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!base?.any, { as = 'as' } = {}) {
+export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!base?.any, { as = 'as', stored = false } = {}) {
   const rows = entry?.sets || []
   const marks = rows.map(() => [])
   if (!base) return { marks, running: base }
@@ -237,15 +261,23 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
     const kinds = new Set()
     for (const side of isSideSet(row) ? ['L', 'R'] : [null]) {
       const s = side ? read?.sides?.[side] : read
-      if (s?.done !== true || !(num(s.r) > 0)) continue
-      // Records are rep work; a hold or a cardio row carries no reps and drops out here.
-      if (row.sec != null && row.r == null) continue
+      if (s?.done !== true) continue
+      // Records are rep work; a hold or a cardio row carries no reps and drops out here. A stored
+      // badge still counts the load of a weighted one without a setup, as sessionPrs always did.
+      if (!(num(s.r) > 0) || (row.sec != null && row.r == null)) {
+        if (stored && num(s.w) > 0 && !setupKey(row, entry, { side })) {
+          for (const k of storedKindsOf({ w: s.w }, running, formula)) kinds.add(k)
+          running = foldLoad(running, num(s.w))
+        }
+        continue
+      }
       if (setupKey(row, entry, { side })) {
         const pt = bandPoint({ row, side, s }, entry, unit, list)
         if (judged) for (const k of setupKindsOf(pt, running)) kinds.add(k)
         running = foldBand(running, pt, s, formula)
       } else {
         if (judged) for (const k of recordKindsOf(s, running, formula)) kinds.add(k)
+        if (stored) for (const k of storedKindsOf(s, running, formula)) kinds.add(k)
         running = fold(running, s, formula)
       }
       folded = true
@@ -285,6 +317,26 @@ export function entryMarksAt(entries, idx, base, formula = DEFAULT_FORMULA, opts
   let running = base
   for (let k = 0; k < idx; k++) if (list[k]?.id === entry.id) running = markEntry(list[k], running, formula, judged, o).running
   return markEntry(entry, running, formula, judged, o).marks
+}
+
+/**
+ * The record kinds of every row of every entry of one workout, by entry then row, judged against
+ * the history `H` before it and the entries above in the same workout (entryMarksAt), each entry in
+ * its own logged dumbbell meaning: the one decision behind the live trophies, the finish summary's
+ * `prs` and the badges an edit or a date move rebuilds (band setups PR 5). `stored` adds the stored
+ * badges' first-load rule (markEntry). `H` is the STORED state.
+ * @param {any} H
+ * @param {any[] | null | undefined} entries
+ * @param {{ formula?: string, bands?: any[], unit?: string, stored?: boolean }} [opts]
+ * @returns {string[][][]}
+ */
+export function workoutRecordKinds(H, entries, { formula = DEFAULT_FORMULA, bands, unit, stored = false } = {}) {
+  const list = Array.isArray(entries) ? entries : []
+  return list.map((e, i) => {
+    if (!e || e.id == null) return []
+    const base = recordBaseline(H, e.id, { as: entryDbLoad(e), formula, ...(bands ? { bands } : {}), ...(unit ? { unit } : {}) })
+    return entryMarksAt(list, i, base, formula, { stored })
+  })
 }
 
 // The baseline of `exId` from the workouts of the STORED `S` before `w`.

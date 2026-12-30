@@ -2,10 +2,13 @@
 // exercise the exact shape the UI writes without mounting React or mutating store state.
 import { stopAt, pauseSpans, pausedBetween } from './workout-pause.js'
 import { bestWeightForEntry, bestWeightFor, cleanupSg } from './history.ts'
-import { hasCompletedWork, isSideSet, isWarmupRow } from './workout-model.ts'
-import { beatsWeight, betterWeight } from './exercises.ts'
-import { is1RMRecord } from './onerm.ts'
-import { entryDbLoad } from './dumbbells.ts'
+import { hasCompletedWork, isSideSet } from './workout-model.ts'
+import { beatsWeight } from './exercises.ts'
+import { is1RMRecord, formulaOf } from './onerm.ts'
+import { workoutRecordKinds } from './set-records.js'
+import { hasSetup } from './band-fingerprint.ts'
+import { rangedBandsOf } from './bands.js'
+import type { Band } from './band-setup.ts'
 import { cleanBrand } from './gym-split.js'
 import type { Entry, Millis, SetRow, State, Workout } from '../types/model.ts'
 import type { OneRmRecord } from '../types/training.ts'
@@ -107,24 +110,37 @@ export function sessionEnd(active: { entries?: { sets?: TickedRow[] }[]; start?:
   return Math.min(now, Number.isFinite(active?.start) ? Math.max(active!.start!, rolled) : rolled)
 }
 
-// The records a finished session set, one decision for the finish summary, the saved workout's
-// `prs` and the live trophy on a set (lib/set-records.js): a load PR is a load that beats every
-// load in the history before it (on an assistance machine, less help), read the way this session
-// logs a dumbbell weight (lib/dumbbells.js). Kept here so the live mark and the summary can never
-// disagree about what counts.
+// The load test of a stored badge (a load that beats every load in the history before it; on an
+// assistance machine, less help), read the way this session logs a dumbbell weight
+// (lib/dumbbells.js). The sessions' badges themselves come from workoutRecordKinds (sessionPrs
+// below), which applies the same test to rows without a setup.
 export const isWeightPr = (H: State, exId: string, w: unknown, as: string = 'as'): boolean => beatsWeight(exId, Number(w) || 0, bestWeightFor(H, exId, as))
 
-// `prs`: the exercises whose top load is a PR. `e1prs`: a heavier estimate without a heavier top
-// set (same weight, more reps), reported apart so it can't be read as a load PR.
-export function sessionPrs(H: State, entries: Entry[] | null | undefined, { formula }: { formula?: string } = {}): { prs: string[]; e1prs: ({ id: string } & OneRmRecord)[] } {
+/** What sessionPrs and a badge rebuild judge with, from the STORED state `S` (never an exView): the
+ * profile's 1RM formula, its bands with their ranges and its unit, as the live trophy reads them. */
+export const prOptionsOf = (S: Partial<State> | null | undefined): { formula: string; bands: Band[]; unit?: string } => ({
+  formula: formulaOf(S as State),
+  bands: rangedBandsOf(S) as Band[],
+  ...(S?.unit ? { unit: S.unit } : {}),
+})
+
+// The records a finished session set: one decision, workoutRecordKinds (lib/set-records.js), for the
+// live trophy, the finish summary, the saved `prs` and the badges a later edit rebuilds. `prs`: the
+// exercises a row of which has `weight` (a first load counts, as it always has here; a band set by
+// the setup rules). `e1prs`: a heavier estimate on a plain row without a load PR, reported apart so
+// it can't be read as one; band sets never make one.
+export function sessionPrs(H: State, entries: Entry[] | null | undefined, { formula = formulaOf(H), bands, unit }: { formula?: string; bands?: Band[]; unit?: string } = {}): { prs: string[]; e1prs: ({ id: string } & OneRmRecord)[] } {
+  const list = entries || []
+  const kinds: string[][][] = workoutRecordKinds(H, list, { formula, bands, unit, stored: true })
   const prs: string[] = []
   const e1prs: ({ id: string } & OneRmRecord)[] = []
-  ;(entries || []).forEach(e => {
-    const loads = (e.sets || []).filter(s => s.done && !isWarmupRow(s)).map(s => s.w).filter((w): w is number => w! > 0)
-    const mx = loads.length ? loads.reduce((a, b) => betterWeight(e.id, a, b)) : 0
-    if (isWeightPr(H, e.id, mx, entryDbLoad(e))) prs.push(e.id)
-    const rec = formula ? is1RMRecord(H, e.id, e, formula) : is1RMRecord(H, e.id, e)
-    if (rec && !prs.includes(e.id)) e1prs.push({ id: e.id, ...rec })
+  list.forEach((e, i) => { if (kinds[i]!.some(k => k.includes('weight')) && !prs.includes(e.id)) prs.push(e.id) })
+  list.forEach((e, i) => {
+    if (prs.includes(e.id)) return
+    const rows = e.sets || []
+    if (!kinds[i]!.some((k, j) => !hasSetup(rows[j]) && k.includes('e1rm'))) return
+    const rec = is1RMRecord(H, e.id, { ...e, sets: rows.filter(s => !hasSetup(s)) }, formula)
+    if (rec) e1prs.push({ id: e.id, ...rec })
   })
   return { prs, e1prs }
 }

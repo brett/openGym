@@ -11,14 +11,13 @@
 // variant ("shoulder press" is the barbell one), and the reply says which; what it does not do is
 // pick between names the catalogue spells alike or invent an exercise: those come back as a
 // problem to put to the user instead of a workout filed under the wrong lift.
-import { EXIDX, canonicalExId, betterWeight, beatsWeight, isCardio, allExercises } from './exercises.ts'
+import { EXIDX, canonicalExId, beatsWeight, isCardio, allExercises } from './exercises.ts'
 import { ALL_EQUIPMENT } from './equipment.js'
 import { mergedInto } from './exercise-merge.js'
 import { exerciseCandidates, importId, bpFromName } from './import-csv.js'
-import { bestWeightFor, bestWeightForEntry, workoutVolume, EFFORT } from './history.ts'
-import { buildCompletedWorkout } from './finish-workout.ts'
-import { withMeaning, entryDbLoad } from './dumbbells.ts'
-import { isWarmupRow } from './workout-model.ts'
+import { bestWeightForEntry, workoutVolume, EFFORT } from './history.ts'
+import { buildCompletedWorkout, sessionPrs, prOptionsOf } from './finish-workout.ts'
+import { withMeaning } from './dumbbells.ts'
 import { insertChronological, backfillStart } from './backfill.js'
 import { rebuildPrHistory } from './workout-date.ts'
 import { stampWorkout } from './sync-merge.ts'
@@ -596,14 +595,10 @@ export function appendLoggedWorkout(S: LogProfile, built: BuiltWorkout, { now = 
   if (built.past || later) {
     stampWorkout(w, now)
     const touched = [...new Set(w.entries.map(e => e.id))]
-    S.workouts = rebuildPrHistory(insertChronological(S.workouts, w), touched, w)
+    S.workouts = rebuildPrHistory(insertChronological(S.workouts, w), touched, w, { state: S as State, ...prOptionsOf(S as State) })
   } else {
-    w.prs = []
-    w.entries.forEach(e => {
-      const loads = e.sets.filter(s => s.done && !isWarmupRow(s)).map(s => s.w).filter((x): x is number => x! > 0)
-      const mx = loads.length ? loads.reduce((a, b) => betterWeight(e.id, a, b)) : 0
-      if (beatsWeight(e.id, mx, bestWeightFor(S, e.id, entryDbLoad(e)))) w.prs!.push(e.id)
-    })
+    // Finish's own decision (sessionPrs), against the history before it.
+    w.prs = sessionPrs(S as State, w.entries, prOptionsOf(S as State)).prs
     S.exWeights = S.exWeights && typeof S.exWeights === 'object' ? S.exWeights : {}
     w.entries.forEach(e => {
       const mx = bestWeightForEntry(e)

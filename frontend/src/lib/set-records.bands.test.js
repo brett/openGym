@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recordBaseline, entryMarks, entryMarksAt, entryRecords, savedEntryMarks, savedWorkoutMarks } from './set-records.js'
+import { recordBaseline, workoutRecordKinds, entryMarks, entryMarksAt, entryRecords, savedEntryMarks, savedWorkoutMarks } from './set-records.js'
 import { sessionPrs } from './finish-workout.ts'
 import { rebuildPrHistory } from './workout-date.ts'
 import { setupKey } from './band-fingerprint.ts'
@@ -177,5 +177,57 @@ describe('dumbbell meanings and setup keys (band setups PR 5, Codex round 4)', (
     const kinds = entryMarks(en('each', [set(12, ['r'], { w: 20 })]), base)[0]
     expect(kinds).toContain('setup')
     expect(kinds).not.toContain('reps')
+  })
+})
+
+describe('one decision for the live marks, the finish summary and an edit save (band setups PR 5)', () => {
+  const H = S0([wo('a', '2026-10-01', [set(10, ['r'], { w: 5 })])]) // Red + 5 kg: load 15
+  const E = sets => [{ id: ROW, target: { mode: 'reps' }, sets }]
+  const opts = { bands: B, unit: 'kg' }
+  const live = (S, entries) => entries.map((e, i) => entryMarksAt(entries, i, recordBaseline(S, e.id, { as: 'as', ...opts })))
+  it('without stored it is the live marks', () => {
+    const entries = [...E([set(8, ['u'])]), ...E([set(9, ['u'])])]
+    expect(workoutRecordKinds(H, entries, opts)).toEqual(live(H, entries))
+  })
+  it('a heavier band at no added weight is a load PR, as its live trophy says', () => {
+    expect(sessionPrs(H, E([set(8, ['u'])]), opts).prs).toEqual([ROW])
+  })
+  it('more added weight on a lighter setup is no PR', () => {
+    expect(sessionPrs(H, E([set(8, ['y'], { w: 8 })]), opts).prs).toEqual([])
+  })
+  it('more reps on a weighted band set is no e1RM PR', () => {
+    expect(sessionPrs(H, E([set(12, ['r'], { w: 5 })]), opts).e1prs).toEqual([])
+  })
+  it('plain sets are judged as before, a first load included', () => {
+    const P = S0([wo('p', '2026-10-01', [set(5, null, { w: 80 })], '0025')])
+    expect(sessionPrs(P, [{ id: '0025', target: { mode: 'reps' }, sets: [set(5, null, { w: 82.5 })] }], opts).prs).toEqual(['0025'])
+    expect(sessionPrs(S0([]), [{ id: '0025', target: { mode: 'reps' }, sets: [set(5, null, { w: 60 })] }], opts).prs).toEqual(['0025'])
+  })
+  it('a band entry earlier in the workout raises the bar for a later plain entry: live, finish and rebuild agree', () => {
+    const P = S0([wo('a', '2026-10-01', [set(5, null, { w: 50 })])])
+    const entries = [...E([set(5, ['r'], { w: 100 })]), ...E([set(5, null, { w: 75 })])]
+    // Red + 100 kg is the first band set (no band peers): no weight, but it folds 100 into the plain
+    // bar (Decision 3), so the plain 75 in the second entry is under it.
+    expect(live(P, entries).flat(2)).not.toContain('weight')
+    expect(sessionPrs(P, entries, opts).prs).toEqual([])
+    const b = { ...wo('b', '2026-10-05', []), entries, prs: [ROW] }
+    expect(rebuildPrHistory([P.workouts[0], b], [ROW], null, { state: P, ...opts })[1].prs).toEqual([])
+  })
+  it('an edit save rebuilds the badge with the same rules', () => {
+    const a = wo('a', '2026-10-01', [set(10, ['r'])])
+    const b = { ...wo('b', '2026-10-05', [set(8, ['u'])]), prs: [ROW] }
+    const c = { ...wo('c', '2026-10-09', [set(8, ['u'])]), prs: [] }
+    expect(rebuildPrHistory([a, b, c], [ROW], b, opts)[1].prs).toEqual([ROW])
+    // Blue taken down to Yellow on b: it no longer leads, so its badge goes.
+    const edited = { ...b, entries: [{ ...b.entries[0], sets: [set(8, ['y'])] }] }
+    expect(rebuildPrHistory([a, edited, c], [ROW], edited, opts)[1].prs).toEqual([])
+  })
+  it('a rebuild reads dumbbells the way the finish summary does', () => {
+    const CURL = '0315' // two bells
+    const db = (id, d, dbLoad, w) => ({ ...wo(id, d, []), entries: [{ id: CURL, target: { mode: 'reps', dbLoad }, sets: [set(10, null, { w })] }] })
+    const a = db('a', '2026-10-01', 'total', 40) // 20 a bell
+    const b = { ...db('b', '2026-10-05', 'each', 25), prs: [CURL] }
+    expect(sessionPrs(S0([a]), b.entries, opts).prs).toEqual([CURL])
+    expect(rebuildPrHistory([a, b], [CURL], null, { state: S0([a]), ...opts })[1].prs).toEqual([CURL])
   })
 })
