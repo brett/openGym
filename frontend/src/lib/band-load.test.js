@@ -4,7 +4,7 @@
 import { describe, expect, test } from 'vitest'
 import { setBandLoad, bandLoadUnknown, bandsHelp, effectiveAssist } from './bands.js'
 import { setTrendsFor, trendGlyph, trendLabel } from './set-trend.js'
-import { workoutVolume, sessionVolume, lifetimeVolume, bandCountOf } from './history.ts'
+import { workoutVolume, sessionVolume, lifetimeVolume, bandCountOf, lastEntryFor } from './history.ts'
 
 const BANDS = [
   { id: 'b-yellow', name: 'Yellow', color: '#f2c94c', kg: 5 },
@@ -97,7 +97,12 @@ describe('volume with bands', () => {
     const w = session([{ id: ROW, target: { mode: 'reps' }, sets: [set(5, 10, ['b-blue'])] }])
     expect(workoutVolume(w)).toBe(50)
     expect(sessionVolume(w, profile([w], { bands: [] }))).toBe(50)
-    expect(bandCountOf({ bands: [] })).toBe(null)
+    expect(bandCountOf({ bands: [] })).toEqual({ list: [], unit: 'kg' })
+  })
+  test('with no profile bands, a current recorded force still counts at its midpoint (band setups PR 5)', () => {
+    const force = { lo: 10, hi: 30, src: 'harambefit', fp: '1|b:b-mysteryx1|S|-|-|-' }
+    const w = session([{ id: ROW, target: { mode: 'reps' }, sets: [set(0, 10, ['b-mystery'], { force }), set(5, 10)] }])
+    expect(sessionVolume(w, profile([w], { bands: [] }))).toBe(250)
   })
   test('warm-ups and sets not done stay out', () => {
     const w = session([{ id: ROW, target: { mode: 'reps' }, sets: [set(0, 10, ['b-red'], { phase: 'warmup', warmup: true }), { w: 0, r: 10, done: false, bands: ['b-red'] }, set(0, 10, ['b-red'])] }])
@@ -189,5 +194,33 @@ describe('set trends with an explicit assist switch', () => {
     const prev = [set(0, 8, ['b-red'])]
     expect(setTrendsFor({ id: BAND_PULLUP, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: -1 })
     expect(setTrendsFor({ id: BAND_PULLUP, assisted: false, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: 1 })
+  })
+})
+
+// Band setups PR 5: a recorded force (HarambeFit) is the load when the band's range is unknown,
+// only while its fp is the set's setup key without w.
+describe('the recorded force as a load', () => {
+  test('a band without a range counts at its current recorded force, never at a stale one (band setups PR 5)', () => {
+    const s = { w: 0, r: 10, done: true, bands: ['b-mystery'] }
+    const e = { id: ROW, target: { mode: 'reps' } }
+    const force = { lo: 10, hi: 30, src: 'harambefit', fp: '1|b:b-mysteryx1|S|-|-|-' }
+    const v = sets => workoutVolume({ entries: [{ ...e, sets }] }, { bands: { list: BANDS, unit: 'kg' } })
+    expect(v([{ ...s, force }])).toBe(200)
+    expect(v([{ ...s, force: { ...force, fp: '1|b:b-redx1|S|-|-|-' } }])).toBe(0)
+  })
+  test('last time carries the entry\'s explicit assisted, so a force bound with |A stays current there', () => {
+    const fp = '1|b:b-mysteryx1|S|-|-|-|A'
+    const then = set(0, 8, ['b-mystery'], { force: { lo: 5, hi: 15, src: 'harambefit', fp } })
+    const now = set(0, 8, ['b-mystery'], { force: { lo: 10, hi: 30, src: 'harambefit', fp } })
+    const S = { workouts: [{ id: 'w1', d: '2026-12-01', entries: [{ id: ROW, assisted: true, target: { mode: 'reps' }, sets: [then] }] }] }
+    const last = lastEntryFor(S, ROW)
+    expect(last.assisted).toBe(true)
+    const entry = { id: ROW, assisted: true, target: { mode: 'reps' }, sets: [now] }
+    // Both loads known: 20 kg of help today against 10 last time, so more help reads as down.
+    expect(setTrendsFor(entry, last, { bands: BANDS })[0]).toMatchObject({ dir: -1, by: 'w', delta: 10 })
+    // Without the switch on last time, its set keys without A: the force is stale, and both
+    // sets compare as they were logged.
+    const { assisted: _drop, ...bare } = last
+    expect(setTrendsFor(entry, bare, { bands: BANDS })[0]).toMatchObject({ dir: 0, delta: 0 })
   })
 })

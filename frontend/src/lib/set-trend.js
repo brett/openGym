@@ -31,7 +31,8 @@ import { estimate1RM } from './onerm.ts'
 import { t, tn } from './i18n-core.ts'
 import { fmtNum } from './format.ts'
 import { fmtSec } from './history.ts'
-import { setBandLoad, bandLoadUnknown, effectiveAssist, knownBands } from './bands.js'
+import { setBandsOf, effectiveAssist, knownBands } from './bands.js'
+import { setupLoad } from './band-fingerprint.ts'
 
 const EPS = 1e-6
 const num = v => Number(v) || 0
@@ -102,21 +103,27 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
   const helped = assisted ?? isAssisted(entry)
   // Bands that help (an assisted machine, a band assisted pull-up) count as help: more is less.
   const bandHelp = assisted ?? effectiveAssist(entry)
+  // Last time's sets are read on last time's entry: its own assist switch and plan, so a recorded
+  // force keyed with |A there stays current (band setups PR 5).
+  const lastEn = { id: entry.id, assisted: last?.assisted, target: last?.target }
   let n = -1
   return rows.map(s => {
     if (!s || isWarmupRow(s)) return null
     n++
     if (!doneOf(s) || !hasCompletedWork(s)) return null
-    const [a, b] = withBands(s, prev[n], unit, bands)
+    const [a, b] = withBands(s, prev[n], unit, bands, entry, lastEn)
     return setTrend(a, b, { mode: m, assisted: a !== s || b !== prev[n] ? bandHelp : helped, formula })
   })
 }
 
 // Both sets with their bands' load on top of their weight (in `unit`, the unit the sets are in),
-// or both as they are when either names a band with no resistance or neither has any bands.
-function withBands(cur, prev, unit, list) {
-  if (!cur || !prev || bandLoadUnknown(cur, list) || bandLoadUnknown(prev, list)) return [cur, prev]
-  const a = setBandLoad(cur, unit, list), b = setBandLoad(prev, unit, list)
+// or both as they are when either names a band whose load is unknown or neither has any bands.
+// A set's load is its range's midpoint, else a recorded force that belongs to its setup on its
+// own entry (`ce` today, `pe` last time; band-fingerprint.ts setupLoad).
+function withBands(cur, prev, unit, list, ce, pe) {
+  if (!cur || !prev) return [cur, prev]
+  const a = setupLoad(cur, ce, unit, list), b = setupLoad(prev, pe, unit, list)
+  if ((a == null && setBandsOf(cur).length) || (b == null && setBandsOf(prev).length)) return [cur, prev]
   if (a == null && b == null) return [cur, prev]
   const add = (s, kg) => (kg ? { ...s, w: num(s.w) + kg } : s)
   return [add(cur, a), add(prev, b)]

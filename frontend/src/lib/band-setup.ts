@@ -25,7 +25,7 @@ export interface SetRig {
   [key: string]: unknown
 }
 export interface BandCount { id: string; count: number }
-interface Band { id: string; name: string; color?: string; [key: string]: unknown }
+export interface Band { id: string; name: string; color?: string; [key: string]: unknown }
 
 const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 

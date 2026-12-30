@@ -9,6 +9,8 @@ export interface LastEntry {
   sets: SetRow[]
   /** What the session prescribed; null for workouts older than targets. */
   target: Record<string, unknown> | null
+  /** The entry's explicit assist switch, when it had one (band setups PR 5). */
+  assisted?: boolean
   /** The routine it was planned by, when it was. */
   rid?: string
   planned?: Record<string, unknown>

@@ -4,7 +4,9 @@ import { isoOf } from '../format.ts'
 import { modeForSet, isWarmupRow, completedVolumeOf, isSideSet } from '../workout-model.ts'
 import { volumeFactor } from '../dumbbells.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
-import { setBandLoad, rangedBandsOf, effectiveAssist } from '../bands.js'
+import { rangedBandsOf, effectiveAssist } from '../bands.js'
+import { setupLoad } from '../band-fingerprint.ts'
+import type { Band } from '../band-setup.ts'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
 import type { MaybeRow } from '../../types/training.ts'
 
@@ -32,7 +34,8 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
   // share less the machine's help (never below 0). Reps sets only; a hold has no tonnage.
   // `bands` (.cognative on Discord) counts a reps set's resistance bands when every one of them has
   // a range or a resistance set (lib/bands.js setBandLoad: the midpoint of the set's range, counts
-  // and doubling included): their load rides on every rep, once, never per
+  // and doubling included), else at a recorded force that belongs to the set's setup (band setups
+  // PR 5, band-fingerprint.ts setupLoad): their load rides on every rep, once, never per
   // bell. When they help (bands.js effectiveAssist: the entry's own `assisted` or its plan's, true
   // or false, else a machine or a band assisted pull-up) the logged weight and the bands come off
   // the body weight when it is counted, and without it the bands count for nothing (help is not
@@ -48,7 +51,7 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
     ;(Array.isArray(e?.sets) ? e.sets : []).forEach(s => {
       if (!warmups && isWarmupRow(s)) return
       const reps = modeForSet(s, e.target) === 'reps'
-      const band = bands && reps ? Number(setBandLoad(s, bands.unit, bands.list)) || 0 : 0
+      const band = bands && reps ? Number(setupLoad(s, e, bands.unit, bands.list as Band[])) || 0 : 0
       if (body && reps) {
         v += assist
           ? completedVolumeOf(withLoad(s, x => Math.max(0, own - x - band)), { partials })
@@ -93,9 +96,11 @@ export const countsPartials = (S: Partial<State> | null | undefined): boolean =>
 // What sessionVolume counts bands with: the profile's bands with their ranges (S.bandSpecs, band
 // setups PR 1) in the profile's unit (sets are stored in it). Null without any bands, so a profile
 // that never set one up counts exactly as before.
+// Whenever there is a state, an empty list included: a set's current recorded force (band setups
+// PR 5) counts even after the last profile band is deleted, as records still read it.
 export function bandCountOf(S: State | null | undefined): BandCount | null {
-  const list = rangedBandsOf(S)
-  return list.length ? { list, unit: S?.unit === 'lb' ? 'lb' : 'kg' } : null
+  if (!S) return null
+  return { list: rangedBandsOf(S), unit: S.unit === 'lb' ? 'lb' : 'kg' }
 }
 // The volume a screen shows for one session: counted from its sets, so units and the warm-up
 // switch always apply. A legacy record without entries only has its cached number.

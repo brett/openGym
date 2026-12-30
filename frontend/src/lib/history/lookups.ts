@@ -123,7 +123,9 @@ function lastEntryIn(S: HistoryState, exId: string, rid: string | null | undefin
           k += pair ? 2 : 1
         }
       }
-      return { d: w.d, sets: done, target: en.target || null, ...(slot ? { rid: slot } : {}), ...(en.planned ? { planned: en.planned } : {}), ...(warmups.length ? { warmups } : {}), ...(sideTimeSets ? { sideTimeSets } : {}) }
+      // The entry's own assist switch (band setups PR 5, effectiveAssist) rides along, so last
+      // time's sets key their setup the way they were saved.
+      return { d: w.d, sets: done, target: en.target || null, ...(typeof en.assisted === 'boolean' ? { assisted: en.assisted } : {}), ...(slot ? { rid: slot } : {}), ...(en.planned ? { planned: en.planned } : {}), ...(warmups.length ? { warmups } : {}), ...(sideTimeSets ? { sideTimeSets } : {}) }
     }
   }
   return null
