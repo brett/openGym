@@ -4,7 +4,7 @@
 import { describe, test, expect, beforeEach, afterEach, afterAll, beforeAll, vi } from 'vitest'
 import http from 'node:http'
 import { _seedStateForTests } from '../src/state.js'
-import { TOOLS } from '../src/tools.js'
+import { TOOLS, lastView } from '../src/tools.js'
 import { logWorkout, _resetWriteWindow } from '../src/write-tools.js'
 import { ignoredFields } from '../src/ignored-fields.js'
 
@@ -210,5 +210,84 @@ describe('log_workout takes bands and doubled', () => {
       else expect(r.dry_run).toBe(true)
     }
     expect(api.puts).toHaveLength(0)
+  })
+})
+
+describe('band setups PR 5 through MCP', () => {
+  const S0 = () => ({
+    unit: 'kg', bands: BANDS, routines: [], exWeights: {}, customEx: [], dayPlan: {}, week: {},
+    workouts: [
+      { id: 'w0', d: '2026-12-18', start: 1, end: 2, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [{ w: 0, r: 10, done: true, bands: ['r'] }] }] },
+      { id: 'w1', d: '2026-12-20', start: 3, end: 4, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [
+        { w: 0, r: 12, done: true, bands: ['r'] },
+        { w: 0, r: 8, done: true, bands: ['g'], force: { lo: 20, hi: 40, src: 'harambefit', fp: '1|b:gx1|S|-|-|-' } },
+        { w: 0, r: 8, done: true, bands: ['y'], force: { lo: 20, hi: 40, src: 'harambefit', fp: '1|b:gx1|S|-|-|-' } },
+      ] }] },
+    ],
+  })
+
+  test('setup.recorded only with a force, and says when it was for an earlier setup', () => {
+    _seedStateForTests(S0())
+    const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
+    expect('recorded' in sets[0].setup).toBe(false)
+    expect(sets[1].setup.recorded).toEqual({ low: 20, high: 40, unit: 'kg', source: 'harambefit' })
+    expect(sets[2].setup.recorded).toEqual({ low: 20, high: 40, unit: 'kg', source: 'harambefit', earlier_setup: true })
+  })
+
+  test('a set left without bands keeps its recorded force in setup', () => {
+    const S = S0()
+    S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, force: { lo: 20, hi: 40, src: 'harambefit', fp: '1|b:gx1|S|-|-|-' } })
+    _seedStateForTests(S)
+    const last = byName.get_workout({ workout_id: 'w1' }).entries[0].sets.at(-1)
+    expect(last.setup).toEqual({ bands: [], doubled: false, range: null, recorded: { low: 20, high: 40, unit: 'kg', source: 'harambefit', earlier_setup: true } })
+  })
+
+  test('a gear-only set says its setup; a plain set without force has none', () => {
+    const S = S0()
+    S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, rig: { bar: 'ez' } }, { w: 0, r: 6, done: true })
+    _seedStateForTests(S)
+    const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
+    expect(sets.at(-2).setup).toEqual({ bands: [], doubled: false, range: null })
+    expect('setup' in sets.at(-1)).toBe(false)
+  })
+
+  test('records per set, with the setup kind and label', () => {
+    _seedStateForTests(S0())
+    const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
+    expect(sets[0].records).toEqual([{ kind: 'reps', setup: 'Red' }, { kind: 'volume' }])
+    // Green has no range: its load is the current force's midpoint, 30, so it is also the heaviest
+    // and the biggest set (30 × 8 = 240 over 120).
+    expect(sets[1].records).toEqual([{ kind: 'weight' }, { kind: 'volume' }, { kind: 'setup', setup: 'Green' }])
+    expect(sets[2].records).toEqual([{ kind: 'setup', setup: 'Yellow' }])
+    expect(byName.get_workout({ workout_id: 'w0' }).entries[0].sets[0].records).toBeUndefined()
+  })
+
+  test('records are held against the workouts before, never a later one', () => {
+    const S = S0()
+    // A later workout at Red with more reps does not take w1's mark away.
+    S.workouts.push({ id: 'w2', d: '2026-12-21', start: 5, end: 6, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [{ w: 0, r: 20, done: true, bands: ['r'] }] }] })
+    _seedStateForTests(S)
+    expect(byName.get_workout({ workout_id: 'w1' }).entries[0].sets[0].records).toEqual([{ kind: 'reps', setup: 'Red' }, { kind: 'volume' }])
+  })
+
+  test('preview_session gives each band set last time at its setup, or the fallback\'s setup', () => {
+    const S = S0()
+    const wd = new Date(TODAY + 'T12:00:00').getDay()
+    S.routines = [{ id: 'rb', name: 'Bands', prog: 'off', ex: [{ id: BAND_ROW, sets: 2, reps: 10, bands: ['r'] }] }]
+    S.week = { [wd]: 'rb' }
+    _seedStateForTests(S)
+    const work = byName.preview_session({}).exercises[0].opening_sets.filter(s => s.phase === 'work')
+    expect(work[0].last).toEqual({ reps: 12, partials: 0 })
+    expect(work[0].last_setup).toBeUndefined()
+    // Row 2 opens on the routine's Red, which set 2 never had: last session's set 2 (Green, 8 reps)
+    // with its own setup.
+    expect(work[1].setup.bands).toEqual([{ name: 'Red', count: 1 }])
+    expect(work[1].last).toEqual({ reps: 8, partials: 0 })
+    expect(work[1].last_setup).toBe('Green')
+  })
+
+  test('a fallback to a per-side row keeps both sides', () => {
+    const last = { exact: false, label: 'Red', set: { sides: { L: { r: 8, lp: 2, done: true }, R: { r: 7, lp: 1, done: true } } } }
+    expect(lastView(last)).toEqual({ last: { left: { reps: 8, partials: 2 }, right: { reps: 7, partials: 1 } }, last_setup: 'Red' })
   })
 })

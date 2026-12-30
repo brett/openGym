@@ -15,7 +15,7 @@ import {
 import { queueView, queueNext, pinState } from '../../frontend/src/lib/queue.ts'
 import { dayPick } from '../../frontend/src/lib/day-pick.ts'
 import { exOr, registerCustom, allExercises, searchScore, CATEGORIES } from '../../frontend/src/lib/exercises.ts'
-import { isWarmupRow, isFailureSet, partialsTotalOf, PARTIAL_REP_WEIGHT } from '../../frontend/src/lib/workout-model.ts'
+import { isWarmupRow, isFailureSet, isSideSet, partialsOf, partialsTotalOf, PARTIAL_REP_WEIGHT } from '../../frontend/src/lib/workout-model.ts'
 import {
   bestSetOf, best1RM, e1rmSeries, estimate1RMRange, formulaOf, FORMULAS, DEFAULT_FORMULA, REP_CAP
 } from '../../frontend/src/lib/onerm.ts'
@@ -40,6 +40,9 @@ import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
 import { bandsOf, rangedBandsOf, setBandRange, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
 import { setBandCounts, isDoubled, bandKitOf } from '../../frontend/src/lib/band-setup.ts'
+import { hasSetup, recordedForce, setupKey, setupLabel } from '../../frontend/src/lib/band-fingerprint.ts'
+import { savedEntryMarks } from '../../frontend/src/lib/set-records.js'
+import { lastAtSetup } from '../../frontend/src/lib/setup-last.js'
 import { t } from './i18n.js'
 
 /* ---------- helpers ---------- */
@@ -108,22 +111,52 @@ function rangeView(range, unit) {
 /**
  * A band set's setup (frontend lib/band-setup.ts): its bands by name with how many of each,
  * whether they were doubled, and its range (frontend lib/bands.js setBandRange, band setups PR 1)
- * in the profile's unit, null when a band's range is unknown. Null for a set without bands. A band
- * since deleted reads "band", as the app says it. `ranged` is the profile's bands with their
- * ranges (rangedBandsOf).
+ * in the profile's unit, null when a band's range is unknown. A band since deleted reads "band",
+ * as the app says it. `ranged` is the profile's bands with their ranges (rangedBandsOf).
+ * `recorded` (band setups PR 5) is a force the set carries from elsewhere (HarambeFit), only when
+ * it has one; `earlier_setup` when that force was recorded for another setup than the set's own
+ * now (lib/band-fingerprint.ts recordedForce, judged on `entry`'s assistance). Null for a set
+ * with no setup (no bands, no gear), not doubled and with no recorded force.
  */
-export function setupView(s, ranged, unit = 'kg') {
+export function setupView(s, ranged, unit = 'kg', entry = null) {
+  const f = recordedForce(s, entry)
+  if (!hasSetup(s) && !isDoubled(s) && !f) return null
   const counts = setBandCounts(s)
-  if (!counts.length && !isDoubled(s)) return null
   const names = new Map(ranged.map(b => [b.id, b.name]))
   return {
     bands: counts.map(c => ({ name: names.get(c.id) || 'band', count: c.count })),
     doubled: isDoubled(s),
     range: rangeView(setBandRange(s, ranged), unit),
+    ...(f ? { recorded: { ...rangeView([f.lo, f.hi], unit), source: f.src, ...(f.current ? {} : { earlier_setup: true }) } } : {}),
   }
 }
 
-export function entryView(e, S, speedUnit = speedUnitOf(S)) {
+/**
+ * Last time at a band set's setup (band setups PR 5, frontend lib/setup-last.js lastAtSetup), as
+ * MCP gives it: `last` `{ reps, partials }`, or `{ left, right }` for a per-side row (a side with
+ * nothing to say is null), plus `last_setup`, the setup's label, when it is last session's set
+ * at that number with another setup. Empty when there is no last time.
+ */
+export function lastView(last) {
+  if (!last) return {}
+  const one = v => (v ? { reps: v.r, partials: v.lp } : null)
+  const setup = last.label ? { last_setup: last.label } : {}
+  // A per-side row resolves each side on its own; last_setup when either side fell back.
+  if (last.value && 'L' in last.value) return { last: { left: one(last.value.L), right: one(last.value.R) }, ...(last.exact ? {} : setup) }
+  if (last.exact) return { last: one(last.value) }
+  const s = last.set
+  const flat = x => ({ r: Math.round(Number(x?.r) || 0), lp: partialsOf(x) })
+  // A whole-row set can fall back to a per-side row: keep both sides, each only when it was done,
+  // as lastAtSetupText says it.
+  if (isSideSet(s)) {
+    const side = k => (s.sides?.[k]?.done === true ? one(flat(s.sides[k])) : null)
+    return { last: { left: side('L'), right: side('R') }, ...setup }
+  }
+  return { last: one(flat(s)), ...setup }
+}
+
+// `marks` (get_workout only): the entry's record marks by row (lib/set-records.js savedEntryMarks).
+export function entryView(e, S, speedUnit = speedUnitOf(S), marks = null) {
   const ex = exerciseOf(e.id, S)
   // Spread id into the cfg the way every call site in the app does (Workout.jsx, Stats.jsx,
   // progression.js) — the sheet saves a cardio target as {sets, min, speed} with no id and no
@@ -137,7 +170,7 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
     body_part: ex.bp || null,
     mode,
     target: e.target || null,
-    sets: (e.sets || []).map(s => ({
+    sets: (e.sets || []).map((s, j) => ({
       done: !!s.done,
       // Cardio in the profile's speed unit (mph on an lb profile that never chose), as the app shows it.
       label: setLabel(e.id, { ...s, done: undefined }, cfg, speedUnit),
@@ -146,7 +179,11 @@ export function entryView(e, S, speedUnit = speedUnitOf(S)) {
       // A per-side row adds up its two sides' partials (workout-model partialsTotalOf).
       ...(partialsTotalOf(s) ? { lengthened_partials: partialsTotalOf(s) } : {}),
       // The bands it was done with, counts and doubling (band setups).
-      ...(setupView(s, bands, S.unit) ? { setup: setupView(s, bands, S.unit) } : {}),
+      ...(setupView(s, bands, S.unit, e) ? { setup: setupView(s, bands, S.unit, e) } : {}),
+      // The records the set set then (band setups PR 5), against the workouts before it and the
+      // earlier sets of the exercise that day: weight, reps, e1rm, volume, or setup (the first set
+      // at a setup the exercise had not had). A band set's reps and setup records name the setup.
+      ...(marks?.[j]?.length ? { records: marks[j].map(kind => ({ kind, ...((kind === 'reps' || kind === 'setup') && setupKey(s, e) ? { setup: setupLabel(s, bands) } : {}) })) } : {}),
       w: Number(s.w) || 0,
       r: Number(s.r) || 0,
       sec: Number(s.sec) || 0,
@@ -602,7 +639,13 @@ export const getWorkout = {
         }),
         // The note on the whole session, when it has one.
         ...(noteOf(w.note) ? { note: noteOf(w.note) } : {}),
-        entries: (w.entries || []).map(e => entryView(e, S)),
+        // Each set's records are judged on the STORED state, each entry in its own logged
+        // dumbbell meaning, under the profile's 1RM formula, bands and unit, as the app's
+        // workout detail does, so a record named here is one the app shows.
+        entries: (() => {
+          const opts = { formula: formulaOf(S), bands: rangedBandsOf(S), unit: S.unit === 'lb' ? 'lb' : 'kg' }
+          return (w.entries || []).map(e => entryView(e, S, speedUnitOf(S), e && e.id != null ? savedEntryMarks(S, w, e, opts) : null))
+        })(),
         // The number of sets filmed that day (form videos), nothing about the videos themselves.
         ...(setVideoCount(w) ? { form_videos: setVideoCount(w) } : {}),
         // How many photos and videos are attached to the workout (#1585), counted as the app
@@ -913,6 +956,9 @@ export const previewSession = {
         const mode = modeOf({ ...cfg, id: cfg.id })
         const plan = built[i].plan
         const rows = built[i].sets
+        // The entry as the app starts it (sheets.jsx stamps the routine's id as `rid`): the rows are
+        // already in the stored meaning (session-start.js inExUnit), so their setup keys are too.
+        const entry = { ...built[i], id: cfg.id, rid: r.id }
         const work = rows.filter(s => !isWarmupRow(s))
         const openW = work.length ? (work[0].w || 0) : 0
         const openR = work.length ? (work[0].r || 0) : 0
@@ -947,12 +993,15 @@ export const previewSession = {
             // This week's target of a running programme, when it speaks to this exercise.
             programme: plan.prog ? { week: plan.prog.week, weeks: plan.prog.weeks, pct_1rm: plan.prog.pct, target_rpe: plan.prog.rpe, deload: plan.prog.deload === true } : undefined
           },
-          opening_sets: rows.map(s => ({
+          opening_sets: rows.map((s, k) => ({
             phase: isWarmupRow(s) ? 'warmup' : 'work',
             type: s.type || 'straight',
             ...(isFailureSet(s) ? { failure: true } : {}),
             // The bands the set opens with, counts and doubling (band setups).
-            ...(setupView(s, rangedBandsOf(S), S.unit) ? { setup: setupView(s, rangedBandsOf(S), S.unit) } : {}),
+            ...(setupView(s, rangedBandsOf(S), S.unit, entry) ? { setup: setupView(s, rangedBandsOf(S), S.unit, entry) } : {}),
+            // What was done last time at that setup and set number (band setups PR 5), as the
+            // app's "Last time" line under the set says it.
+            ...(isWarmupRow(s) ? {} : lastView(lastAtSetup(S, entry, k))),
             label: setLabel(cfg.id, { ...s, done: undefined }, { ...cfg, id: cfg.id }, speedUnit),
             w: Number(s.w) || 0,
             r: Number(s.r) || 0,
