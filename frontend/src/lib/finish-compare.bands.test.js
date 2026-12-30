@@ -1,0 +1,67 @@
+// The finish summary's arrow and the live set arrow read a band set the same way (band setups
+// PR 6): the setup's load (bands, doubling, bar, a recorded force) on top of the added weight,
+// more band is less on a band that helps, and no arrow across a change of assistance. Each pair
+// below is one set last time and one set today, run through both, which must agree.
+import { describe, expect, test } from 'vitest'
+import { finishCompare } from './finish-compare.js'
+import { setTrendsFor } from './set-trend.js'
+import { rangedBandsOf } from './bands.js'
+import { bandGearOf } from './band-gear.ts'
+
+const S = {
+  unit: 'kg',
+  bands: [
+    { id: 'b-yellow', name: 'Yellow', color: '#f2c94c', kg: 5 },
+    { id: 'b-red', name: 'Red', color: '#eb5757', kg: 10 },
+    { id: 'b-blue', name: 'Blue', color: '#2f80ed', kg: 20 },
+  ],
+  bandGear: { bars: [{ id: 'light', name: 'Light bar', kg: 2 }, { id: 'heavy', name: 'Heavy bar', kg: 10 }] },
+  routines: [],
+}
+const ROW = 'custom-band-row' // not in the catalogue: a plain resisted band exercise
+const BAND_PULLUP = '0970' // band assisted pull-up: the bands help
+const BENCH = '0025'
+
+const set = (w, r, bands, extra = {}) => ({ w, r, done: true, ...(bands ? { bands } : {}), ...extra })
+const entry = (id, sets, more = {}) => ({ id, target: { mode: 'reps' }, sets, ...more })
+const workout = (id, d, e) => ({ id, d, start: Date.parse(d + 'T10:00:00'), end: Date.parse(d + 'T11:00:00'), entries: [e] })
+
+// Both answers for one pair: the live arrow's direction (null for none) and the finish trend.
+function both(id, prev, cur, { prevMore = {}, curMore = {} } = {}) {
+  const then = entry(id, [prev], prevMore), now = entry(id, [cur], curMore)
+  const [live] = setTrendsFor(now, then, { unit: 'kg', bands: rangedBandsOf(S), gear: bandGearOf(S) })
+  const w1 = workout('w1', '2026-12-01', then), w2 = workout('w2', '2026-12-03', now)
+  const [row] = finishCompare({ ...S, workouts: [w1, w2] }, w2)
+  return { live: live ? live.dir : null, finish: row.trend }
+}
+
+describe('the finish summary agrees with the live set arrow on a band set', () => {
+  test('a change of assistance: no arrow on either (10 resisted reps, then 12 assisted)', () => {
+    const r = both(ROW, set(0, 10, ['b-red']), set(0, 12, ['b-blue']), { prevMore: { assisted: false }, curMore: { assisted: true } })
+    expect(r).toEqual({ live: null, finish: null })
+  })
+  test('a heavier bar for fewer reps is up on both (10 kg band + 2 kg bar × 10, then + 10 kg bar × 8)', () => {
+    const r = both(ROW, set(0, 10, ['b-red'], { rig: { bar: 'light' } }), set(0, 8, ['b-red'], { rig: { bar: 'heavy' } }))
+    expect(r).toEqual({ live: 1, finish: 1 })
+  })
+  test('doubled is the heavier setup', () => {
+    const r = both(ROW, set(0, 10, ['b-red']), set(0, 8, ['b-red'], { rig: { dbl: true } }))
+    expect(r).toEqual({ live: 1, finish: 1 })
+  })
+  test('spacers with a lighter band for more reps is down on both', () => {
+    const r = both(ROW, set(0, 10, ['b-red']), set(0, 12, ['b-yellow'], { rig: { sp: 2 } }))
+    expect(r).toEqual({ live: -1, finish: -1 })
+  })
+  test('a bar since deleted is a load not known: both read the sets as they are', () => {
+    const r = both(ROW, set(0, 12, ['b-red']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } }))
+    expect(r).toEqual({ live: -1, finish: -1 })
+  })
+  test('on bands that help, less band is up on both', () => {
+    const r = both(BAND_PULLUP, set(0, 8, ['b-blue']), set(0, 8, ['b-red']))
+    expect(r).toEqual({ live: 1, finish: 1 })
+  })
+  test('a plain lift is as it always was', () => {
+    expect(both(BENCH, set(60, 5), set(62.5, 5))).toEqual({ live: 1, finish: 1 })
+    expect(both(BENCH, set(60, 6), set(60, 5))).toEqual({ live: -1, finish: -1 })
+  })
+})

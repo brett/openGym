@@ -79,6 +79,18 @@ describe('timed holds in the finish summary', () => {
     expect(box.textContent).toContain('First time')
   })
 
+  it('a change of assistance has a last time but no arrow, and is not called a first time', () => {
+    const lift = { id: LIFT, sets: 1, reps: 10, weight: 0, mode: 'reps' }
+    const before = { id: 'w0', d: '2026-11-08', start: new Date(2026, 10, 8, 18).getTime(), end: new Date(2026, 10, 8, 18, 20).getTime(), name: 'Pull',
+      entries: [{ id: LIFT, assisted: false, target: { ...lift }, sets: [{ w: 10, r: 10, done: true }] }] }
+    install([{ id: LIFT, assisted: true, target: { ...lift }, sets: [{ w: 20, r: 12, done: true }] }], { workouts: [before] })
+    act(() => finishWorkout())
+    const box = block(topSheet())
+    expect([...box.querySelectorAll('.item .small')].map(n => n.textContent)).toEqual(['Today: 20 kg × 12', 'Last time: 10 kg × 10'])
+    expect(box.querySelector('[aria-label]')).toBeNull()
+    expect(box.textContent).not.toContain('First time')
+  })
+
   it('per side and mixed: sides are named, and reps and holds of one exercise share its row', () => {
     install([
       { id: HOLD, target: { ...cfg, side: true, sets: 1 }, sets: [hold(30, { side: 'L' }), hold(25, { side: 'R' })] },

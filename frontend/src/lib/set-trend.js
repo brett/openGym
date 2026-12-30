@@ -108,13 +108,8 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
   const helped = assisted ?? isAssisted(entry)
   // Bands that help (an assisted machine, a band assisted pull-up) count as help: more is less.
   const bandHelp = assisted ?? effectiveAssist(entry)
-  // Last time's sets are read on last time's entry: its own assist switch and plan, so a recorded
-  // force keyed with |A there stays current (band setups PR 5).
-  const lastEn = { id: entry.id, assisted: last?.assisted, target: last?.target }
-  // Assisted and not assisted are two setups that never share a record or a load rule (the
-  // setup key's A), so across a change of assistance there is no arrow: 20 kg of help is not
-  // "more" than 10 kg of resistance, nor less.
-  if (assisted == null && effectiveAssist(entry) !== effectiveAssist(lastEn)) return rows.map(() => null)
+  const lastEn = lastEntryAs(entry, last)
+  if (assisted == null && !sameAssistance(entry, lastEn)) return rows.map(() => null)
   let n = -1
   return rows.map(s => {
     if (!s || isWarmupRow(s)) return null
@@ -125,18 +120,43 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
   })
 }
 
-// Both sets with their setup's load on top of their weight (in `unit`, the unit the sets are in),
-// or both as they are when either names a band or a bar whose load is unknown, or neither has any.
-// A set's load is its range's midpoint, the bar included, else a recorded force that belongs to
-// its setup on its own entry (`ce` today, `pe` last time; band-fingerprint.ts setupLoad).
+/**
+ * Last time's entry as its sets are read: its own assist switch and plan, so a recorded force
+ * keyed with |A there stays current (band setups PR 5). `last` is that session's entry.
+ */
+export const lastEntryAs = (entry, last) => ({ id: entry?.id, assisted: last?.assisted, target: last?.target })
+
+/**
+ * Whether two entries of an exercise can be compared: assisted and not assisted (effectiveAssist
+ * on each, the way the setup key's A reads it) are two setups that never share a record or a
+ * load rule, so across a change of assistance there is no arrow: 20 kg of help is not "more"
+ * than 10 kg of resistance, nor less. The live arrow and the finish summary both ask this.
+ */
+export const sameAssistance = (entry, lastEn) => effectiveAssist(entry) === effectiveAssist(lastEn)
+
+/**
+ * Two lists of sets (today's `cur` on entry `ce`, last time's `prev` on `pe`) with each set's
+ * setup load on top of its weight, in `unit` (the unit the sets are in): its range's midpoint,
+ * the bar included, else a recorded force that belongs to its setup on its own entry
+ * (band-fingerprint.ts setupLoad). Both lists stay as they are when any set names a band or a
+ * bar whose load is unknown, or when no set has a load; `loaded` says whether loads were added.
+ * A set with no load keeps its own object. The live arrow passes one set a side, the finish
+ * summary a session's work sets, so the two read a band set the same way.
+ */
+export function withSetupLoads(cur, prev, ce, pe, { unit = 'kg', bands = knownBands(), gear = knownGear() } = {}) {
+  const loads = (sets, en) => sets.map(s => setupLoad(s, en, unit, bands, gear))
+  const a = loads(cur, ce), b = loads(prev, pe)
+  const unknown = (sets, kg) => sets.some((s, i) => kg[i] == null && (setBandsOf(s).length > 0 || !!rigGearOf(s).bar))
+  if (unknown(cur, a) || unknown(prev, b) || ![...a, ...b].some(kg => kg != null)) return { cur, prev, loaded: false }
+  const add = (s, kg) => (kg ? { ...s, w: num(s.w) + kg } : s)
+  return { cur: cur.map((s, i) => add(s, a[i])), prev: prev.map((s, i) => add(s, b[i])), loaded: true }
+}
+
+// One set a side, for the live arrow: both with their setup's load, or both as they are.
 function withBands(cur, prev, unit, list, gear, ce, pe) {
   if (!cur || !prev) return [cur, prev]
-  const a = setupLoad(cur, ce, unit, list, gear), b = setupLoad(prev, pe, unit, list, gear)
-  const loaded = s => setBandsOf(s).length > 0 || !!rigGearOf(s).bar
-  if ((a == null && loaded(cur)) || (b == null && loaded(prev))) return [cur, prev]
-  if (a == null && b == null) return [cur, prev]
-  const add = (s, kg) => (kg ? { ...s, w: num(s.w) + kg } : s)
-  return [add(cur, a), add(prev, b)]
+  const r = withSetupLoads([cur], [prev], ce, pe, { unit, bands: list, gear })
+  return [r.cur[0], r.prev[0]]
 }
 
 /**
