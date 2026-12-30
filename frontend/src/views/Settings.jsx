@@ -46,6 +46,8 @@ import { STYLE_COPY, cueStyleOf } from '../lib/voice-styles.js'
 import VoiceSettings from '../components/VoiceSettings.jsx'
 import { bandsSheet } from '../components/Bands.jsx'
 import { bandsOf } from '../lib/bands.js'
+import { gearSheet } from '../components/BandGear.jsx'
+import { bandGearOf } from '../lib/band-gear.ts'
 import { sampleCue } from '../lib/spoken-cues.js'
 import { muscleTargetsSheet } from '../components/WeeklySets.jsx'
 import { aboutYouSheet } from '../components/StrengthLevel.jsx'
@@ -2107,6 +2109,9 @@ function EquipmentCard({ S, update }) {
     {/* Resistance bands (lib/bands.js, Reddit): your own, lightest first, picked per set. */}
     <Row icon="kettlebell" iconTint="var(--pink)" title={t('Resistance bands')} accessory="chevron" onClick={() => bandsSheet()}
       subtitle={bandsOf(S).length ? bandsOf(S).map(b => b.name).join(' · ') : t('None yet. Add yours to log a set by its colour.')} />
+    {/* Bars, platforms and ropes (band setups PR 6, lib/band-gear.ts): a band set's gear. */}
+    <Row icon="kettlebell" iconTint="var(--pink)" title={t('Bars, platforms and ropes')} accessory="chevron" onClick={() => gearSheet()}
+      subtitle={(() => { const g = bandGearOf(S); const n = [...g.bars, ...g.platforms, ...g.ropes].map(e => e.name); return n.length ? n.join(' · ') : t('None') })()} />
     {/* Flat or adjustable (1.4.5): incline and decline work needs a bench that tilts. With a
         profile filtering, it is that gym's bench; without one, a switch of its own like the
         dumbbells' (lib/equipment.js benchKindOf). */}

@@ -697,6 +697,14 @@ describe('gear in the band sheet (band setups PR 6)', () => {
     expect(host.querySelector('[aria-label="Spacers"]')).toBeTruthy()
   })
 
+  it('without any gear, a row opens Settings\' gear sheet', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'] }])
+    const host = openSheet(0)
+    act(() => rowTitled(host, 'Bars, platforms and ropes').click())
+    const gear = mount(<Sheet id={useUI.getState().sheets.at(-1).id} />)
+    expect([...gear.querySelectorAll('button')].some(b => b.textContent === 'Add a bar')).toBe(true)
+  })
+
   it('a bar deleted from an emptied list can still be cleared with None', () => {
     activeWith([{ w: 0, r: 10, bands: ['r'], rig: { bar: 'gone', rope: 'bk' } }], { bandGear: { ropes: [{ id: 'bk', name: 'Black' }] } })
     const host = openSheet(0)

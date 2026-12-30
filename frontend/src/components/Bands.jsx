@@ -46,7 +46,7 @@ export function BandChips({ value, onToggle, className = '', label }) {
  * (cleanBand), so a space vanished the moment it was typed ("Level 3" came out "Level3") and an
  * emptied name snapped back to the old one (night QA 146). The draft shows until the field is left.
  */
-function DraftField({ value, onSave, ...rest }) {
+export function DraftField({ value, onSave, ...rest }) {
   const [draft, setDraft] = useState(null)
   return <TextField className="input" {...rest} value={draft ?? value}
     onChange={e => { setDraft(e.target.value); onSave(e.target.value) }} onBlur={() => setDraft(null)} />

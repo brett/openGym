@@ -26,7 +26,7 @@ import { lastAtSetup, lastAtSetupText } from '../lib/setup-last.js'
 import { Button, Segmented } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { bandsSheet } from './Bands.jsx'
-import { GearFields } from './BandGear.jsx'
+import { GearFields, gearSheet } from './BandGear.jsx'
 
 // The names beside the pills stay within this many characters, so the chip stays one line on a
 // phone: the full names ("Red + Yellow"), else short ones without the kit's prefix and loop size
@@ -236,7 +236,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     {/* Bar, platform and rope, then spacers and wedges under More (band setups PR 6). A change is
         one mutate, so it copies down like a band tap, live and in a past workout being edited
         (mutate passes { done: editingDone(s) }, PR 5). */}
-    <GearFields value={rigGearOf(set)} gear={gear} onChange={patch => mutate(row => withRigGear(row, patch))} />
+    <GearFields value={rigGearOf(set)} gear={gear} onChange={patch => mutate(row => withRigGear(row, patch))} onOpenGear={() => gearSheet()} />
     {followText && <div className="muted small setup-follow" role="status">{followText}</div>}
     <div className="setup-actions">
       {/* A warm-up's bands are its own: never copied onto the work sets. Without bands or gear

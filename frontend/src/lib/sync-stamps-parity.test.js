@@ -180,6 +180,42 @@ describe('bandSpecs edited on two devices', () => {
   })
 })
 
+// Band setups PR 6: S.bandGear is a plain setting, stamped whole like S.bands and S.bandSpecs; the
+// newest edit wins it whole (not added to OWN_MERGE, PER_KEY or STAMPED_MAPS).
+describe('bandGear edited on two devices', () => {
+  const T = 1_800_000_000_000
+  const change = (prev, wall, mut) => { const n = clone(prev); mut(n); n._ts = stampChange(prev, n, wall); return n }
+  const doc0 = () => ({ _ts: T, unit: 'lb', bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [], ropes: [], dflt: { bar: 'cb' } }, workouts: [], routines: [] })
+
+  it('the device stamps it whole, as the server does for a writer that does not stamp', () => {
+    const prev = doc0()
+    const next = clone(prev)
+    next.bandGear = { ...next.bandGear, ropes: [{ id: 'bk', name: 'Black' }] }
+    stampEdits(prev, next, T + 10)
+    expect(next.edited).toEqual({ bandGear: T + 10 })
+    const sent = clone(prev)
+    sent.bandGear = { ...sent.bandGear, ropes: [{ id: 'bk', name: 'Black' }] }
+    S.stampPut(clone(prev), sent, { overRead: true, now: T + 10 })
+    expect(sent.edited.bandGear).toBeGreaterThanOrEqual(T + 10)
+    expect(Object.keys(sent.edited).filter(k => k.startsWith('bandGear'))).toEqual(['bandGear'])
+  })
+
+  it('the later of two devices\' edits wins the whole setting, in either merge order', () => {
+    const base = doc0()
+    const phone = change(base, T + 1000, S2 => { S2.bandGear.ropes = [{ id: 'bk', name: 'Black' }] })
+    const laptop = change(base, T + 2000, S2 => { S2.bandGear.bars[0].kg = 5.2 })
+    for (const m of [mergeStates(phone, laptop), mergeStates(laptop, phone)]) {
+      expect(m.bandGear.bars[0].kg).toBe(5.2)
+      expect(m.bandGear.ropes).toEqual([])
+    }
+    const api = clone(phone)
+    api.bandGear = { ...api.bandGear, dflt: {} }
+    api._ts = T + 3000
+    S.stampPut(clone(phone), api, { overRead: true, now: T + 3000 })
+    for (const m of [mergeStates(laptop, api), mergeStates(api, laptop)]) expect(m.bandGear.dflt).toEqual({})
+  })
+})
+
 // Band setups PR 4: S.setupCopyDown is a plain setting, stamped whole on both sides (not in
 // OWN_MERGE, PER_KEY or STAMPED_MAPS).
 describe('setupCopyDown is a plain stamped setting', () => {

@@ -323,6 +323,10 @@ describe('the search lands on a row', () => {
     expect(missing).toEqual([])
   })
 
+  it('finds Bars, platforms and ropes by rope, wedge, platform and harambe (band setups PR 6)', () => {
+    for (const q of ['rope', 'wedge', 'platform', 'harambe']) expect(searchSettings(q, guestWeb, s => s).map(h => h.title)).toContain('Bars, platforms and ropes')
+  })
+
   // Settings → Look & Home → Text size (1.4.5): people ask for a bigger font in their own words.
   it('finds Text size by font, text, size and bigger, in every language', async () => {
     const { readdirSync } = await import('node:fs')
