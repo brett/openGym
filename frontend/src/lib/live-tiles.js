@@ -23,6 +23,7 @@ import { sanitizeHr } from './heart-rate.js'
 import { activeKcal, bodyKgFor } from './active-energy.js'
 import { plannedType } from './health-connect.js'
 import { TILES } from './live-layout.js'
+import { hasSetup } from './band-fingerprint.ts'
 import { recordBaseline, recordHint, recordHintText, recordHintsOn } from './set-records.js'
 import { sessionHistory } from './backfill.js'
 import { entryDbLoad } from './dumbbells.ts'
@@ -122,6 +123,8 @@ function nextNameOf (A, idx) {
 /** The workout screen's quiet record line for a planned set ("2 more reps for a record"), or ''. */
 export function recordLine (S, e, s) {
   if (!recordHintsOn(S) || !s || s.done || isWarmupRow(s)) return ''
+  // A band set's records are per setup (band setups PR 5): there is no "how close" line for it.
+  if (hasSetup(s)) return ''
   const cfg = { ...(e.target || {}), id: e.id }
   if (modeOf(cfg) !== 'reps') return ''
   const f = formulaOf(S)

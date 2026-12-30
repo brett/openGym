@@ -9,6 +9,7 @@ import Workout from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { beep, vibrate } from '../lib/sound.js'
+import { setKnownBands } from '../lib/bands.js'
 
 vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
@@ -66,5 +67,34 @@ describe('records on the set in the workout', () => {
     act(() => { tick.click() })
     expect(container.querySelectorAll('.setrec, .setrec-hint')).toHaveLength(0)
     expect(vibrate).not.toHaveBeenCalledWith([40, 60, 40, 60, 120])
+  })
+})
+
+// Band setups PR 5: the live marks are computed on the STORED state, whatever unit the exercise
+// is pinned to on screen, so they agree with the cheer, the finish summary and History.
+describe('live marks read the stored rows', () => {
+  const ROW = '1003'
+  const BANDS = [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }]
+  beforeEach(() => setKnownBands(BANDS))
+  afterEach(() => setKnownBands([]))
+  it('a pinned unit does not merge two stored weights into one setup', () => {
+    const S = clone(DEF)
+    Object.assign(S, { unit: 'kg', workoutView: 'list', sound: true, bands: BANDS, exUnit: { [ROW]: { unit: 'lb', _ts: 1 } } })
+    S.workouts = [{ id: 'old', d: '2026-10-01', start: new Date('2026-10-01T17:00:00').getTime(), name: 'Bands', entries: [
+      { id: ROW, target: { mode: 'reps', sets: 1, reps: 8 }, sets: [{ w: 10, r: 8, done: true, bands: ['r'] }] },
+    ] }]
+    S.active = { id: 'a', d: '2026-10-09', start: Date.now(), routineId: null, name: 'Bands', bw: null, cur: 0, workoutView: 'list', entries: [
+      { id: ROW, target: { mode: 'reps', sets: 1, reps: 8 }, sets: [{ w: 10.0001, r: 9, done: false, bands: ['r'] }] },
+    ] }
+    useStore.setState({ S, user: null })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => root.render(<MemoryRouter><Workout /></MemoryRouter>))
+    const tick = container.querySelectorAll('.setrow')[0].querySelector('[role="checkbox"], input[type="checkbox"], button.ck, .ck')
+    act(() => { tick.click() })
+    // Both read 22.046 lb on screen; stored, 10.0001 kg is a setup of its own: no reps record.
+    expect(container.querySelector('.setrec-new')?.textContent).toBe('New setup · 9 reps')
+    expect(container.textContent).not.toContain('Most reps at this setup')
   })
 })

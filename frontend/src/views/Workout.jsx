@@ -89,7 +89,8 @@ import { exView, viewEntry, inEntryUnit, shownWeight } from '../lib/ex-unit.js'
 import { setTrendOn, setTrendsFor, trendGlyph, trendLabel } from '../lib/set-trend.js'
 import { formulaOf } from '../lib/onerm.ts'
 import { cues } from '../lib/spoken-cues.js'
-import { recordBaseline, entryRecords, recordHint, liveRecordsOn, recordHintsOn, recordSoundOn } from '../lib/set-records.js'
+import { recordBaseline, entryMarksAt, recordHint, liveRecordsOn, recordHintsOn, recordSoundOn } from '../lib/set-records.js'
+import { hasSetup } from '../lib/band-fingerprint.ts'
 import { RecordMark, RecordHintLine } from '../components/SetRecord.jsx'
 import { setNoteOf } from '../lib/set-notes.js'
 import { SET_TAGS, setTagOf, setTagName, withSetTag } from '../lib/set-tags.js'
@@ -98,7 +99,7 @@ import CardioEffortChip from '../components/CardioEffortChip.jsx'
 import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } from '../components/Tempo.jsx'
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
-import { usesBands, rangedBandsOf, anyLoadIn } from '../lib/bands.js'
+import { usesBands, rangedBandsOf, anyLoadIn, effectiveAssist } from '../lib/bands.js'
 import { SetupChip, setupSheet } from '../components/BandSetup.jsx'
 import { isoDir } from '../lib/bidi.js'
 
@@ -217,6 +218,19 @@ function LadderNext ({ entry, next }) {
     {slot >= 0 && !done && <Button size="sm" variant="tinted" onClick={swap}>{t('Swap in routine')}</Button>}
     {done && <Icon name="check" className="ladder-next-ok" />}
   </div>
+}
+
+// Live record marks of one entry of the running session, on the STORED state (lib/set-records.js,
+// band setups PR 5): keys and loads as logged, the entry's own dumbbell meaning, the profile's unit,
+// held against the history before the session and the earlier entries of the exercise in it. The
+// block and the cheer read this one computation, so the trophy and the buzz cannot disagree.
+// Never pass an exView: its rows are converted to the exercise's unit.
+function liveEntryMarks(raw, idx) {
+  const e = raw?.active?.entries?.[idx]
+  if (!e) return []
+  const formula = formulaOf(raw)
+  const base = recordBaseline(sessionHistory(sessionGymView(raw)), e.id, { as: entryDbLoad(e), formula, unit: raw.unit === 'lb' ? 'lb' : 'kg' })
+  return entryMarksAt(raw.active.entries, idx, base, formula)
 }
 
 function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, onToggleSide, onField, onAddSet, onRemoveSet, onAddWarmup, onKeepWarmups, onAskCoach, onRemoveSetAt, onCopySetAt, onStartTimed, onPairPrev, onPairNext, onSetRowRef, onProgressionSettings, onRest, onNoProg, routineUpdate, onSwap, onSwapBackup, onMoveUp, onMoveDown, canMoveUp, canMoveDown, onRemoveExercise, busy, extraOpen = false, onOpenExtra }) {
@@ -385,16 +399,28 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // quiet line before the next one saying how close it is. Rep work only, and not while a saved
   // workout is being corrected: its records are History's to show.
   const recBase = mode === 'reps' && !editing && (liveRecordsOn(S) || recordHintsOn(S)) ? recordBaseline(H, entry.id, { as: meaning, formula: formulaOf(S) }) : null
-  const recs = recBase && liveRecordsOn(S) ? entryRecords(entry, recBase, formulaOf(S)) : null
+  // The marks are computed on the stored state (`live`); the block's rows are its own, converted
+  // one to one and in order by exView, so they are looked up by row index.
+  const marks = recBase && liveRecordsOn(S) ? liveEntryMarks(live, entryIdx) : null
+  const recs = marks && marks.map(k => k.filter(x => x !== 'setup'))
+  const helps = effectiveAssist(entry)
   const hintAt = recBase && recordHintsOn(S) ? entry.sets.findIndex(x => !x.done && !isWarmupRow(x)) : -1
-  const hint = hintAt >= 0 ? (() => {
+  // A band set (band setups PR 5) has no "how close" line: its records are per setup.
+  const hint = hintAt >= 0 && !hasSetup(entry.sets[hintAt]) ? (() => {
     const row = entry.sets[hintAt]
     // A per-side row is planned as one load for both sides: its first open side speaks for it.
     const side = isSideSet(row) ? (!row.sides.L.done ? row.sides.L : row.sides.R) : row
     return recordHint({ w: side.w, r: side.r }, recBase, formulaOf(S))
   })() : null
+  // The first set at a setup the exercise has not had: a quiet line, never a trophy. A per-side
+  // row says its better done side.
+  const newSetupReps = i => {
+    const row = entry.sets[i]
+    return Math.max(...(isSideSet(row) ? [row.sides.L, row.sides.R] : [row]).map(x => (x?.done ? Math.round(Number(x.r) || 0) : 0)))
+  }
   const recordLine = i => <>
-    {recs?.[i]?.length > 0 && <RecordMark kinds={recs[i]} assisted={recBase.assisted} />}
+    {recs?.[i]?.length > 0 && <RecordMark kinds={recs[i]} assisted={hasSetup(entry.sets[i]) ? helps : recBase.assisted} setup={hasSetup(entry.sets[i])} />}
+    {marks?.[i]?.includes('setup') && <div className="setrec-hint setrec-new">{t('New setup') + ' · ' + tn('{0} rep', '{0} reps', newSetupReps(i))}</div>}
     {hint && hintAt === i && <RecordHintLine hint={hint} assisted={recBase.assisted} />}
   </>
   const bestKept = (H.exWeights[entry.id] || {}).w || 0
@@ -2481,8 +2507,8 @@ function ActiveWorkout() {
     const st = useStore.getState().S
     const e = st.active?.entries?.[idx]
     if (!e || !liveRecordsOn(st) || modeAt(idx) !== 'reps') return
-    const formula = formulaOf(st)
-    const kinds = entryRecords(e, recordBaseline(sessionHistory(st), e.id, { as: entryDbLoad(e), formula }), formula)[i] || []
+    // The block's own marks (liveEntryMarks): a quiet `setup` never buzzes.
+    const kinds = (liveEntryMarks(st, idx)[i] || []).filter(k => k !== 'setup')
     if (!kinds.length) return
     vibrate([40, 60, 40, 60, 120])
     if (recordSoundOn(st)) { beep(st.sound, 1320, 0.1, 0.14); beep(st.sound, 1760, 0.22, 0.26) }

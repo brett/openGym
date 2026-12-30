@@ -6105,6 +6105,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "שינוי בגומיות של סט עובר גם לסטים הבאים שעוד לא בוצעו ושהייתה להם אותה הגדרה.",
   "Also set {1}": "גם סט {1}",
   "Also sets {1}": "גם סטים {1}",
+  "New setup": "הגדרה חדשה",
+  "Most reps at this setup": "הכי הרבה חזרות בהגדרה הזו",
   "doubled": "כפול",
   "{0} band": "גומייה {0}",
   "{0} bands": "{0} גומיות",

@@ -6202,6 +6202,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Если поменять резинки в одном подходе, поменяются и следующие невыполненные подходы с той же настройкой.",
   "Also set {1}": "Также подход {1}",
   "Also sets {1}": {"one": "Также подход {1}", "few": "Также подходы {1}", "many": "Также подходы {1}", "other": "Также подходы {1}"},
+  "New setup": "Новая настройка",
+  "Most reps at this setup": "Больше всего повт. с этой настройкой",
   "doubled": "вдвое",
   "{0} band": "{0} резинка",
   "{0} bands": {"one": "{0} резинка", "few": "{0} резинки", "many": "{0} резинок", "other": "{0} резинки"},

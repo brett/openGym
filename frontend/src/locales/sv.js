@@ -6245,6 +6245,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "En ändring av ett sets band gäller också de senare seten som återstår och hade samma uppsättning.",
   "Also set {1}": "Även set {1}",
   "Also sets {1}": "Även set {1}",
+  "New setup": "Ny uppsättning",
+  "Most reps at this setup": "Flest rep med den här uppsättningen",
   "doubled": "dubbelt",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",

@@ -6227,6 +6227,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Un canvi a les bandes d’una sèrie també va a les sèries posteriors que queden per fer i tenien la mateixa configuració.",
   "Also set {1}": "També la sèrie {1}",
   "Also sets {1}": "També les sèries {1}",
+  "New setup": "Configuració nova",
+  "Most reps at this setup": "Màxim de repeticions amb aquesta configuració",
   "doubled": "doblada",
   "{0} band": "{0} banda",
   "{0} bands": "{0} bandes",

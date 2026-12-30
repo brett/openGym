@@ -58,7 +58,7 @@ import CommunityBits from './components/CommunityBits.jsx'
 import './views/Community.css'
 import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
-import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf } from './lib/bands.js'
+import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist } from './lib/bands.js'
 import { BandChips } from './components/Bands.jsx'
 import { Button, Slider, Switch, Segmented, SelectRow, Row, TextField, NumberField, MultiSelectRow, Check, openSelectSheet } from './components/ui.jsx'
 import { glyphOf, GLYPH_GROUPS, DEFAULT_GLYPH } from './lib/glyphs.js'
@@ -103,7 +103,8 @@ import { loadHealth, healthCaps } from './lib/health-sync.js'
 import { vitalsReadable } from './lib/health-caps.ts'
 import { speedUnitOf, toSpeed, fromSpeed } from './lib/speed.js'
 import { clampIncline, inclineFits, INCLINE_MAX, INCLINE_STEP, clampLevel, levelFits, LEVEL_MAX } from './lib/incline.js'
-import { savedEntryRecords, repRecordTable, liveRecordsOn } from './lib/set-records.js'
+import { savedEntryMarks, savedWorkoutMarks, repRecordTable, liveRecordsOn } from './lib/set-records.js'
+import { hasSetup } from './lib/band-fingerprint.ts'
 import { RecordBadge } from './components/SetRecord.jsx'
 import { sessionPrs, prOptionsOf, buildCompletedWorkout, sessionEnd, deviceZone } from './lib/finish-workout.ts'
 import { reopenRecord, saveReopen, readReopen, canReopen, applyReopen } from './lib/forgotten-workout.js'
@@ -1708,12 +1709,16 @@ export function duplicateExercise(ex) {
 function ExerciseHistory({ exId }) {
   // The exercise's sets, chart, best and 1RM in its own weight unit (#657); the volume line of a
   // session is this exercise's own, so it follows the same unit.
-  const full = exView(useStore(s => s.S), exId)
+  const raw = useStore(s => s.S)
+  const full = exView(raw, exId)
   // An exercise kept per gym (#988) can show one gym or brand at a time, or all of them.
   const places = useMemo(() => (isGymSplit(full, exId) ? placesOf(full, exId) : []), [full.workouts, full.exGym, exId])
   const [place, setPlace] = useState('')
   const placeOn = places.some(p => p.key === place) ? place : ''
   const st = useMemo(() => onlyPlace(full, exId, placeOn), [full, exId, placeOn])
+  // The STORED state under the same place filter, so entry indexes agree with `st`'s: the record
+  // marks are computed on it, never on the converted rows on screen (lib/set-records.js).
+  const rawSt = useMemo(() => onlyPlace(raw, exId, placeOn), [raw, exId, placeOn])
   const ex = exOr(exId)
   const h = useMemo(() => exerciseHistory(st, exId), [st.workouts, exId, st.volumeWarmups, st.partials])
   const [curve, setCurve] = useState('top')
@@ -1752,11 +1757,30 @@ function ExerciseHistory({ exId }) {
   // Records per rep count (gm-live 1.4.5, lib/set-records.js): the heaviest for 1 to 12 reps with
   // its date, and greyed beside it what the best estimated 1RM says is possible for that many.
   const repTable = h.metric === 'weight' ? repRecordTable(st, exId, { as: currentDbLoad(st, exId), formula }) : []
-  // The trophies each set of a session earned, against the sessions before it.
+  // The trophies each set of a session earned, against the sessions before it and the earlier
+  // entries of the exercise in its workout. Computed on the STORED workout, each entry in its own
+  // logged meaning and the profile's unit, and looked up here by entry index and row index
+  // (`exerciseHistory` sessions carry both); a set's badge reads the stored row and entry there.
   const recsOf = s => {
-    if (!liveRecordsOn(st)) return []
-    const wk = st.workouts.find(x => x.id != null && x.id === s.id)
-    return wk && s.mode === 'reps' ? savedEntryRecords(st, wk, { id: exId, sets: s.sets }, { as: currentDbLoad(st, exId), formula }) : []
+    if (!liveRecordsOn(st) || s.mode !== 'reps' || !s.w) return []
+    const rw = (rawSt.workouts || []).find(x => sameWorkout(x, s.w))
+    if (!rw) return []
+    const kinds = savedWorkoutMarks(rawSt, rw, { formula, unit: profileUnit(raw) })
+    const at = x => {
+      for (let k = 0; k < s.view.length; k++) {
+        const i = s.view[k].sets.indexOf(x)
+        if (i >= 0) return { e: s.idx[k], i }
+      }
+      return null
+    }
+    return s.sets.map(x => {
+      const p = at(x)
+      const entry = p && rw.entries[p.e]
+      const row = entry?.sets?.[p.i]
+      if (!row) return null
+      const setup = hasSetup(row)
+      return { kinds: (kinds[p.e]?.[p.i] || []).filter(k => k !== 'setup'), setup, assisted: setup ? effectiveAssist(entry) : isAssisted(exId) }
+    })
   }
   const tail = s => [
     s.volume > 0 && t('Volume') + ' ' + fmtVol(s.volume, st.unit),
@@ -1788,11 +1812,11 @@ function ExerciseHistory({ exId }) {
         const recs = recsOf(s)
         // The session badge summarizes the same records as its set trophies. Keep the
         // metric-based marker for modes without set records and when they are turned off.
-        const pr = liveRecordsOn(st) && s.mode === 'reps' ? recs.some(kinds => kinds.length > 0) : s.pr
+        const pr = liveRecordsOn(st) && s.mode === 'reps' ? recs.some(r => r?.kinds.length > 0) : s.pr
         return <div key={s.id} className="item" style={{ alignItems: 'flex-start' }}>
           <div className="grow">
             <div className="tt">{fmtDate(s.d, true)} {pr && <span className="pr"><Icon name="trophy" />PR</span>}</div>
-            <div className="ss">{s.sets.map((x, j) => <Fragment key={j}>{j > 0 && '  ·  '}{setLabel(exId, x, s.target, speedUnitOf(st))}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={isAssisted(exId)} />}</Fragment>)}</div>
+            <div className="ss">{s.sets.map((x, j) => <Fragment key={j}>{j > 0 && '  ·  '}{setLabel(exId, x, s.target, speedUnitOf(st))}{recs[j]?.kinds.length > 0 && <RecordBadge kinds={recs[j].kinds} assisted={recs[j].assisted} setup={recs[j].setup} />}</Fragment>)}</div>
             {tail(s) && <div className="small dim" style={{ marginTop: 3 }}>{tail(s)}</div>}
           </div>
           {s.value != null && s.value > 0 && <b className="accent nocap" style={{ whiteSpace: 'nowrap' }}>{fmtNum(s.value)} {unit}</b>}
@@ -4039,13 +4063,14 @@ function WorkoutDetail({ w, close, again }) {
     const last = trendsOn ? lastTimeBefore(st, w, e) : null
     const trends = last ? setTrendsFor(ve, viewEntry(st, { ...last, id: e.id }), { formula: formulaOf(st), unit: exUnitOf(st, e.id), bands: rangedBandsOf(st) }) : []
     // The same trophies the sets earned live (lib/set-records.js), against the workouts before this one.
-    const recs = liveRecordsOn(st) ? savedEntryRecords(st, w, e, { as: entryDbLoad(e), formula: formulaOf(st) }) : []
+    // `st`, `w` and `e` are STORED: the marks are judged on the logged rows and looked up by index.
+    const recs = liveRecordsOn(st) ? savedEntryMarks(st, w, e, { formula: formulaOf(st) }).map(k => k.filter(x => x !== 'setup')) : []
     const unit = exUnitOf(st, e.id)
     const shown = ve.sets.map((s, j) => [s, j]).filter(([s]) => hasCompletedWork(s))
     if (!shown.length) return t('no sets')
     return shown.map(([s, j], k) => <Fragment key={j}>
       {k > 0 && '  ·  '}
-      <span className="wd-set">{(sideOfHold(s) ? t(sideOfHold(s)) + ' ' : '') + setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)}{trends[j] && <span className={'settrend inline ' + (trends[j].dir > 0 ? 'up' : trends[j].dir < 0 ? 'down' : 'same')} role="img" aria-label={trendLabel(trends[j], unit)} title={trendLabel(trends[j], unit)}>{trendGlyph(trends[j])}</span>}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={isAssisted(e.id)} />}{setNoteOf(s) && <Icon name="note" className="setnote-mark" role="img" aria-hidden="false" aria-label={t('Note: {0}', setNoteOf(s))} />}{setTagOf(s) && <span className="settag" role="img" style={{ '--tag': setTagOf(s).color }} aria-label={t('Colour tag: {0}', setTagName(setTagOf(s).id))}>{setTagOf(s).shape}</span>}</span>
+      <span className="wd-set">{(sideOfHold(s) ? t(sideOfHold(s)) + ' ' : '') + setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)}{trends[j] && <span className={'settrend inline ' + (trends[j].dir > 0 ? 'up' : trends[j].dir < 0 ? 'down' : 'same')} role="img" aria-label={trendLabel(trends[j], unit)} title={trendLabel(trends[j], unit)}>{trendGlyph(trends[j])}</span>}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={hasSetup(e.sets[j]) ? effectiveAssist(e) : isAssisted(e.id)} setup={hasSetup(e.sets[j])} />}{setNoteOf(s) && <Icon name="note" className="setnote-mark" role="img" aria-hidden="false" aria-label={t('Note: {0}', setNoteOf(s))} />}{setTagOf(s) && <span className="settag" role="img" style={{ '--tag': setTagOf(s).color }} aria-label={t('Colour tag: {0}', setTagName(setTagOf(s).id))}>{setTagOf(s).shape}</span>}</span>
     </Fragment>)
   }
   // Every set's note of an entry, numbered the way the workout numbers its rows (warm-ups apart).

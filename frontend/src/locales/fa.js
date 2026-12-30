@@ -6164,6 +6164,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "تغییر کش‌های یک ست به ست‌های بعدیِ انجام‌نشده که همان چیدمان را داشتند هم می‌رود.",
   "Also set {1}": "ست {1} هم",
   "Also sets {1}": "ست‌های {1} هم",
+  "New setup": "چیدمان جدید",
+  "Most reps at this setup": "بیشترین تکرار با این چیدمان",
   "doubled": "دوبل",
   "{0} band": "{0} کش",
   "{0} bands": "{0} کش",

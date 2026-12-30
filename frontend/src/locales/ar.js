@@ -6253,6 +6253,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "أي تغيير في أشرطة مجموعة ينتقل أيضًا إلى المجموعات اللاحقة التي لم تُنجز بعد وكان لها الإعداد نفسه.",
   "Also set {1}": "وأيضًا المجموعة {1}",
   "Also sets {1}": "وأيضًا المجموعات {1}",
+  "New setup": "إعداد جديد",
+  "Most reps at this setup": "أكثر تكرارات بهذا الإعداد",
   "doubled": "مزدوج",
   "{0} band": "{0} شريط",
   "{0} bands": "{0} أشرطة",

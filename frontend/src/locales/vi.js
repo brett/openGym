@@ -6164,6 +6164,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Đổi dây của một hiệp thì các hiệp sau chưa tập có cùng thiết lập cũng đổi theo.",
   "Also set {1}": "Cả hiệp {1}",
   "Also sets {1}": "Cả các hiệp {1}",
+  "New setup": "Thiết lập mới",
+  "Most reps at this setup": "Nhiều lần nhất với thiết lập này",
   "doubled": "gập đôi",
   "{0} band": "{0} dây",
   "{0} bands": "{0} dây",

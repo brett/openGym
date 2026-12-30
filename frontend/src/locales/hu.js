@@ -6201,6 +6201,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Ha egy sorozat gumijait módosítod, a későbbi, még hátralévő, azonos beállítású sorozatok is változnak.",
   "Also set {1}": "Szintén: {1}. sorozat",
   "Also sets {1}": "Szintén: {1}. sorozat",
+  "New setup": "Új beállítás",
+  "Most reps at this setup": "Legtöbb ism. ezzel a beállítással",
   "doubled": "duplázva",
   "{0} band": "{0} gumi",
   "{0} bands": "{0} gumi",

@@ -6191,6 +6191,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "變更一組的彈力帶時，後面尚未完成、設定相同的組也會一起變更。",
   "Also set {1}": "還有第 {1} 組",
   "Also sets {1}": "還有第 {1} 組",
+  "New setup": "新設定",
+  "Most reps at this setup": "這個設定下最多次數",
   "doubled": "雙股",
   "{0} band": "{0} 條彈力帶",
   "{0} bands": "{0} 條彈力帶",

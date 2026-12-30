@@ -6218,6 +6218,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Änderst du die Bänder eines Satzes, ändern sich auch die späteren offenen Sätze mit demselben Setup.",
   "Also set {1}": "Auch Satz {1}",
   "Also sets {1}": "Auch Sätze {1}",
+  "New setup": "Neues Setup",
+  "Most reps at this setup": "Meiste Wdh. mit diesem Setup",
   "doubled": "doppelt",
   "{0} band": "{0} Band",
   "{0} bands": "{0} Bänder",

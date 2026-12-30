@@ -6105,6 +6105,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Kun muutat sarjan kuminauhoja, muutos menee myös myöhempiin tekemättömiin sarjoihin, joilla oli sama asetelma.",
   "Also set {1}": "Myös sarja {1}",
   "Also sets {1}": "Myös sarjat {1}",
+  "New setup": "Uusi asetelma",
+  "Most reps at this setup": "Eniten toistoja tällä asetelmalla",
   "doubled": "tuplattu",
   "{0} band": "{0} kuminauha",
   "{0} bands": "{0} kuminauhaa",

@@ -6198,6 +6198,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Un changement d’élastiques sur une série s’applique aussi aux séries suivantes encore à faire qui avaient la même configuration.",
   "Also set {1}": "Aussi la série {1}",
   "Also sets {1}": "Aussi les séries {1}",
+  "New setup": "Nouvelle configuration",
+  "Most reps at this setup": "Le plus de rép. avec cette configuration",
   "doubled": "doublé",
   "{0} band": "{0} élastique",
   "{0} bands": "{0} élastiques",

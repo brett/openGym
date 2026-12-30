@@ -6130,6 +6130,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "あるセットのバンドを変えると、同じ設定だった後の未完了のセットにも反映されます。",
   "Also set {1}": "セット{1}にも",
   "Also sets {1}": "セット{1}にも",
+  "New setup": "新しい設定",
+  "Most reps at this setup": "この設定での最多回数",
   "doubled": "ダブル",
   "{0} band": "バンド{0}本",
   "{0} bands": "バンド{0}本",

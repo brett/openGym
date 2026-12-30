@@ -10,6 +10,7 @@ import { useStore } from './store/useStore.js'
 import { useUI } from './store/useUI.js'
 import { exerciseHistorySheet, exerciseDetailSheet } from './sheets.jsx'
 import { EXIDX } from './lib/exercises.ts'
+import { setKnownBands } from './lib/bands.js'
 
 const mounted = []
 
@@ -191,5 +192,57 @@ describe('exercise history sheet', () => {
     const marks = host.querySelectorAll('.list .setrec-mark')
     expect(marks.length).toBeGreaterThan(0)
     expect(marks[0].getAttribute('aria-label')).toContain('Heaviest yet')
+  })
+})
+
+// Band setups PR 5: History marks band sets by setup, on the STORED workouts, looked up by entry
+// and row index; never computed from the converted rows the sheet shows.
+describe('exercise history sheet: record marks for band sets', () => {
+  const ROW = '1003' // band squat row
+  const CURL = '0315' // incline biceps curl, two bells
+  const BANDS = [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }, { id: 'u', name: 'Blue', color: '#2f80ed', kg: 20 }]
+  const at = (i, entries) => ({ id: 'b' + i, d: iso(i), start: T0 + i * DAY, end: T0 + i * DAY + 3600000, name: 'Bands', vol: 0, entries })
+  const band = (r, b, extra = {}) => ({ w: 0, r, done: true, bands: [b], ...extra })
+  beforeEach(() => setKnownBands(BANDS))
+  afterEach(() => setKnownBands([]))
+  const sessionRows = host => [...host.querySelectorAll('.list .item')]
+
+  it('judges each entry in its own logged dumbbell meaning, not the one the sheet shows', () => {
+    const en = sets => ({ id: CURL, target: { mode: 'reps', dbLoad: 'total' }, sets })
+    useStore.setState(s => ({ S: { ...s.S, bands: BANDS, dbLoad: { [CURL]: { mode: 'each', _ts: 1 } }, workouts: [
+      at(0, [en([band(8, 'r', { w: 40 })])]),
+      at(1, [en([band(8, 'u', { w: 30 })])]),
+    ] } }))
+    exerciseHistorySheet(CURL)
+    const rows = sessionRows(renderTop())
+    // Red + 40 and Blue + 30 tie at 50 as logged; read as "each" Blue would win weight and volume.
+    expect(rows[0].querySelector('.setrec-mark')).toBeNull()
+  })
+
+  it('keys stored weights apart even when the pinned unit shows them alike', () => {
+    useStore.setState(s => ({ S: { ...s.S, bands: BANDS, exUnit: { [ROW]: { unit: 'lb', _ts: 1 } }, workouts: [
+      at(0, [{ id: ROW, target: { mode: 'reps' }, sets: [band(8, 'r', { w: 10 })] }]),
+      at(1, [{ id: ROW, target: { mode: 'reps' }, sets: [band(9, 'r', { w: 10.0001 })] }]),
+    ] } }))
+    exerciseHistorySheet(ROW)
+    const rows = sessionRows(renderTop())
+    // Both read 22.046 lb on screen; stored, the newer one is a new setup, not more reps at the old.
+    const titles = [...rows[0].querySelectorAll('.setrec-mark')].map(m => m.getAttribute('title'))
+    expect(titles.some(x => x.includes('Most reps at this setup'))).toBe(false)
+  })
+
+  it('reads the entry-level assisted flag and holds the second entry of a workout against the first', () => {
+    useStore.setState(s => ({ S: { ...s.S, bands: BANDS, workouts: [
+      at(0, [{ id: ROW, assisted: true, target: { mode: 'reps' }, sets: [band(7, 'r')] }]),
+      at(1, [
+        { id: ROW, assisted: true, target: { mode: 'reps' }, sets: [band(8, 'r')] },
+        { id: ROW, assisted: true, target: { mode: 'reps' }, sets: [band(9, 'r')] },
+      ]),
+    ] } }))
+    exerciseHistorySheet(ROW)
+    const rows = sessionRows(renderTop())
+    const marks = [...rows[0].querySelectorAll('.setrec-mark')]
+    expect(marks).toHaveLength(2)
+    for (const m of marks) expect(m.getAttribute('title')).toBe('Most reps at this setup')
   })
 })

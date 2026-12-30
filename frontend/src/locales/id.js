@@ -6163,6 +6163,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Perubahan band pada satu set juga berlaku untuk set berikutnya yang belum selesai dan pengaturannya sama.",
   "Also set {1}": "Juga set {1}",
   "Also sets {1}": "Juga set {1}",
+  "New setup": "Pengaturan baru",
+  "Most reps at this setup": "Repetisi terbanyak dengan pengaturan ini",
   "doubled": "ganda",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",

@@ -4600,6 +4600,8 @@ export const PT_BR_OVERRIDES = {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Uma mudança nas bandas de uma série também vale para as próximas séries ainda não feitas que tinham a mesma configuração.",
   "Also set {1}": "Também a série {1}",
   "Also sets {1}": "Também as séries {1}",
+  "New setup": "Nova configuração",
+  "Most reps at this setup": "Mais reps com esta configuração",
   "doubled": "dobrada",
   "{0} band": "{0} banda",
   "{0} bands": "{0} bandas",

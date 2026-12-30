@@ -47,7 +47,13 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     // Its done warm-ups, only ever added to the session's volume and only when the profile
     // counts them (#719): the sets, the best and the curve stay work sets.
     const warm = countsWarmups(S) ? sameMode.flatMap(item => (item.entry.sets || []).filter(isWarmupRow)) : []
-    if (rows.length) logged.push({ w, en, mode, rows, warm })
+    // Where the rows came from, for the record marks (lib/set-records.js): History looks them up
+    // on the STORED workout by entry index and row index and never computes them from these
+    // converted rows. `historyAs` and `exView` map entries one to one and keep their order, and
+    // `rows` are the view entries' own row objects.
+    const idx = sameMode.map(item => w.entries.indexOf(item.entry))
+    const view = sameMode.map(item => item.entry)
+    if (rows.length) logged.push({ w, en, mode, rows, warm, idx, view })
   })
   logged.sort((a, b) => workoutAt(a.w) - workoutAt(b.w))
 
@@ -67,7 +73,7 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
 
   let best = 0, prId = null
   const sessions = [], points = [], e1rmPoints = []
-  logged.forEach(({ w, en, mode: m, rows, warm }) => {
+  logged.forEach(({ w, en, mode: m, rows, warm, idx, view }) => {
     const same = m === mode
     const value = same ? valueOf({ en, rows }) : null
     const e1rm = m === 'reps' ? (bestSetOf(en)?.est ?? null) : null
@@ -78,7 +84,7 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     if (value != null && value > 0) points.push({ t, d: w.d, y: value, e1rm })
     if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })
     sessions.push({
-      id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, e1rm,
+      id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, e1rm, w, idx, view,
       volume: m === 'reps' ? entryVolume(warm.length ? [...warm, ...rows] : rows, en, countsPartials(S)) : null,
     })
   })

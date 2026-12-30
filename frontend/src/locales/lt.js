@@ -6194,6 +6194,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Pakeitus vienos serijos gumas, keičiasi ir vėlesnės dar neatliktos serijos su tuo pačiu nustatymu.",
   "Also set {1}": "Taip pat serija {1}",
   "Also sets {1}": {"one": "Taip pat serija {1}", "few": "Taip pat serijos {1}", "many": "Taip pat serijos {1}", "other": "Taip pat serijos {1}"},
+  "New setup": "Naujas nustatymas",
+  "Most reps at this setup": "Daugiausia pak. su šiuo nustatymu",
   "doubled": "dvigubai",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumos", "many": "{0} gumos", "other": "{0} gumų"},

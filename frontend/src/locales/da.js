@@ -6138,6 +6138,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "En ændring af ét sæts elastikker gælder også de senere sæt, der mangler og havde samme opsætning.",
   "Also set {1}": "Også sæt {1}",
   "Also sets {1}": "Også sæt {1}",
+  "New setup": "Ny opsætning",
+  "Most reps at this setup": "Flest reps med denne opsætning",
   "doubled": "dobbelt",
   "{0} band": "{0} elastik",
   "{0} bands": "{0} elastikker",

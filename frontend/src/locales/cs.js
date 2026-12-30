@@ -6164,6 +6164,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Změna gum jedné série se přenese i na další dosud neodcvičené série se stejným nastavením.",
   "Also set {1}": "Také série {1}",
   "Also sets {1}": {"one": "Také série {1}", "few": "Také série {1}", "many": "Také série {1}", "other": "Také série {1}"},
+  "New setup": "Nové nastavení",
+  "Most reps at this setup": "Nejvíc opak. v tomto nastavení",
   "doubled": "dvojitě",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gumy", "other": "{0} gum"},

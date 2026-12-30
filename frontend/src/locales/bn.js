@@ -6277,6 +6277,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "একটি সেটের ব্যান্ড বদলালে পরের যে সেটগুলো এখনও বাকি আর একই সেটআপ ছিল, সেগুলোও বদলায়।",
   "Also set {1}": "সেট {1}-এও",
   "Also sets {1}": "সেট {1}-এও",
+  "New setup": "নতুন সেটআপ",
+  "Most reps at this setup": "এই সেটআপে সর্বাধিক রেপ",
   "doubled": "ডাবল",
   "{0} band": "{0}টি ব্যান্ড",
   "{0} bands": "{0}টি ব্যান্ড",

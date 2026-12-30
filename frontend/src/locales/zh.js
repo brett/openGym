@@ -6198,6 +6198,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "改动一组的弹力带时，后面尚未完成、设置相同的组也会一起改。",
   "Also set {1}": "还有第 {1} 组",
   "Also sets {1}": "还有第 {1} 组",
+  "New setup": "新设置",
+  "Most reps at this setup": "这个设置下最多次数",
   "doubled": "双股",
   "{0} band": "{0} 根弹力带",
   "{0} bands": "{0} 根弹力带",

@@ -6198,6 +6198,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Zmiana gum w jednej serii przechodzi też na kolejne niezrobione serie, które miały to samo ustawienie.",
   "Also set {1}": "Także seria {1}",
   "Also sets {1}": {"one": "Także seria {1}", "few": "Także serie {1}", "many": "Także serie {1}", "other": "Także serie {1}"},
+  "New setup": "Nowe ustawienie",
+  "Most reps at this setup": "Najwięcej powt. w tym ustawieniu",
   "doubled": "podwójnie",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gum", "other": "{0} gumy"},

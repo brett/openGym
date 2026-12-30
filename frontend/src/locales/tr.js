@@ -6198,6 +6198,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "Bir setin bantlarını değiştirmek, aynı düzene sahip sonraki yapılmamış setleri de değiştirir.",
   "Also set {1}": "{1}. set de",
   "Also sets {1}": "{1}. setler de",
+  "New setup": "Yeni düzen",
+  "Most reps at this setup": "Bu düzenle en çok tekrar",
   "doubled": "çift",
   "{0} band": "{0} bant",
   "{0} bands": "{0} bant",

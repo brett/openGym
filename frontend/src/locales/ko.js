@@ -6198,6 +6198,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "한 세트의 밴드를 바꾸면 같은 설정이던 이후의 남은 세트에도 적용됩니다.",
   "Also set {1}": "{1}세트에도",
   "Also sets {1}": "{1}세트에도",
+  "New setup": "새 설정",
+  "Most reps at this setup": "이 설정에서 최다 반복",
   "doubled": "더블",
   "{0} band": "밴드 {0}개",
   "{0} bands": "밴드 {0}개",

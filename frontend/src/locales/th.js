@@ -6209,6 +6209,8 @@ export default {
   "A change to one set’s bands also goes to the later sets still to do that had the same setup.": "เมื่อเปลี่ยนยางยืดของเซ็ตหนึ่ง เซ็ตถัดไปที่ยังไม่ได้ทำและตั้งค่าเหมือนกันจะเปลี่ยนตามด้วย",
   "Also set {1}": "เซ็ต {1} ด้วย",
   "Also sets {1}": "เซ็ต {1} ด้วย",
+  "New setup": "การตั้งค่าใหม่",
+  "Most reps at this setup": "ครั้งมากสุดกับการตั้งค่านี้",
   "doubled": "พับคู่",
   "{0} band": "ยางยืด {0} เส้น",
   "{0} bands": "ยางยืด {0} เส้น",
