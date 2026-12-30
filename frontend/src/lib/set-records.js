@@ -291,11 +291,14 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
   })
   // A legacy record whose done rows carry no load at all stands for its `topW`
   // (bestWeightForEntry's fallback, which bestWeightFor reads in history): a stored badge tests
-  // that load, marked on its first done work row, and it raises the bar for the entries after it.
-  if (stored && !rowLoad && first >= 0) {
+  // that load, marked on its first done work row (row 0 when none is done, an entry with no rows
+  // included: the stored marks are then one longer than its sets), and it raises the bar for the
+  // entries after it.
+  if (stored && !rowLoad) {
     const top = bestWeightForEntry(seen)
+    const at = first >= 0 ? first : 0
     if (top > 0) {
-      if (storedKindsOf({ w: top }, running, formula).includes('weight')) marks[first] = MARK_KINDS.filter(k => k === 'weight' || marks[first].includes(k))
+      if (storedKindsOf({ w: top }, running, formula).includes('weight')) marks[at] = MARK_KINDS.filter(k => k === 'weight' || (marks[at] || []).includes(k))
       running = foldLoad(running, top)
     }
   }

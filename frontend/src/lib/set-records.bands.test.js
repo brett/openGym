@@ -233,6 +233,12 @@ describe('one decision for the live marks, the finish summary and an edit save (
     const z = { ...bench('z', '2026-10-05', 60), prs: ['0025'] }
     z.entries[0].sets = [{ done: true, r: 5, w: 0 }]
     expect(rebuildPrHistory([a, z], ['0025'], null, opts)[1].prs).toEqual([])
+    // An entry with no rows at all is its topW too (Codex r2).
+    const e = { ...bench('e', '2026-10-05', 60), prs: ['0025'] }
+    e.entries[0].sets = []
+    expect(rebuildPrHistory([a, e], ['0025'], null, opts)[1].prs).toEqual(['0025'])
+    delete e.entries[0].sets
+    expect(rebuildPrHistory([a, e], ['0025'], null, opts)[1].prs).toEqual(['0025'])
   })
   it('a rebuild reads dumbbells the way the finish summary does', () => {
     const CURL = '0315' // two bells
