@@ -145,6 +145,14 @@ describe('a band row at the finish compares with the session the live arrows com
     const [row] = finishCompare({ ...S, workouts: ws }, ws[2])
     expect(row.lastHolds.map(s => s.sec)).toEqual([60])
   })
+  test('held only, a setup only in another routine\'s newer session: the row still reads the live arrows\' session (A\'s 60 s: down)', () => {
+    const hold = (sec, bands) => ({ sec, done: true, ...(bands ? { bands } : {}) })
+    const time = { target: { mode: 'time' } }
+    const ws = [at('w1', '2026-12-01', 'A', [hold(60)], time), at('w2', '2026-12-02', 'B', [hold(10, ['b-red'])], time), at('w3', '2026-12-03', 'A', [hold(30)], time)]
+    const r = run(ws)
+    const [row] = finishCompare({ ...S, workouts: ws }, ws[2])
+    expect({ ...r, lastHolds: row.lastHolds.map(s => s.sec) }).toEqual({ live: [-1], finish: -1, last: null, lastHolds: [60] })
+  })
 })
 
 // A plain lift keeps the finish summary's own rule (the newest session of the exercise, in any

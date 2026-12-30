@@ -110,12 +110,12 @@ export function finishCompare(st, w) {
     const holds = holdSets(entry)
     if (!today.length && !holds.length) continue
     seen.add(entry.id)
-    let last = null, lastHolds = null, lastEntry = null
+    let last = null, lastHolds = null, lastEntry = null, lastHoldsEntry = null
     for (let i = workouts.length - 1; i >= 0 && ((today.length && !last) || (holds.length && !lastHolds)); i--) {
       const prev = (workouts[i].entries || []).find(e => e?.id === entry.id)
       if (!prev) continue
       if (today.length && !last) { const sets = workSets(prev); if (sets.length) { last = sets; lastEntry = prev } }
-      if (holds.length && !lastHolds) { const sets = holdSets(prev); if (sets.length) lastHolds = sets }
+      if (holds.length && !lastHolds) { const sets = holdSets(prev); if (sets.length) { lastHolds = sets; lastHoldsEntry = prev } }
     }
     // A band row (a done set with a setup today, or in either answer to "last time") compares
     // with the session the live arrows compare with, for its arrow and its "last time" lines
@@ -126,7 +126,7 @@ export function finishCompare(st, w) {
     // routine, as the summary always read it.
     const asDone = w?.gym && typeof w.gym === 'object' && w.gym.id != null ? { ...st, active: { gym: w.gym } } : st
     const liveLast = lastTimeBefore(asDone, w, entry)
-    const band = [...doneRows(entry), ...doneRows(lastEntry), ...doneRows(liveLast)].some(hasSetup)
+    const band = [entry, lastEntry, lastHoldsEntry, liveLast].some(en => doneRows(en).some(hasSetup))
     if (band) {
       const sets = workSets(liveLast), hs = holdSets(liveLast)
       last = sets.length ? sets : null
