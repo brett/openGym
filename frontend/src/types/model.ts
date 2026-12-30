@@ -66,9 +66,10 @@ export interface SetRow {
   weightOrigin?: string
   /** The resistance bands, distinct ids, at most four (lib/bands.js setBandsOf). */
   bands?: string[]
-  /** The band setup beyond which bands (lib/band-setup.ts): `n` counts above one, `dbl` doubled.
-   *  Keys this version does not know are kept by every writer. */
-  rig?: { n?: Record<string, number>; dbl?: true; [key: string]: unknown }
+  /** The band setup beyond which bands (lib/band-setup.ts): `n` counts above one, `dbl` doubled;
+   *  the gear (band setups PR 6): `bar`, `plat`, `rope` ids of S.bandGear entries (lib/band-gear.ts),
+   *  `sp` spacers and `wd` wedges, 1 to 20. Keys this version does not know are kept by every writer. */
+  rig?: { n?: Record<string, number>; dbl?: true; bar?: string; plat?: string; rope?: string; sp?: number; wd?: number; [key: string]: unknown }
   [key: string]: unknown
 }
 

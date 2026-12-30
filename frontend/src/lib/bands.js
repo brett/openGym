@@ -322,7 +322,7 @@ export function bandResistanceKg(ids, list = known) {
   return round3(sum)
 }
 
-const LB_PER_KG = 2.2046226218
+export const LB_PER_KG = 2.2046226218
 
 /**
  * The load a set's bands add, in `unit` (the weight unit the set's numbers are in), for the

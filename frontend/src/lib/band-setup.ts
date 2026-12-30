@@ -4,6 +4,8 @@
 //
 //   rig.n    { [bandId]: 2..4 }, only for a band used more than once; missing means one of each
 //   rig.dbl  true when doubled; missing means singled
+//   rig.bar, rig.plat, rig.rope   a gear id (lib/band-gear.ts, S.bandGear; band setups PR 6)
+//   rig.sp, rig.wd                spacers and wedges, 1 to 20; missing means 0
 //
 // `bands` keeps its exact meaning (distinct ids, at most four), so an older app reads the right
 // bands at one of each. A count for an id not in `bands` is ignored: an older app that unpicks a
@@ -148,6 +150,77 @@ export function withSetupOf<T extends SetRow>(set: T, from: unknown): T {
   if (Object.keys(copy).length) out.rig = copy
   else delete out.rig
   return out as T
+}
+
+// Gear on a set (band setups PR 6): which bar, platform and rope, and how many spacers and wedges.
+// The profile's lists are lib/band-gear.ts; these read and write the set only. An id is any
+// non-empty string, as the setup fingerprint reads it (lib/band-fingerprint.ts setupKey).
+export const GEAR_RIG_KEYS = ['bar', 'plat', 'rope', 'sp', 'wd'] as const
+export const SP_WD_MAX = 20
+const gearId = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+const gearCount = (v: unknown): number => { const n = Number(v); return v != null && v !== '' && Number.isInteger(n) && n >= 1 && n <= SP_WD_MAX ? n : 0 }
+
+export interface RigGear { bar?: string; plat?: string; rope?: string; sp: number; wd: number }
+
+/** The set's gear as stored; what is not a gear id or a count of 1 to 20 reads as absent (0). */
+export function rigGearOf(set: unknown): RigGear {
+  const rig = rigOf(set) || {}
+  const out: RigGear = { sp: gearCount(rig.sp), wd: gearCount(rig.wd) }
+  for (const k of ['bar', 'plat', 'rope'] as const) { const id = gearId(rig[k]); if (id) out[k] = id }
+  return out
+}
+
+/**
+ * Whether the set names any gear: a bar, platform or rope, or spacers or wedges (1 to 20). Bands,
+ * their counts and doubling are not gear. (Band setups PR 5's, moved here in PR 6.)
+ */
+export function hasGear(set: unknown): boolean {
+  const g = rigGearOf(set)
+  return !!(g.bar || g.plat || g.rope || g.sp || g.wd)
+}
+
+/**
+ * Whether a set has a setup at all: bands, or gear (a bar on its own). A rig with only `dbl` or a
+ * stale `n` is none. The setup fingerprint's (band setups PR 5), here so copy-down can use it;
+ * lib/band-fingerprint.ts re-exports it.
+ */
+export const hasSetup = (set: unknown): boolean => setBandCounts(set).length > 0 || hasGear(set)
+
+/**
+ * The set with these gear keys changed; null, '', 0 or an invalid value takes a key away. The rest
+ * of the rig (counts, doubling, keys a later version adds) is kept. Never mutates.
+ */
+export function withRigGear<T extends SetRow>(set: T, patch: Partial<Record<'bar' | 'plat' | 'rope', string | null>> & { sp?: number | null; wd?: number | null }): T {
+  const out: SetRow = { ...(isMap(set) ? set : {}) }
+  const rig: SetRig = { ...(rigOf(set) || {}) }
+  for (const k of ['bar', 'plat', 'rope'] as const) {
+    if (!(k in patch)) continue
+    const id = gearId(patch[k])
+    if (id) rig[k] = id
+    else delete rig[k]
+  }
+  for (const k of ['sp', 'wd'] as const) {
+    if (!(k in patch)) continue
+    const n = gearCount(patch[k])
+    if (n) rig[k] = n
+    else delete rig[k]
+  }
+  return withRig(out, rig) as T
+}
+
+/**
+ * A plan slot's starting rig (band setups PR 6): doubling, only with bands, and the gear keys. No
+ * counts (a planned band is one) and no other keys. Null when nothing is left.
+ */
+export function cleanSlotRig(rig: unknown, hasBands: boolean): SetRig | null {
+  if (!isMap(rig)) return null
+  const g = rigGearOf({ rig })
+  const out: SetRig = {}
+  if (hasBands && rig.dbl === true) out.dbl = true
+  for (const k of ['bar', 'plat', 'rope'] as const) if (g[k]) out[k] = g[k]
+  if (g.sp) out.sp = g.sp
+  if (g.wd) out.wd = g.wd
+  return Object.keys(out).length ? out : null
 }
 
 /** Whether a row is still to do: neither it nor either of its sides has been ticked. */

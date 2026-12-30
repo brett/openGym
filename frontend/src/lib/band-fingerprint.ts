@@ -4,7 +4,7 @@
 // compute keys from sets, so no stored key is ever rewritten. Also the recorded force (`force`) a
 // set may carry from elsewhere (HarambeFit), which counts as a load only while its `fp` is the
 // set's key without `w`.
-import { setBandCounts, isDoubled, rigOf, setupText } from './band-setup.ts'
+import { setBandCounts, isDoubled, rigOf, setupText, hasSetup } from './band-setup.ts'
 import { effectiveAssist, setBandLoad, knownBands, KG_PER_LB } from './bands.js'
 import type { Band } from './band-setup.ts'
 
@@ -19,20 +19,9 @@ const small = (v: unknown): number => { const n = Number(v); return Number.isInt
 const gearPart = (id: string): string => (id ? (id === '-' ? '%2D' : encodeURIComponent(id)) : '-')
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-/**
- * Whether a set has gear: a bar, platform or rope, or spacers or wedges (1 to 20). Bands, their
- * counts and doubling are not gear. The CSV export reads it to leave out a force recorded with
- * gear while the file has no gear columns; PR 6 adds them and drops that guard.
- */
-export function hasGear(set: unknown): boolean {
-  const r = rig(set)
-  return GEAR.some(k => gear(r, k)) || small(r.sp) > 0 || small(r.wd) > 0
-}
-
-/** Whether a set has a setup at all: bands, or gear. A `rig` with only `dbl` or `n` is none. */
-export function hasSetup(set: unknown): boolean {
-  return setBandCounts(set).length > 0 || hasGear(set)
-}
+// hasSetup and hasGear moved to lib/band-setup.ts in band setups PR 6, so copy-down can use them
+// without an import cycle; every importer of this module keeps them from here.
+export { hasSetup, hasGear } from './band-setup.ts'
 
 /**
  * The set's setup key on `entry` (its assistance decides `A`), or null without a setup. `side`
