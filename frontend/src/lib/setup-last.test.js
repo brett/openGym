@@ -60,6 +60,20 @@ describe('last time per setup', () => {
     expect(last).toMatchObject({ exact: false, label: '2× Yellow' })
     expect(lastAtSetupText(last)).toBe('9 · 2× Yellow')
   })
+  it('the fallback numbers last session\'s rows as the list does: a row left undone keeps its place', () => {
+    const h = H([wo('a', '2026-10-01', [en([{ ...set(12, ['r']), done: false }, set(9, ['r'])])])])
+    const now = cur([set(0, ['y']), set(0, ['y'])])
+    expect(lastAtSetup(h, now, 0)).toBe(null)
+    expect(lastAtSetupText(lastAtSetup(h, now, 1))).toBe('9 · Red')
+  })
+  it('a per-side fallback reads only the sides that were done', () => {
+    const half = { w: 0, r: 8, done: false, bands: ['y'], sides: { L: { w: 0, r: 8, done: true }, R: { w: 0, r: 6 } } }
+    const h = H([wo('a', '2026-10-01', [en([set(10, ['y']), half])])])
+    const open = { w: 0, r: 0, bands: ['r'], sides: { L: { w: 0, r: 0 }, R: { w: 0, r: 0 } } }
+    const last = lastAtSetup(h, en([open, open]), 1)
+    expect(last).toEqual({ exact: false, value: { L: { r: 8, lp: 0, exact: false }, R: null }, label: 'Yellow' })
+    expect(lastAtSetupText(last)).toBe('L 8 / R – · Yellow')
+  })
   it('a changed setup reads its own line at once', () => {
     const h = H([wo('a', '2026-10-01', [en([set(10, ['r']), set(7, ['y'])])])])
     expect(lastAtSetup(h, cur([set(0, ['y'])]), 0)).toMatchObject({ exact: false })
