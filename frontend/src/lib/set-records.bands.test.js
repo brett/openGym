@@ -239,6 +239,13 @@ describe('one decision for the live marks, the finish summary and an edit save (
     expect(rebuildPrHistory([a, e], ['0025'], null, opts)[1].prs).toEqual(['0025'])
     delete e.entries[0].sets
     expect(rebuildPrHistory([a, e], ['0025'], null, opts)[1].prs).toEqual(['0025'])
+    // On an assistance machine a 0 is no load entered, so topW stands (Codex r3): 20 kg of help
+    // after 30 is the record.
+    const ASSIST = '1432'
+    const m = (id, d, w, sets) => ({ id, d, start: Date.parse(d + 'T10:00:00'), entries: [{ id: ASSIST, target: { mode: 'reps' }, sets, topW: w }] })
+    const ma = m('a', '2026-10-01', 30, [{ done: true, r: 5 }])
+    const mb = { ...m('b', '2026-10-05', 20, [{ done: true, r: 5, w: 0 }]), prs: [ASSIST] }
+    expect(rebuildPrHistory([ma, mb], [ASSIST], null, opts)[1].prs).toEqual([ASSIST])
   })
   it('a rebuild reads dumbbells the way the finish summary does', () => {
     const CURL = '0315' // two bells
