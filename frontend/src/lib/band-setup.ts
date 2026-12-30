@@ -153,28 +153,41 @@ export function withSetupOf<T extends SetRow>(set: T, from: unknown): T {
 /** Whether a row is still to do: neither it nor either of its sides has been ticked. */
 const open = (s: SetRow | null | undefined): boolean => !!s && !s.done && !s.sides?.L?.done && !s.sides?.R?.done
 
+/** How far a copy reaches: `done` while a past workout is edited, where every row is done. */
+type Reach = { done?: boolean }
+// A row a copy can reach: a work row still open, or any work row while a past workout is edited
+// (Brett, 2026-12-30: "yes, copy down when editing past workouts").
+const reachable = (s: SetRow | null | undefined, { done = false }: Reach = {}): boolean => !!s && !isWarmupRow(s) && (done || open(s))
+
+/**
+ * Whether the band sheet edits a saved workout (active.editingWorkoutId), where copy-down and
+ * Apply reach done rows too. A backfilled session is a live one here: it keeps open rows only.
+ */
+export const editingDone = (S: { active?: { editingWorkoutId?: unknown } | null } | null | undefined): boolean => !!S?.active?.editingWorkoutId
+
 /**
  * The rows after row `i` that "Apply to the remaining sets" changes: later work sets not done
- * yet. Warm-ups keep their own bands, and a warm-up's setup or a set without bands is copied to
+ * yet, or every later work set with `{ done: true }` (a past workout edited). Warm-ups keep their own bands, and a warm-up's setup or a set without bands is copied to
  * nothing (none), so the button never overwrites the work sets or clears their bands.
  */
-export function remainingSetIndexes(sets: SetRow[] | null | undefined, i: number): number[] {
+export function remainingSetIndexes(sets: SetRow[] | null | undefined, i: number, opts: Reach = {}): number[] {
   const list = Array.isArray(sets) ? sets : []
   const out: number[] = []
   if (!list[i] || isWarmupRow(list[i]) || !setBandsOf(list[i]).length) return out
-  for (let j = i + 1; j < list.length; j++) if (open(list[j]) && !isWarmupRow(list[j])) out.push(j)
+  for (let j = i + 1; j < list.length; j++) if (reachable(list[j], opts)) out.push(j)
   return out
 }
 
 /** `sets` with row `i`'s setup copied to every remaining set (remainingSetIndexes). Never mutates. */
-export function applySetupToRemaining(sets: SetRow[], i: number): SetRow[] {
+export function applySetupToRemaining(sets: SetRow[], i: number, opts: Reach = {}): SetRow[] {
   const from = sets[i]
-  const to = new Set(remainingSetIndexes(sets, i))
+  const to = new Set(remainingSetIndexes(sets, i, opts))
   return sets.map((s, j) => (to.has(j) ? withSetupOf(s, from) : s))
 }
 
 // Copy-down (band setups design PR 4, HarambeFit's "autofill lower sets"): a change made in the band
-// sheet goes to the later work rows still open whose setup was the same as the edited row's old
+// sheet goes to the later work rows still open (any later work row while a past workout is edited,
+// band setups PR 5) whose setup was the same as the edited row's old
 // one. No edited flags: rows that differed keep theirs, so last session's per-set differences
 // survive, and a row after a differing one still follows when it matches.
 
@@ -208,26 +221,28 @@ export const copyDownOn = (S: { setupCopyDown?: unknown } | null | undefined): b
 
 /**
  * The rows that follow row `i` when its setup changes from `old` (its setup now, by default): the
- * later work rows still open whose setup is the same as `old`. None from a warm-up.
+ * later work rows still open (done ones too with `{ done: true }`, a past workout edited) whose
+ * setup is the same as `old`. None from a warm-up.
  */
-export function setupFollowers(sets: SetRow[] | null | undefined, i: number, old: unknown = sets?.[i]): number[] {
+export function setupFollowers(sets: SetRow[] | null | undefined, i: number, old: unknown = sets?.[i], opts: Reach = {}): number[] {
   const list = Array.isArray(sets) ? sets : []
   const out: number[] = []
   if (!list[i] || isWarmupRow(list[i])) return out
-  for (let j = i + 1; j < list.length; j++) if (open(list[j]) && !isWarmupRow(list[j]) && sameSetup(list[j], old)) out.push(j)
+  for (let j = i + 1; j < list.length; j++) if (reachable(list[j], opts) && sameSetup(list[j], old)) out.push(j)
   return out
 }
 
 /**
  * `sets` with row `i` replaced by `next`, and `next`'s setup copied (withSetupOf: each band once)
  * to the rows that had row `i`'s old setup (setupFollowers). A row left without bands copies
- * nothing, as Apply to the remaining sets refuses an empty source. Never mutates.
+ * nothing, as Apply to the remaining sets refuses an empty source. `opts` as setupFollowers.
+ * Never mutates.
  */
-export function withCopyDown(sets: SetRow[], i: number, next: SetRow): SetRow[] {
+export function withCopyDown(sets: SetRow[], i: number, next: SetRow, opts: Reach = {}): SetRow[] {
   const out = sets.slice()
   out[i] = next
   if (!setBandsOf(next).length) return out
-  const to = new Set(setupFollowers(out, i, sets[i]))
+  const to = new Set(setupFollowers(out, i, sets[i], opts))
   return out.map((s, j) => (to.has(j) ? withSetupOf(s, next) : s))
 }
 

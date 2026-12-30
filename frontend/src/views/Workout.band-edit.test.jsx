@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+// Band setups PR 5 while a past workout is edited (Brett, 2026-12-30): the chip and the sheet work
+// on done sets, copy-down reaches the done sets below that had the same setup, last time and
+// records read the history before that workout, and Save keeps the setup's unknown keys.
+import React, { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Workout from './Workout.jsx'
+import { DEF, useStore } from '../store/useStore.js'
+import { useUI } from '../store/useUI.js'
+import { editCompletedSession, saveWorkoutEdit } from '../lib/session-edit.js'
+import { savedEntryMarks } from '../lib/set-records.js'
+import { setKnownBands } from '../lib/bands.js'
+
+vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
+vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const clone = v => JSON.parse(JSON.stringify(v))
+const ROW = '1003'
+const BANDS = [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }, { id: 'y', name: 'Yellow', color: '#f2c94c', kg: 5 }]
+const at = d => new Date(d + 'T17:00:00').getTime()
+const wk = (id, d, sets) => ({ id, d, start: at(d), end: at(d) + 3600000, routineIds: [], name: 'Bands', vol: 0, prs: [], entries: [{ id: ROW, target: { mode: 'reps', sets: sets.length, reps: 10 }, sets }] })
+const band = (r, bands, extra = {}) => ({ w: 0, r, done: true, bands, ...extra })
+const bar = () => ({ rig: { bar: 'cyberbar' } })
+
+// The app's sheet host, as components/BandSetup.test.jsx renders it.
+function Sheet({ id }) {
+  const sheet = useUI(s => s.sheets.find(x => x.id === id))
+  return sheet ? sheet.render(() => useUI.getState().closeSheet(id)) : null
+}
+let roots = []
+const mount = el => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const root = createRoot(host)
+  act(() => root.render(el))
+  roots.push([root, host])
+  return host
+}
+// Opens set `i`'s sheet the way a lifter does: a tap on its chip in the workout list.
+function openSheet(host, i) {
+  act(() => host.querySelectorAll('.setupchip-row button')[i].click())
+  return mount(<Sheet id={useUI.getState().sheets.at(-1).id} />)
+}
+const tile = (host, name) => [...host.querySelectorAll('.setup-tile')].find(t => t.querySelector('.setup-tile-name').textContent === name)
+const tap = (host, name) => act(() => tile(host, name).querySelector('.setup-tile-main').click())
+
+beforeEach(() => { useUI.setState({ sheets: [], toastMsg: '', timer: null, work: null }); setKnownBands(BANDS) })
+afterEach(() => { for (const [root, host] of roots) { act(() => root.unmount()); host.remove() } roots = []; setKnownBands([]) })
+
+// Three saved workouts; the middle one (b) is opened in the editor. b's sets carry a bar, a's and
+// c's do not, so no set of b has an exact setup match in a.
+function state() {
+  const S = clone(DEF)
+  Object.assign(S, { unit: 'kg', workoutView: 'list', bands: BANDS })
+  S.workouts = [
+    wk('a', '2026-10-01', [band(9, ['r']), band(8, ['r'])]),
+    wk('b', '2026-10-05', [band(10, ['r'], bar()), band(10, ['r'], bar()), band(9, ['y'], bar()), band(9, ['r'], bar())]),
+    wk('c', '2026-10-09', [band(14, ['r']), band(13, ['r'])]),
+  ]
+  editCompletedSession(S, 'b')
+  return S
+}
+function render(S) {
+  useStore.setState({ S, user: null })
+  return mount(<MemoryRouter><Workout /></MemoryRouter>)
+}
+
+describe('editing a past workout\'s band sets', () => {
+  it('reads last time from before the workout and shows no live marks', () => {
+    const host = render(state())
+    const lines = [...host.querySelectorAll('.setup-last')].map(x => x.textContent)
+    // b's rows have the bar, a's do not: no exact match, so the fallback to a's set with its setup.
+    expect(lines[0]).toBe('Last time: 9 · Red')
+    expect(lines.join(' ')).not.toMatch(/1[34]/)
+    expect(host.querySelector('.setrec, .setrec-new')).toBe(null)
+    expect(host.querySelectorAll('.setupchip-row button')[0].disabled).toBe(false)
+  })
+  it('copy-down reaches the done sets below that had the same setup, not one that differed', () => {
+    const host = render(state())
+    const sheet = openSheet(host, 0)
+    expect(sheet.querySelector('.setup-follow').textContent).toBe('Also sets 2 and 4')
+    tap(sheet, 'Yellow')
+    const sets = useStore.getState().S.active.entries[0].sets
+    expect(sets.map(s => s.bands)).toEqual([['r', 'y'], ['r', 'y'], ['y'], ['r', 'y']])
+    expect(sets.every(s => s.rig?.bar === 'cyberbar' && s.done)).toBe(true)
+  })
+  it('Save keeps the rig and its unknown keys, force and assisted, and History recomputes the marks', () => {
+    const S = state()
+    const force = { fp: '1|b:rx1|D|cyberbar|-|-', lo: 9, hi: 11, src: 'm' }
+    S.active.entries[0].sets[0].bands = ['r', 'y']
+    S.active.entries[0].sets[0].rig = { bar: 'cyberbar', plat: 'cyberplate_main', future: 1 }
+    S.active.entries[0].sets[1].force = force
+    saveWorkoutEdit(S)
+    expect(S.active).toBe(null)
+    const b = S.workouts.find(w => w.id === 'b')
+    expect(b.entries[0].sets[0]).toMatchObject({ bands: ['r', 'y'], rig: { bar: 'cyberbar', plat: 'cyberplate_main', future: 1 } })
+    expect(b.entries[0].sets[1].force).toEqual(force)
+    expect(savedEntryMarks(S, b, b.entries[0], { bands: BANDS, unit: 'kg' })[0]).toContain('setup')
+    const c = S.workouts.find(w => w.id === 'c')
+    // c's Red 14 beats a's 9 at that setup; 10 × 14 = 140 is under b's Red + Yellow 15 × 10 = 150.
+    expect(savedEntryMarks(S, c, c.entries[0], { bands: BANDS, unit: 'kg' })[0]).toEqual(['reps'])
+  })
+  it('a setup-only edit (doubling) is a change Save writes', () => {
+    const S = state()
+    S.active.entries[0].sets[1].rig = { ...S.active.entries[0].sets[1].rig, dbl: true }
+    saveWorkoutEdit(S)
+    expect(S.workouts.find(w => w.id === 'b').entries[0].sets[1].rig).toMatchObject({ dbl: true, bar: 'cyberbar' })
+  })
+  it('an entry\'s assisted switch survives Save', () => {
+    const S = state()
+    S.active.entries[0].assisted = true
+    saveWorkoutEdit(S)
+    expect(S.workouts.find(w => w.id === 'b').entries[0].assisted).toBe(true)
+  })
+})

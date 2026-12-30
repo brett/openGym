@@ -490,6 +490,36 @@ describe('copy-down (band setups PR 4)', () => {
     tap(host, 'Yellow')
     expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r']])
   })
+  // Band setups PR 5 (Brett, 2026-12-30: "yes, copy down when editing past workouts"): while a
+  // saved workout is edited every row is done, so copy-down and Apply reach done rows there.
+  const editing = () => useStore.setState(st => ({ S: { ...st.S, active: { ...st.S.active, editingWorkoutId: 'w1' } } }))
+  const doneR = () => ({ ...R(['r']), done: true })
+  it('while a past workout is edited, a tap reaches the done sets below that had the same setup', () => {
+    activeWith([doneR(), doneR(), doneR()])
+    editing()
+    const host = openSheet(0)
+    expect(follow(host)).toBe('Also sets 2 and 3')
+    tap(host, 'Yellow')
+    expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r', 'y'], ['r', 'y']])
+  })
+  it('in a live session done sets never follow', () => {
+    activeWith([doneR(), doneR(), doneR()])
+    const host = openSheet(0)
+    expect(follow(host)).toBe(null)
+    tap(host, 'Yellow')
+    expect(liveSets().map(s => s.bands)).toEqual([['r', 'y'], ['r'], ['r']])
+  })
+  it('while a past workout is edited, Apply reaches every later done work set', () => {
+    activeWith([doneR(), { ...R(['y']), done: true }, { ...doneR(), phase: 'warmup', warmup: true }, doneR()])
+    editing()
+    const host = openSheet(0)
+    act(() => button(host, 'Apply to the remaining sets').click())
+    expect(liveSets().map(s => s.bands)).toEqual([['r'], ['r'], ['r'], ['r']])
+  })
+  it('in a live session Apply is off when every later set is done', () => {
+    activeWith([doneR(), doneR()])
+    expect(button(openSheet(0), 'Apply to the remaining sets').disabled).toBe(true)
+  })
   // The line's form follows one set versus several, not the count: in Russian 21 is "one" ("1, 21, 31").
   describe('the line\'s plural form (Russian)', () => {
     afterEach(() => _setLangState('en', {}, null, null))

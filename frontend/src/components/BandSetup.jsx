@@ -15,7 +15,7 @@ import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
   remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
-  withCopyDown, setupFollowers, copyDownOn, setNumberOf,
+  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -121,22 +121,24 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   const [refused, setRefused] = useState(false)
   // One edit is one store update: the row, and with copy-down on (Settings, S.setupCopyDown; band
   // setups PR 4) every later set still to do that had the row's old setup (lib/band-setup.ts
-  // withCopyDown). The sheet is Workout's and Focus's alike, so both copy down.
+  // withCopyDown); while a past workout is edited, the done sets below too (PR 5, editingDone).
+  // The sheet is Workout's and Focus's alike, so both copy down.
   const mutate = fn => update(s => {
     const e = s.active?.entries?.[entryIdx]
     const row = e?.sets?.[setIdx]
     if (!row) return
     const next = fn(row)
-    e.sets = copyDownOn(s) ? withCopyDown(e.sets, setIdx, next) : e.sets.map((x, j) => (j === setIdx ? next : x))
+    e.sets = copyDownOn(s) ? withCopyDown(e.sets, setIdx, next, { done: editingDone(s) }) : e.sets.map((x, j) => (j === setIdx ? next : x))
   }, true)
   if (!set) return <><h3>{title}</h3><Button variant="primary" onClick={close}>{t('Done')}</Button></>
   const counts = setBandCounts(set)
   const isPicked = id => counts.some(c => c.id === id)
   const shown = tab === 'all' || !kits.includes(tab) ? bands : bands.filter(b => sameKit(bandKitOf(S, b.id), tab))
-  const rest = remainingSetIndexes(sets, setIdx)
+  const reach = { done: editingDone(S) }
+  const rest = remainingSetIndexes(sets, setIdx, reach)
   // The sets the next change goes to as well (copy-down): "Also sets 3 and 5", numbered as the list
   // numbers them. Shown from a set without bands too: its first band goes to the empty sets below.
-  const follow = copyDownOn(S) ? setupFollowers(sets, setIdx) : []
+  const follow = copyDownOn(S) ? setupFollowers(sets, setIdx, set, reach) : []
   const followText = follow.length
     // The form is one set versus several, not the count: the count picks "one" for 21 in Russian,
     // Ukrainian and Lithuanian. 2 is a plural in every language and the count is not shown ({0}).
@@ -161,7 +163,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   const applyRest = () => {
     update(s => {
       const e = s.active?.entries?.[entryIdx]
-      if (e?.sets?.[setIdx]) e.sets = applySetupToRemaining(e.sets, setIdx)
+      if (e?.sets?.[setIdx]) e.sets = applySetupToRemaining(e.sets, setIdx, { done: editingDone(s) })
     }, true)
     close()
   }

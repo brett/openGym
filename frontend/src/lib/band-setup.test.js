@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand, tapSetBand,
   withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, sameKit, setupText, countsFromNames, shortBandNames,
-  sameSetup, setupFollowers, withCopyDown, copyDownOn, setNumberOf,
+  sameSetup, setupFollowers, withCopyDown, copyDownOn, setNumberOf, editingDone,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
 } from './band-setup.ts'
 import { toggleSetBand, setBandsOf, bandRing, bandRingStyle, contrastRatio } from './bands.js'
@@ -299,5 +299,44 @@ describe('copy-down (band setups PR 4)', () => {
     const warm = { w: 0, r: 10, phase: 'warmup', warmup: true }
     expect(setNumberOf([warm, R, R, R], 3)).toBe(3)
     expect(setNumberOf([warm, R], 0)).toBe(1)
+  })
+})
+
+describe('copy-down and Apply while a past workout is edited (band setups PR 5)', () => {
+  const R = { w: 0, r: 10, bands: ['r'], done: true }
+  const warm = { w: 0, r: 10, bands: ['r'], phase: 'warmup', warmup: true, done: true }
+  it('reach done rows with the same old setup when editing, and only open rows live', () => {
+    const sets = [R, { ...R }, { ...R, bands: ['y'] }, { ...R, r: 8 }]
+    expect(withCopyDown(sets, 0, { ...R, bands: ['g'] }, { done: true }).map(s => s.bands)).toEqual([['g'], ['g'], ['y'], ['g']])
+    expect(withCopyDown(sets, 0, { ...R, bands: ['g'] }).map(s => s.bands)).toEqual([['g'], ['r'], ['y'], ['r']])
+    expect(setupFollowers(sets, 0, sets[0], { done: true })).toEqual([1, 3])
+    expect(setupFollowers(sets, 0)).toEqual([])
+  })
+  it('a row with only a side done follows when editing, never live', () => {
+    const side = { w: 0, r: 10, bands: ['r'], sides: { L: { done: true } } }
+    expect(setupFollowers([R, side], 0, R, { done: true })).toEqual([1])
+    expect(setupFollowers([R, side], 0, R)).toEqual([])
+    expect(remainingSetIndexes([R, side], 0)).toEqual([])
+  })
+  it('Apply reaches every later work row when editing', () => {
+    const sets = [R, { ...R, bands: ['y'] }, warm, { ...R }]
+    expect(remainingSetIndexes(sets, 0, { done: true })).toEqual([1, 3])
+    expect(remainingSetIndexes(sets, 0)).toEqual([])
+    expect(applySetupToRemaining(sets, 0, { done: true }).map(s => s.bands)).toEqual([['r'], ['r'], ['r'], ['r']])
+    expect(applySetupToRemaining(sets, 0).map(s => s.bands)).toEqual([['r'], ['y'], ['r'], ['r']])
+  })
+  it('a warm-up source and a source left without bands still copy nothing; warm-ups never follow', () => {
+    expect(setupFollowers([warm, R], 0, warm, { done: true })).toEqual([])
+    expect(withCopyDown([R, { ...R }], 0, { w: 0, r: 10, done: true }, { done: true })[1]).toEqual(R)
+    expect(remainingSetIndexes([warm, R], 0, { done: true })).toEqual([])
+    expect(remainingSetIndexes([{ w: 0, r: 10, done: true }, R], 0, { done: true })).toEqual([])
+    expect(setupFollowers([R, warm, R], 0, R, { done: true })).toEqual([2])
+  })
+  it('editingDone reads the editor flag, not a backfill', () => {
+    expect(editingDone({ active: { editingWorkoutId: 'w1' } })).toBe(true)
+    expect(editingDone({ active: {} })).toBe(false)
+    expect(editingDone({ active: { backfill: true } })).toBe(false)
+    expect(editingDone({ active: null })).toBe(false)
+    expect(editingDone(null)).toBe(false)
   })
 })
