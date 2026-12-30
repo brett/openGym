@@ -140,7 +140,13 @@ export function setSetupLoad(set: unknown, unit: string, ranged: unknown[], gear
 }
 
 // The profile's gear for readers without the state at hand (set-trend.js's default, PR 5's
-// setupLoad), as lib/bands.js keeps the known bands; App.jsx sets it on every change.
+// setupLoad), as lib/bands.js keeps the known bands; App.jsx sets it on every render, and it is
+// cleaned again only when the stored object changes. Never read by the marks code.
 let known: BandGear = EMPTY_GEAR
-export const setKnownGear = (raw: unknown): void => { known = cleanGear(raw) }
+let knownFrom: unknown
+export const setKnownGear = (raw: unknown): void => {
+  if (raw === knownFrom) return
+  knownFrom = raw
+  known = cleanGear(raw)
+}
 export const knownGear = (): BandGear => known

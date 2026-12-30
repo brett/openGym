@@ -50,10 +50,11 @@ beforeEach(() => { useUI.setState({ sheets: [], toastMsg: '', timer: null, work:
 afterEach(() => { for (const [root, host] of roots) { act(() => root.unmount()); host.remove() } roots = []; setKnownBands([]) })
 
 // Three saved workouts; the middle one (b) is opened in the editor. b's sets carry a bar, a's and
-// c's do not, so no set of b has an exact setup match in a.
+// c's do not, so no set of b has an exact setup match in a. The bar is in the profile's gear at
+// 0 kg (band setups PR 6: a bar the profile no longer has makes a set's load unknown).
 function state() {
   const S = clone(DEF)
-  Object.assign(S, { unit: 'kg', workoutView: 'list', bands: BANDS })
+  Object.assign(S, { unit: 'kg', workoutView: 'list', bands: BANDS, bandGear: { bars: [{ id: 'cyberbar', name: 'CyberBar', kg: 0 }] } })
   S.workouts = [
     wk('a', '2026-10-01', [band(9, ['r']), band(8, ['r'])]),
     wk('b', '2026-10-05', [band(10, ['r'], bar()), band(10, ['r'], bar()), band(9, ['y'], bar()), band(9, ['r'], bar())]),

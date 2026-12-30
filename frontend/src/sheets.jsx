@@ -59,6 +59,7 @@ import './views/Community.css'
 import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
 import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist } from './lib/bands.js'
+import { bandGearOf } from './lib/band-gear.ts'
 import { BandChips } from './components/Bands.jsx'
 import { Button, Slider, Switch, Segmented, SelectRow, Row, TextField, NumberField, MultiSelectRow, Check, openSelectSheet } from './components/ui.jsx'
 import { glyphOf, GLYPH_GROUPS, DEFAULT_GLYPH } from './lib/glyphs.js'
@@ -4088,7 +4089,7 @@ function WorkoutDetail({ w, close, again }) {
   const detailSets = e => {
     const ve = viewEntry(st, e)
     const last = trendsOn ? lastTimeBefore(st, w, e) : null
-    const trends = last ? setTrendsFor(ve, viewEntry(st, { ...last, id: e.id }), { formula: formulaOf(st), unit: exUnitOf(st, e.id), bands: rangedBandsOf(st) }) : []
+    const trends = last ? setTrendsFor(ve, viewEntry(st, { ...last, id: e.id }), { formula: formulaOf(st), unit: exUnitOf(st, e.id), bands: rangedBandsOf(st), gear: bandGearOf(st) }) : []
     // The same trophies the sets earned live (lib/set-records.js), against the workouts before this one.
     // `st`, `w` and `e` are STORED: the marks are judged on the logged rows and looked up by index.
     const recs = liveRecordsOn(st) ? savedEntryMarks(st, w, e, { formula: formulaOf(st) }).map(k => k.filter(x => x !== 'setup')) : []

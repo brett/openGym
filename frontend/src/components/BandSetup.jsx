@@ -4,18 +4,21 @@
 //
 // The chip: DBL when doubled, one tall pill per band in its colour (2× before it for a count), and
 // the set's range in the profile's unit ("171–331 lb", band setups PR 1) when every band has one,
-// else the band names when they are short enough to fit beside the pills. Without bands, "+ Bands".
+// else the band names when they are short enough to fit beside the pills. The range adds the set's
+// bar (band setups PR 6); a set with gear and no bands names its gear instead. Without a setup,
+// "+ Bands".
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t, tn, dateLocale } from '../lib/i18n.js'
-import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, setBandRange, bandRangeText } from '../lib/bands.js'
+import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, bandRangeText } from '../lib/bands.js'
+import { bandGearOf, setSetupRange, EMPTY_GEAR } from '../lib/band-gear.ts'
 import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
   remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
-  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone,
+  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone, hasSetup, rigGearOf,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -44,28 +47,50 @@ export function chipNames(set, bands, S) {
   return tn('{0} band', '{0} bands', n)
 }
 
-/** The set's range as the chip and the sheet show it, '' when a band's range is unknown. */
-export const setRangeText = (set, ranged, unit) => bandRangeText(setBandRange(set, ranged), unit, fmtNum)
+/**
+ * The set's range as the chip and the sheet show it, the bar's weight included (band setups PR 6,
+ * lib/band-gear.ts setSetupRange), '' when a band's range is unknown or the bar was deleted, and
+ * for a bar of unknown weight (0 kg) alone, which says nothing. Without `gear` it is the bands'
+ * own range, as the ladder's steps name it.
+ */
+export function setRangeText(set, ranged, unit, gear = EMPTY_GEAR) {
+  const r = setSetupRange(set, ranged, gear)
+  return r && r[1] > 0 ? bandRangeText(r, unit, fmtNum) : ''
+}
+
+/**
+ * What a chip says for gear without bands (band setups PR 6): the bar, else the platform, else the
+ * rope, by name; an entry since deleted by its kind ("Bar"); else "Spacers" or "Wedges". Never
+ * empty for a set with gear, so the chip always has words and an accessible label.
+ */
+export function gearName(set, gear) {
+  const g = rigGearOf(set)
+  const name = (kind, id, word) => (id ? gear[kind].find(e => e.id === id)?.name || t(word) : '')
+  return name('bars', g.bar, 'Bar') || name('platforms', g.plat, 'Platform') || name('ropes', g.rope, 'Rope')
+    || (g.sp ? t('Spacers') : '') || (g.wd ? t('Wedges') : '')
+}
 
 export function SetupChip({ set, onOpen, label, disabled = false, className = '' }) {
   const list = useStore(s => s.S.bands)
   const specs = useStore(s => s.S.bandSpecs)
   const unit = useStore(s => s.S.unit)
+  const gearRaw = useStore(s => s.S.bandGear)
+  const gear = bandGearOf({ bandGear: gearRaw })
   const bands = bandsOf({ bands: list })
   const byId = new Map(bands.map(b => [b.id, b]))
   const counts = setBandCounts(set)
   const dbl = isDoubled(set)
   const said = setupText(set, bands)
-  if (!counts.length && !dbl) {
+  if (!hasSetup(set) && !dbl) {
     return <div className={'setupchip-row ' + className}>
       <button type="button" className="chip add setupchip-add" disabled={disabled} aria-label={label ? `${label}: ${t('+ Bands')}` : undefined} onClick={onOpen}>
         {t('+ Bands')}
       </button>
     </div>
   }
-  const range = setRangeText(set, withBandRanges(list, specs), unit)
-  const names = range ? '' : chipNames(set, bands, { bandSpecs: specs })
-  const spoken = range ? `${said} · ${range}` : said
+  const range = setRangeText(set, withBandRanges(list, specs), unit, gear)
+  const names = counts.length ? (range ? '' : chipNames(set, bands, { bandSpecs: specs })) : gearName(set, gear)
+  const spoken = [said || names, range].filter(Boolean).join(' · ')
   return <div className={'setupchip-row ' + className}>
     <button type="button" className="chip setupchip nocap" disabled={disabled} aria-label={label ? `${label}: ${spoken}` : spoken} onClick={onOpen}>
       {dbl && <span className="setup-dbl">{t('DBL')}</span>}
@@ -152,6 +177,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   }
   // The mid-force ladder (band setups PR 3): an empty setup climbs in the kit of the tab shown.
   const ranged = withBandRanges(S.bands, S.bandSpecs)
+  const gear = bandGearOf(S)
   const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
   const stepTo = entry => { setRefused(false); mutate(row => withLadderEntry(row, entry)) }
   const entrySet = entry => ({ bands: entry.ids, ...(isDoubled(set) ? { rig: { dbl: true } } : {}) })
@@ -171,12 +197,13 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     <h3>{title}</h3>
     {/* The set's range, else its bands by name (band setups PR 1), between the ladder's lighter
         and heavier steps (PR 3). A step puts that entry's bands on, one of each, doubling kept. The
-        bar, platform and rope pickers go below it (PR 6). */}
+        bar, platform and rope pickers go below it (PR 6). The readout adds the bar's weight; the
+        ladder's steps name the bands' own range, as the ladder orders them. */}
     {bands.length > 0 && <div className="setup-range-slot" data-slot="range">
       <div className="setup-range-row">
         {ladder.valued && <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
           onClick={() => ladder.lighter && stepTo(ladder.lighter)}><Icon name="chevronLeft" /></button>}
-        <div className="setup-range-read" role="status">{counts.length ? setRangeText(set, ranged, S.unit) || setupText(set, bands) : '–'}</div>
+        <div className="setup-range-read" role="status">{hasSetup(set) ? setRangeText(set, ranged, S.unit, gear) || setupText(set, bands) || gearName(set, gear) : '–'}</div>
         {ladder.valued && <button type="button" className="setup-step setup-step-heavier" disabled={!ladder.heavier} aria-label={stepLabel(t('Heavier'), ladder.heavier)}
           onClick={() => ladder.heavier && stepTo(ladder.heavier)}><Icon name="chevronRight" /></button>}
       </div>

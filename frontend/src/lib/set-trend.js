@@ -20,7 +20,8 @@
 //    load is its added weight plus its bands, so a heavier band for fewer reps can be up. When the
 //    bands help (bands.js effectiveAssist: the entry's or its plan's own `assisted`, else a
 //    machine, or one named so like the band assisted pull-up) more band is less. A band with
-//    no resistance set leaves both sets as they always were: nothing is guessed.
+//    no resistance set leaves both sets as they always were: nothing is guessed. A set's bar
+//    counts with its bands (band setups PR 6); a bar since deleted is a load not known.
 //
 // Nothing is stored: it is worked out from the log whenever a row is drawn.
 import { isWarmupRow, isSideSet, hasCompletedWork } from './workout-model.ts'
@@ -33,6 +34,8 @@ import { fmtNum } from './format.ts'
 import { fmtSec } from './history.ts'
 import { setBandsOf, effectiveAssist, knownBands } from './bands.js'
 import { setupLoad } from './band-fingerprint.ts'
+import { knownGear } from './band-gear.ts'
+import { rigGearOf } from './band-setup.ts'
 
 const EPS = 1e-6
 const num = v => Number(v) || 0
@@ -87,7 +90,7 @@ export function setTrend(cur, prev, { mode = 'reps', assisted = false, formula }
  * done work sets of last time, in order), as an array aligned with `entry.sets`; null where a
  * row has none (a warm-up, a set not done, a set with no counterpart).
  */
-export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg', bands = knownBands() } = {}) {
+export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg', bands = knownBands(), gear = knownGear() } = {}) {
   const rows = Array.isArray(entry?.sets) ? entry.sets : []
   // Dumbbells logged as the total of both bells last time and per bell today (or the other way
   // round) are compared in today's meaning (#1657), the way records and progression read them
@@ -111,19 +114,20 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
     if (!s || isWarmupRow(s)) return null
     n++
     if (!doneOf(s) || !hasCompletedWork(s)) return null
-    const [a, b] = withBands(s, prev[n], unit, bands, entry, lastEn)
+    const [a, b] = withBands(s, prev[n], unit, bands, gear, entry, lastEn)
     return setTrend(a, b, { mode: m, assisted: a !== s || b !== prev[n] ? bandHelp : helped, formula })
   })
 }
 
-// Both sets with their bands' load on top of their weight (in `unit`, the unit the sets are in),
-// or both as they are when either names a band whose load is unknown or neither has any bands.
-// A set's load is its range's midpoint, else a recorded force that belongs to its setup on its
-// own entry (`ce` today, `pe` last time; band-fingerprint.ts setupLoad).
-function withBands(cur, prev, unit, list, ce, pe) {
+// Both sets with their setup's load on top of their weight (in `unit`, the unit the sets are in),
+// or both as they are when either names a band or a bar whose load is unknown, or neither has any.
+// A set's load is its range's midpoint, the bar included, else a recorded force that belongs to
+// its setup on its own entry (`ce` today, `pe` last time; band-fingerprint.ts setupLoad).
+function withBands(cur, prev, unit, list, gear, ce, pe) {
   if (!cur || !prev) return [cur, prev]
-  const a = setupLoad(cur, ce, unit, list), b = setupLoad(prev, pe, unit, list)
-  if ((a == null && setBandsOf(cur).length) || (b == null && setBandsOf(prev).length)) return [cur, prev]
+  const a = setupLoad(cur, ce, unit, list, gear), b = setupLoad(prev, pe, unit, list, gear)
+  const loaded = s => setBandsOf(s).length > 0 || !!rigGearOf(s).bar
+  if ((a == null && loaded(cur)) || (b == null && loaded(prev))) return [cur, prev]
   if (a == null && b == null) return [cur, prev]
   const add = (s, kg) => (kg ? { ...s, w: num(s.w) + kg } : s)
   return [add(cur, a), add(prev, b)]

@@ -18,7 +18,8 @@ import { EXIDX } from './exercises.ts'
 import { capWords } from './format.ts'
 import { MEASUREMENT_FIELDS, builtinCsvColumn, customCsvColumn, customDisplayValue } from './measurements.js'
 import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf, partialsOf, sidePartialsOf } from './workout-model.ts'
-import { bandsCell, bandsOf, rangedBandsOf, setBandRange, effectiveAssist, KG_PER_LB } from './bands.js'
+import { bandsCell, bandsOf, rangedBandsOf, effectiveAssist, KG_PER_LB } from './bands.js'
+import { bandGearOf, setSetupRange } from './band-gear.ts'
 import { setBandCounts, isDoubled } from './band-setup.ts'
 import { recordedForce, hasGear } from './band-fingerprint.ts'
 import { workoutDay } from './history.ts'
@@ -99,6 +100,7 @@ function exerciseFor(S, id) {
 export function workoutRows(S, { from = null, to = null } = {}) {
   const unit = S.unit === 'lb' ? 'lb' : 'kg'
   const ranged = rangedBandsOf(S)
+  const gear = bandGearOf(S)
   // A range in the row's unit: kg as stored (0.001), lb to a hundredth.
   const inUnit = kg => (unit === 'lb' ? Math.round(kg / KG_PER_LB * 100) / 100 : Math.round(kg * 1000) / 1000)
   const rows = []
@@ -121,8 +123,9 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       // The band setup's counts, "2 + 1" in the order of the bands cell (blank when each band is
       // once), and doubled, "yes" or blank (lib/band-setup.ts): the bands cell keeps its distinct
       // names, so an older importer still reads the right bands at one of each.
-      // The setup's range, low and high (lib/bands.js setBandRange), in the row's unit, blank when a
-      // band's range is unknown. Derived, so the importer never reads it back.
+      // The setup's range, low and high (lib/band-gear.ts setSetupRange: the bands' range plus the
+      // bar's weight, band setups PR 6), in the row's unit, blank when a band's range is unknown or
+      // the set's bar was deleted. Derived, so the importer never reads it back.
       // Whether the bands help (lib/bands.js effectiveAssist), "yes" or blank on every row of the
       // entry, drops and cardio rows too.
       // The set's recorded force (lib/band-fingerprint.ts recordedForce), low, high and source, in
@@ -133,7 +136,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null, rec = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', '', '', '']), assist, ...(rec || ['', '', ''])]); noteLeft = '' }
       const setupCells = x => {
         const counts = setBandCounts(x)
-        const range = setBandRange(x, ranged)
+        const range = setSetupRange(x, ranged, gear)
         return [counts.some(c => c.count > 1) ? counts.map(c => c.count).join(' + ') : '', isDoubled(x) ? 'yes' : '', range ? n(inUnit(range[0])) : '', range ? n(inUnit(range[1])) : '']
       }
       // Until PR 6 adds gear columns a file cannot say which gear a force was recorded with, so a

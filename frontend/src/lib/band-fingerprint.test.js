@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasSetup, hasGear, setupKey, setupLabel, recordedForce, setupLoad } from './band-fingerprint.ts'
+import { cleanGear } from './band-gear.ts'
 
 // Band setups PR 5: the key for "the same setup". Ids, not names; counts in the key; the entry's
 // assistance; added weight at stored precision; one version prefix.
@@ -88,5 +89,35 @@ describe('recordedForce and setupLoad', () => {
     expect(setupLoad(s, E, 'lb', B)).toBeCloseTo(177.51, 2)
     expect(setupLoad({ ...s, rig: { dbl: true } }, E, 'kg', B)).toBe(null)
     expect(setupLoad({ w: 0, r: 8, bands: ['m'] }, E, 'kg', B)).toBe(null)
+  })
+})
+
+describe('the bar in the load and the label (band setups PR 6)', () => {
+  const BANDS6 = [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }]
+  const GEAR = cleanGear({ bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }, { id: 'nb', name: 'No weight', kg: 0 }], ropes: [{ id: 'bk', name: 'Black' }] })
+  it('the derived load adds the bar; a bar alone is its weight', () => {
+    expect(setupLoad({ r: 8, bands: ['r'], rig: { bar: 'cb' } }, E, 'kg', BANDS6, GEAR)).toBe(15)
+    expect(setupLoad({ r: 8, rig: { bar: 'cb' } }, E, 'kg', BANDS6, GEAR)).toBe(5)
+  })
+  it('a deleted bar falls back to a current recorded force, else unknown', () => {
+    const s = { r: 8, bands: ['r'], rig: { bar: 'gone' } }
+    expect(setupLoad(s, E, 'kg', BANDS6, GEAR)).toBe(null)
+    const fp = setupKey(s, E, { weight: false })
+    expect(setupLoad({ ...s, force: { lo: 20, hi: 40, fp } }, E, 'kg', BANDS6, GEAR)).toBe(30)
+  })
+  it('a bar of unknown weight (0 kg) alone has no load of its own: a current recorded force, else unknown', () => {
+    const s = { r: 8, rig: { bar: 'nb' } }
+    expect(setupLoad(s, E, 'kg', BANDS6, GEAR)).toBe(null)
+    expect(setupLoad({ ...s, bands: ['r'] }, E, 'kg', BANDS6, GEAR)).toBe(10)
+    const fp = setupKey(s, E, { weight: false })
+    expect(setupLoad({ ...s, force: { lo: 20, hi: 40, fp } }, E, 'kg', BANDS6, GEAR)).toBe(30)
+  })
+  it('without gear every load is what it was', () => {
+    expect(setupLoad({ r: 8, bands: ['r'] }, E, 'kg', BANDS6, GEAR)).toBe(10)
+    expect(setupLoad({ r: 8, bands: ['r'] }, E, 'kg', BANDS6)).toBe(10)
+  })
+  it('the label names the gear', () => {
+    expect(setupLabel({ bands: ['r'], rig: { bar: 'cb', rope: 'bk' } }, BANDS6, GEAR)).toBe('Red · CyberBar · Black')
+    expect(setupLabel({ rig: { bar: 'gone', plat: 'p1' } }, BANDS6, GEAR)).toBe('gone · p1')
   })
 })

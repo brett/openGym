@@ -4,8 +4,10 @@
 // compute keys from sets, so no stored key is ever rewritten. Also the recorded force (`force`) a
 // set may carry from elsewhere (HarambeFit), which counts as a load only while its `fp` is the
 // set's key without `w`.
-import { setBandCounts, isDoubled, rigOf, setupText, hasSetup } from './band-setup.ts'
-import { effectiveAssist, setBandLoad, knownBands, KG_PER_LB } from './bands.js'
+import { setBandCounts, isDoubled, rigOf, rigGearOf, setupText, hasSetup } from './band-setup.ts'
+import { effectiveAssist, knownBands, KG_PER_LB } from './bands.js'
+import { setSetupLoad, knownGear } from './band-gear.ts'
+import type { BandGear, GearKind } from './band-gear.ts'
 import type { Band } from './band-setup.ts'
 
 export const FP_VERSION = '1'
@@ -43,11 +45,15 @@ export function setupKey(set: unknown, entry: unknown, { side = null, weight = t
   return parts.join('|')
 }
 
-/** The setup in words, as the chip says it; gear by id until gear has names (PR 6). */
-export function setupLabel(set: unknown, list: Band[] = knownBands()): string {
-  const r = rig(set)
-  const words = [setupText(set, list), ...GEAR.map(k => gear(r, k))].filter(Boolean)
-  return words.join(' · ')
+/**
+ * The setup in words, as the chip says it, then its bar, platform and rope by name (band setups
+ * PR 6), an entry since deleted by its id. The marks code passes the gear of the stored state it
+ * reads (bandGearOf(H)); `knownGear()` is for screens only.
+ */
+export function setupLabel(set: unknown, list: Band[] = knownBands(), gear: BandGear = knownGear()): string {
+  const g = rigGearOf(set)
+  const name = (kind: GearKind, id?: string) => (id ? gear[kind].find(e => e.id === id)?.name || id : '')
+  return [setupText(set, list), name('bars', g.bar), name('platforms', g.plat), name('ropes', g.rope)].filter(Boolean).join(' · ')
 }
 
 /** A set's recorded force, kg, and whether it belongs to the set's setup as it is now. */
@@ -62,10 +68,16 @@ export function recordedForce(set: unknown, entry: unknown): { lo: number; hi: n
   return { lo, hi, src, ...(o.gen != null ? { gen: o.gen } : {}), current }
 }
 
-/** The set's band load in `unit`: its derived range's midpoint, else a current recorded force's. */
-export function setupLoad(set: unknown, entry: unknown, unit = 'kg', list: Band[] = knownBands()): number | null {
-  const band = setBandLoad(set, unit, list)
-  if (band != null) return band
+/**
+ * The set's load in `unit`: its derived range's midpoint, the bar included (band setups PR 6,
+ * band-gear.ts setSetupLoad), else a current recorded force's midpoint (HarambeFit's force already
+ * includes the bar). A deleted bar makes the derived part unknown; a bar of 0 kg (its weight not
+ * known) on its own has no derived load either. The marks code passes the gear of the stored state
+ * it reads; `knownGear()` is for screens only.
+ */
+export function setupLoad(set: unknown, entry: unknown, unit = 'kg', list: Band[] = knownBands(), gear: BandGear = knownGear()): number | null {
+  const derived = setSetupLoad(set, unit, list, gear)
+  if (derived != null && derived > 0) return derived
   const f = recordedForce(set, entry)
   if (!f?.current) return null
   const kg = Math.round((f.lo + f.hi) / 2 * 1000) / 1000

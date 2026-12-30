@@ -54,6 +54,10 @@ describe('last time per setup', () => {
     expect(last).toEqual({ exact: false, value: { L: { r: 8, lp: 0, exact: true }, R: { r: 7, lp: 0, exact: false } }, label: 'Red' })
     expect(lastAtSetupText(last)).toBe('L 8 / R 7 · Red')
   })
+  it('the fallback\'s label names the gear from the history it reads (band setups PR 6)', () => {
+    const h = { ...H([wo('a', '2026-10-01', [en([set(9, ['r'], { rig: { bar: 'lt' } })])])]), bandGear: { bars: [{ id: 'lt', name: 'Light', kg: 1 }] } }
+    expect(lastAtSetup(h, cur([set(0, ['r'])]), 0)).toMatchObject({ exact: false, label: 'Red · Light' })
+  })
   it('falls back to last session\'s set at that number, with its own setup', () => {
     const h = H([wo('a', '2026-10-01', [en([set(9, ['y'], { rig: { n: { y: 2 } } })])])])
     const last = lastAtSetup(h, cur([set(0, ['y'])]), 0)

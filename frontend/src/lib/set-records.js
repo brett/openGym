@@ -28,6 +28,7 @@ import { estimate1RM, oneRmRepsOf, best1RM, weightedEstimate, FORMULAS, DEFAULT_
 import { entryAs, entryDbLoad } from './dumbbells.ts'
 import { setupKey, setupLabel, setupLoad } from './band-fingerprint.ts'
 import { effectiveAssist, knownBands } from './bands.js'
+import { cleanGear, bandGearOf, EMPTY_GEAR } from './band-gear.ts'
 import { t, tn } from './i18n-core.ts'
 
 export const RECORD_KINDS = ['weight', 'reps', 'e1rm', 'volume']
@@ -71,10 +72,11 @@ function doneSides(entry, as = 'as') {
 // (recordReps).
 const pointOf = s => { const r = Math.round(num(s.r)); return { w: num(s.w), r, rr: recordReps(s, r), rir: s.rir ?? null } }
 // A fingerprinted side as the setup records read it: its key (from the stored row), the entry's
-// assistance, the band load in the baseline's unit (null when unknown) and its reps.
-function bandPoint({ row, side, s }, entry, unit, list) {
+// assistance, the setup's load in the baseline's unit (bands and bar, band setups PR 6; null when
+// unknown) and its reps. `gear` is the baseline's, from the stored state (never knownGear()).
+function bandPoint({ row, side, s }, entry, unit, list, gear) {
   const p = pointOf(s)
-  return { key: setupKey(row, entry, { side }), assist: effectiveAssist(entry), w: p.w, band: setupLoad(row, entry, unit, list), r: p.r, rr: p.rr }
+  return { key: setupKey(row, entry, { side }), assist: effectiveAssist(entry), w: p.w, band: setupLoad(row, entry, unit, list, gear), r: p.r, rr: p.rr }
 }
 // Every done work side without a setup (the plain rep-record table stays plain).
 const doneSets = (entry, as = 'as') =>
@@ -82,7 +84,8 @@ const doneSets = (entry, as = 'as') =>
 
 // Baselines are read on every render of every exercise card while a session runs, so one scan per
 // history array, exercise, dumbbell meaning, formula and unit is kept until the history changes
-// (or the band list does: a hit counts only for the same list).
+// (or the band list or the stored gear does: a hit counts only for the same list and the same
+// H.bandGear object, band setups PR 6).
 const cache = new WeakMap()
 const unitOf = H => (H?.unit === 'lb' ? 'lb' : 'kg')
 
@@ -92,17 +95,20 @@ const unitOf = H => (H?.unit === 'lb' ? 'lb' : 'kg')
  * them; `setups` the best record reps per setup key and `bandPts` every set with a setup as
  * `{ key, assist, w, band, r, rr }` (`band` in `unit`, null when unknown). `weight` and `e1rm`
  * come from the same readers as the finish summary (bestWeightFor, best1RM), so a live trophy and
- * the summary agree. `H` is the STORED state: keys come from the stored rows, loads are read as `as`.
+ * the summary agree. `H` is the STORED state: keys come from the stored rows, loads are read as `as`,
+ * and a setup's bar is weighed from `H.bandGear` (band setups PR 6), never from knownGear().
  */
 export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, bands = knownBands(), unit = unitOf(H) } = {}) {
   const ws = H?.workouts
-  if (!Array.isArray(ws) || exId == null) return emptyBaseline(exId, unit, bands)
+  const gearSrc = H?.bandGear
+  if (!Array.isArray(ws) || exId == null) return emptyBaseline(exId, unit, bands, bandGearOf(H))
   let byKey = cache.get(ws)
   if (!byKey) { byKey = new Map(); cache.set(ws, byKey) }
   const key = exId + '|' + as + '|' + formula + '|' + unit
   const hit = byKey.get(key)
-  if (hit && hit.list === bands) return hit
-  const acc = baselineAcc(exId, as, formula, unit, bands)
+  // cleanGear makes a new object on every call, so a hit is judged on the stored object.
+  if (hit && hit.list === bands && hit.gearSrc === gearSrc) return hit
+  const acc = baselineAcc(exId, as, formula, unit, bands, cleanGear(gearSrc), gearSrc)
   for (const w of ws) baselineAdd(acc, w)
   const base = baselineOf(acc)
   byKey.set(key, base)
@@ -113,18 +119,18 @@ export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, 
 // baseline built exactly as recordBaseline builds it over the same workouts. `weight` and `e1rm`
 // are bestWeightFor's and best1RM's answers per workout, combined the way they combine them
 // (betterWeight across entries, the biggest estimate across workouts).
-function baselineAcc(exId, as, formula, unit, bands) {
-  return { exId, as, formula, unit, list: bands, assisted: isAssisted(exId), weight: 0, e1rm: 0, volume: 0, points: [], bandPts: [], setups: new Map() }
+function baselineAcc(exId, as, formula, unit, bands, gear = EMPTY_GEAR, gearSrc = undefined) {
+  return { exId, as, formula, unit, list: bands, gear, gearSrc, assisted: isAssisted(exId), weight: 0, e1rm: 0, volume: 0, points: [], bandPts: [], setups: new Map() }
 }
 function baselineAdd(acc, w) {
-  const { exId, as, unit, list: bands } = acc
+  const { exId, as, unit, list: bands, gear } = acc
   let trains = false
   for (const en of w?.entries || []) {
     if (en?.id !== exId) continue
     trains = true
     for (const x of doneSides(en, as)) {
       if (setupKey(x.row, en, { side: x.side })) {
-        const pt = bandPoint(x, en, unit, bands)
+        const pt = bandPoint(x, en, unit, bands, gear)
         acc.bandPts.push(pt)
         acc.setups.set(pt.key, Math.max(acc.setups.get(pt.key) ?? 0, pt.rr))
       } else {
@@ -146,9 +152,9 @@ function baselineAdd(acc, w) {
 // The baseline as markEntry reads it. It shares the accumulator's lists, which is safe because
 // markEntry never writes them and a running accumulator is only added to after a judgement.
 function baselineOf(acc) {
-  const { exId, assisted, unit, list, points, setups, bandPts } = acc
+  const { exId, assisted, unit, list, gear, gearSrc, points, setups, bandPts } = acc
   return {
-    exId, assisted, unit, list,
+    exId, assisted, unit, list, gear, gearSrc,
     any: points.length > 0 || bandPts.length > 0,
     weight: acc.weight,
     e1rm: assisted ? 0 : acc.e1rm,
@@ -157,8 +163,8 @@ function baselineOf(acc) {
   }
 }
 
-const emptyBaseline = (exId, unit = 'kg', list = knownBands()) => ({
-  exId, assisted: isAssisted(exId), unit, list, any: false, weight: 0, e1rm: 0, volume: 0, points: [], setups: new Map(), bandPts: [],
+const emptyBaseline = (exId, unit = 'kg', list = knownBands(), gear = EMPTY_GEAR) => ({
+  exId, assisted: isAssisted(exId), unit, list, gear, any: false, weight: 0, e1rm: 0, volume: 0, points: [], setups: new Map(), bandPts: [],
 })
 
 // At this load or a harder one: heavier, or on an assistance machine less help.
@@ -282,6 +288,7 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
   const seen = as && as !== 'as' ? entryAs(entry, as) : entry
   const unit = base.unit || 'kg'
   const list = base.list || knownBands()
+  const gear = base.gear || EMPTY_GEAR
   let running = base
   let folded = false
   // A setup on a done side: then a legacy topW is not read.
@@ -306,7 +313,7 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
         continue
       }
       if (setupKey(row, entry, { side })) {
-        const pt = bandPoint({ row, side, s }, entry, unit, list)
+        const pt = bandPoint({ row, side, s }, entry, unit, list, gear)
         if (judged) for (const k of setupKindsOf(pt, running)) kinds.add(k)
         running = foldBand(running, pt, s, formula)
       } else {
@@ -413,11 +420,13 @@ export function weightPrIds(entries, kinds) {
  * `exIds` against every workout `add`ed so far, without re-reading them; `add(w)` files the next
  * workout. One running baseline per exercise and dumbbell meaning, built as recordBaseline builds
  * it (baselineAdd), so the answer is the one sessionPrs gives against the same workouts. Workouts
- * are the STORED rows.
+ * are the STORED rows, and `gear` the stored state's bandGear (band setups PR 6), as recordBaseline
+ * reads it from its `H`.
  * @param {Iterable<string>} exIds
- * @param {{ formula?: string, bands?: any[], unit?: string }} [opts]
+ * @param {{ formula?: string, bands?: any[], unit?: string, gear?: unknown }} [opts]
  */
-export function prJudge(exIds, { formula = DEFAULT_FORMULA, bands = knownBands(), unit = 'kg' } = {}) {
+export function prJudge(exIds, { formula = DEFAULT_FORMULA, bands = knownBands(), unit = 'kg', gear: gearSrc = undefined } = {}) {
+  const gear = cleanGear(gearSrc)
   const ids = new Set(exIds)
   const done = []
   const accs = new Map()
@@ -426,7 +435,7 @@ export function prJudge(exIds, { formula = DEFAULT_FORMULA, bands = knownBands()
     let acc = accs.get(key)
     if (!acc) {
       // A meaning first met here reads every workout filed so far, once.
-      acc = baselineAcc(id, as, formula, unit, bands)
+      acc = baselineAcc(id, as, formula, unit, bands, gear, gearSrc)
       for (const w of done) baselineAdd(acc, w)
       accs.set(key, acc)
     }
@@ -570,10 +579,11 @@ export function repRecordTable(S, exId, { as = 'as', formula = DEFAULT_FORMULA, 
  * setup key, the most record reps (partials never) and the day they were first done, newest-used
  * setup first: `[{ key, label, r, d }]`, empty without band sets. Each side of a per-side row
  * counts on its own key. `S` is the STORED state (Global Constraints): a key is the one the set was
- * logged with, so its added weight is in the profile's unit; the order of `S.workouts` does not
- * matter.
+ * logged with, so its added weight is in the profile's unit, and its gear is named from
+ * `S.bandGear`; the order of `S.workouts` does not matter.
  */
 export function setupRecordTable(S, exId, { bands = knownBands() } = {}) {
+  const gear = bandGearOf(S)
   const rows = new Map()
   for (const w of S?.workouts || []) {
     const at0 = workoutAt(w)
@@ -585,11 +595,11 @@ export function setupRecordTable(S, exId, { bands = knownBands() } = {}) {
         if (!key) continue
         const rr = pointOf(x.s).rr
         const was = rows.get(key)
-        if (!was) { rows.set(key, { key, label: setupLabel(x.row, bands), r: rr, d: w.d, bt: t0, t: t0 }); continue }
+        if (!was) { rows.set(key, { key, label: setupLabel(x.row, bands, gear), r: rr, d: w.d, bt: t0, t: t0 }); continue }
         // The best and the earliest day it was reached; a tie keeps the earlier day.
         if (rr > was.r || (rr === was.r && t0 < was.bt)) Object.assign(was, { r: rr, d: w.d, bt: t0 })
         // The label of the newest set at the key.
-        if (t0 > was.t) Object.assign(was, { t: t0, label: setupLabel(x.row, bands) })
+        if (t0 > was.t) Object.assign(was, { t: t0, label: setupLabel(x.row, bands, gear) })
       }
     }
   }

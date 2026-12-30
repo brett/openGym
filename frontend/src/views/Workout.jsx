@@ -100,6 +100,7 @@ import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } 
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
 import { usesBands, rangedBandsOf, anyLoadIn, effectiveAssist } from '../lib/bands.js'
+import { bandGearOf } from '../lib/band-gear.ts'
 import { SetupChip, SetupLastLine, setupSheet } from '../components/BandSetup.jsx'
 import { isoDir } from '../lib/bidi.js'
 
@@ -376,7 +377,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   const last = lastEntryFor(H, entry.id, entry.rid)
   // Each finished set against the same set last time (#907, lib/set-trend.js): a small arrow on
   // the set's number, said in words to a screen reader. Settings → Workout can switch it off.
-  const trends = setTrendOn(S) ? setTrendsFor(entry, last, { formula: formulaOf(S), unit: S.unit, bands: rangedBandsOf(S) }) : null
+  const trends = setTrendOn(S) ? setTrendsFor(entry, last, { formula: formulaOf(S), unit: S.unit, bands: rangedBandsOf(S), gear: bandGearOf(S) }) : null
   const trendMark = i => {
     const tr = trends?.[i]
     return tr ? <span className={'settrend ' + (tr.dir > 0 ? 'up' : tr.dir < 0 ? 'down' : 'same')} aria-hidden="true">{trendGlyph(tr)}</span> : null

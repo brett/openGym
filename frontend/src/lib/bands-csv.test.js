@@ -168,6 +168,17 @@ describe('the range columns', () => {
     }
   })
 
+  it('include the bar\'s weight (band setups PR 6)', () => {
+    const S = doc('kg')
+    S.bandGear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }] }
+    S.workouts[0].entries[0].sets[0].rig = { dbl: true, bar: 'cb' }
+    S.workouts[0].entries[0].sets[3] = { w: 0, r: 8, rig: { bar: 'cb' }, done: true }
+    const rows = parseCSV(workoutsCSV(S).replace(/^\uFEFF/, ''))
+    const col = name => rows[0].indexOf(name)
+    expect([rows[1][col('range_low')], rows[1][col('range_high')]]).toEqual(['113.852', '222.714'])
+    expect([rows[4][col('range_low')], rows[4][col('range_high')]]).toEqual(['4.99', '4.99'])
+  })
+
   it('are ignored on import: the setup comes back and the range is derived again', () => {
     const csv = workoutsCSV(doc('kg')).replace('108.862,217.724', '1,2')
     const back = parseWorkoutCSV(csv, { unit: 'kg', bands: H })

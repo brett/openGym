@@ -385,3 +385,45 @@ describe('setupRecordTable', () => {
     expect(setupRecordTable(S, ROW, { bands: B }).map(x => [x.key, x.r])).toEqual([['1|b:rx1|S|-|-|-', 7]])
   })
 })
+
+// Band setups PR 6: the bar is part of the key and of the load, read from the stored state handed
+// in (H.bandGear), never from the known gear the app sets at boot.
+describe('gear in the records (band setups PR 6)', () => {
+  const GEAR = { bars: [{ id: 'lt', name: 'Light', kg: 1 }, { id: 'hv', name: 'Heavy', kg: 5 }], platforms: [], ropes: [] }
+  const H = workouts => ({ ...S0(workouts), bands: B, bandGear: GEAR })
+  const opts = { bands: B, unit: 'kg' }
+  it('a heavier bar is a new setup and a heavier load: at finish, in History and in a rebuild alike', () => {
+    const before = wo('a', '2026-10-01', [set(10, ['r'], { rig: { bar: 'lt' } })])
+    const now = wo('b', '2026-10-02', [set(8, ['r'], { rig: { bar: 'hv' } })])
+    const kinds = workoutRecordKinds(H([before]), now.entries, opts)[0][0]
+    expect(kinds).toEqual(expect.arrayContaining(['setup', 'weight']))
+    expect(savedWorkoutMarks(H([before, now]), now, opts)[0][0]).toEqual(kinds)
+    expect(sessionPrs(H([before]), now.entries, opts).prs).toEqual([ROW])
+    const moved = { ...now, prs: [] }
+    const rebuilt = rebuildPrHistory([before, moved], [ROW], moved, { state: H([before, moved]), ...opts })
+    expect(rebuilt[1].prs).toEqual([ROW])
+  })
+  it('without the stored gear the bar has no known weight, so no weight record', () => {
+    const before = wo('a', '2026-10-01', [set(10, ['r'], { rig: { bar: 'lt' } })])
+    const now = wo('b', '2026-10-02', [set(8, ['r'], { rig: { bar: 'hv' } })])
+    expect(workoutRecordKinds(S0([before]), now.entries, opts)[0][0]).toEqual(['setup'])
+    const moved = { ...now, prs: [] }
+    expect(rebuildPrHistory([before, moved], [ROW], moved, { state: S0([before, moved]), ...opts })[1].prs).toEqual([])
+  })
+  it('the same bands with a deleted bar have no known load, so no weight record', () => {
+    const before = wo('a', '2026-10-01', [set(10, ['r'], { rig: { bar: 'lt' } })])
+    const now = wo('b', '2026-10-02', [set(8, ['r'], { rig: { bar: 'gone' } })])
+    expect(workoutRecordKinds(H([before]), now.entries, opts)[0][0]).not.toContain('weight')
+  })
+  it('a new bandGear object is a new baseline', () => {
+    const hist = H([wo('a', '2026-10-01', [set(10, ['r'], { rig: { bar: 'lt' } })])])
+    const a = recordBaseline(hist, ROW, opts)
+    expect(recordBaseline(hist, ROW, opts)).toBe(a)
+    const b = recordBaseline({ ...hist, bandGear: { ...GEAR, bars: [{ id: 'lt', name: 'Light', kg: 3 }] } }, ROW, opts)
+    expect([a.bandPts[0].band, b.bandPts[0].band]).toEqual([11, 13])
+  })
+  it('the setup table names the gear from the state it reads', () => {
+    const S = H([wo('a', '2026-10-01', [set(10, ['r'], { rig: { bar: 'lt' } })])])
+    expect(setupRecordTable(S, ROW, { bands: B }).map(x => x.label)).toEqual(['Red · Light'])
+  })
+})

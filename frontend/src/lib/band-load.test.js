@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest'
 import { setBandLoad, bandLoadUnknown, bandsHelp, effectiveAssist } from './bands.js'
 import { setTrendsFor, trendGlyph, trendLabel } from './set-trend.js'
 import { workoutVolume, sessionVolume, lifetimeVolume, bandCountOf, lastEntryFor } from './history.ts'
+import { cleanGear } from './band-gear.ts'
 
 const BANDS = [
   { id: 'b-yellow', name: 'Yellow', color: '#f2c94c', kg: 5 },
@@ -97,7 +98,7 @@ describe('volume with bands', () => {
     const w = session([{ id: ROW, target: { mode: 'reps' }, sets: [set(5, 10, ['b-blue'])] }])
     expect(workoutVolume(w)).toBe(50)
     expect(sessionVolume(w, profile([w], { bands: [] }))).toBe(50)
-    expect(bandCountOf({ bands: [] })).toEqual({ list: [], unit: 'kg' })
+    expect(bandCountOf({ bands: [] })).toMatchObject({ list: [], unit: 'kg' })
   })
   test('with no profile bands, a current recorded force still counts at its midpoint (band setups PR 5)', () => {
     const force = { lo: 10, hi: 30, src: 'harambefit', fp: '1|b:b-mysteryx1|S|-|-|-' }
@@ -222,5 +223,32 @@ describe('the recorded force as a load', () => {
     // sets compare as they were logged.
     const { assisted: _drop, ...bare } = last
     expect(setTrendsFor(entry, bare, { bands: BANDS })[0]).toMatchObject({ dir: 0, delta: 0 })
+  })
+})
+
+// Band setups PR 6: a set's bar counts in its load, beside the bands.
+describe('the bar in the load', () => {
+  const GEAR = cleanGear({ bars: [{ id: 'bar', name: 'Bar', kg: 5 }] })
+  test('volume adds the bar to the bands, and counts a bar on its own', () => {
+    const w = { entries: [{ id: ROW, target: { mode: 'reps' }, sets: [set(0, 10, ['b-red'], { rig: { bar: 'bar' } }), set(0, 10, null, { rig: { bar: 'bar' } })] }] }
+    expect(workoutVolume(w, { bands: { list: BANDS, unit: 'kg', gear: GEAR } })).toBe(15 * 10 + 5 * 10)
+  })
+  test('a deleted bar leaves the set as it always was', () => {
+    const w = { entries: [{ id: ROW, target: { mode: 'reps' }, sets: [set(0, 10, ['b-red'], { rig: { bar: 'gone' } })] }] }
+    expect(workoutVolume(w, { bands: { list: BANDS, unit: 'kg', gear: GEAR } })).toBe(0)
+  })
+  test('the session volume reads the profile\'s gear', () => {
+    const S = { unit: 'kg', bands: BANDS, bandGear: { bars: [{ id: 'bar', name: 'Bar', kg: 5 }] } }
+    expect(bandCountOf(S).gear.bars.map(b => b.kg)).toEqual([5])
+    const w = { entries: [{ id: ROW, target: { mode: 'reps' }, sets: [set(0, 10, null, { rig: { bar: 'bar' } })] }] }
+    expect(sessionVolume(w, S)).toBe(50)
+  })
+  test('trends compare the bands with the bar', () => {
+    const [tr] = trends(ROW, [set(0, 10, ['b-red'], { rig: { bar: 'bar' } })], [set(0, 10, ['b-red'])], { gear: GEAR })
+    expect(tr).toMatchObject({ dir: 1, by: 'w', delta: 5 })
+  })
+  test('a deleted bar today leaves both sets as they always were', () => {
+    const [tr] = trends(ROW, [set(0, 10, null, { rig: { bar: 'gone' } })], [set(0, 12, null, { rig: { bar: 'bar' } })], { gear: GEAR })
+    expect(tr).toMatchObject({ dir: -1, by: 'r' })
   })
 })

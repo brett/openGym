@@ -1,12 +1,14 @@
 // Last time per setup (band setups PR 5): for a band set, the reps last done at the same setup
 // (lib/band-fingerprint.ts setupKey) and the same work-set number, from the history before this
 // session, in every routine, skipping excluded sessions; else last session's set at that number
-// with its own setup. Muted under the set's setup chip; the chips that fill from it are PR 7.
+// with its own setup, labelled with the bands and gear of `H` (the stored state, band setups PR 6).
+// Muted under the set's setup chip; the chips that fill from it are PR 7.
 import { gymSplitView } from './gym-split.js'
 import { entryExcluded, lastEntryFor } from './history.ts'
 import { isWarmupRow, isSideSet, partialsOf } from './workout-model.ts'
 import { setupKey, setupLabel } from './band-fingerprint.ts'
 import { rangedBandsOf } from './bands.js'
+import { bandGearOf } from './band-gear.ts'
 import { t } from './i18n-core.ts'
 
 const num = v => Number(v) || 0
@@ -77,7 +79,7 @@ export function lastAtSetup(H, entry, i) {
     // Each side on its own: its exact match, else last session's same side at that number, which
     // brings its setup's label (a side never borrows the other side's verdict).
     const prev = lastSessionRow(H, entry.id, entry.rid, n)
-    const label = prev ? setupLabel(prev, rangedBandsOf(H)) : ''
+    const label = prev ? setupLabel(prev, rangedBandsOf(H), bandGearOf(H)) : ''
     const one = side => {
       const hit = idx.get(`${setupKey(row, entry, { side })}#${n}#${side}`)
       if (hit) return { r: hit.r, lp: hit.lp, exact: true }
@@ -93,7 +95,7 @@ export function lastAtSetup(H, entry, i) {
   }
   // Fallback: last session's set at that number, when it was done (spec, "Last time per setup").
   const prev = lastSessionRow(H, entry.id, entry.rid, n)
-  return rowDone(prev) ? { exact: false, set: prev, label: setupLabel(prev, rangedBandsOf(H)) } : null
+  return rowDone(prev) ? { exact: false, set: prev, label: setupLabel(prev, rangedBandsOf(H), bandGearOf(H)) } : null
 }
 
 const repsText = v => (v ? String(v.r) + (v.lp > 0 ? ` +${v.lp}` : '') : '–')

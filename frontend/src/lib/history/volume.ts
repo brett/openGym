@@ -6,14 +6,17 @@ import { volumeFactor } from '../dumbbells.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
 import { rangedBandsOf, effectiveAssist } from '../bands.js'
 import { setupLoad } from '../band-fingerprint.ts'
+import { bandGearOf, EMPTY_GEAR } from '../band-gear.ts'
 import type { Band } from '../band-setup.ts'
+import type { BandGear } from '../band-gear.ts'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
 import type { MaybeRow } from '../../types/training.ts'
 
 type WorkoutLike = Partial<Workout> | null | undefined
 
-// The lifter's bands and the unit the sets are in, for counting what bands add (see workoutVolume).
-export type BandCount = { list: unknown[]; unit?: string }
+// The lifter's bands, the unit the sets are in and the profile's gear (its bars' weights, band
+// setups PR 6), for counting what a band setup adds (see workoutVolume).
+export type BandCount = { list: unknown[]; unit?: string; gear?: BandGear }
 
 export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0, bands = null, partials = false }: { warmups?: boolean; bodyweight?: number; bands?: BandCount | null; partials?: boolean } = {}): number {
   let v = 0
@@ -41,6 +44,9 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
   // the body weight when it is counted, and without it the bands count for nothing (help is not
   // lifted); a machine logged as not assisted adds them instead. A band with
   // no resistance leaves the set as it always was. The saved `vol` never passes it, like body weight.
+  // The set's bar rides with its bands (band setups PR 6, band-gear.ts setSetupLoad), a bar alone
+  // too, and on an assisted exercise it helps with them, as the whole setup does; a bar since
+  // deleted leaves the set as it always was.
   ;(Array.isArray(w?.entries) ? w.entries : []).forEach(e => {
     const f = volumeFactor(e)
     const body = bodyweight > 0 ? bodyLoadOf(e?.id) : null
@@ -51,7 +57,7 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
     ;(Array.isArray(e?.sets) ? e.sets : []).forEach(s => {
       if (!warmups && isWarmupRow(s)) return
       const reps = modeForSet(s, e.target) === 'reps'
-      const band = bands && reps ? Number(setupLoad(s, e, bands.unit, bands.list as Band[])) || 0 : 0
+      const band = bands && reps ? Number(setupLoad(s, e, bands.unit, bands.list as Band[], bands.gear || EMPTY_GEAR)) || 0 : 0
       if (body && reps) {
         v += assist
           ? completedVolumeOf(withLoad(s, x => Math.max(0, own - x - band)), { partials })
@@ -100,7 +106,7 @@ export const countsPartials = (S: Partial<State> | null | undefined): boolean =>
 // PR 5) counts even after the last profile band is deleted, as records still read it.
 export function bandCountOf(S: State | null | undefined): BandCount | null {
   if (!S) return null
-  return { list: rangedBandsOf(S), unit: S.unit === 'lb' ? 'lb' : 'kg' }
+  return { list: rangedBandsOf(S), unit: S.unit === 'lb' ? 'lb' : 'kg', gear: bandGearOf(S) }
 }
 // The volume a screen shows for one session: counted from its sets, so units and the warm-up
 // switch always apply. A legacy record without entries only has its cached number.

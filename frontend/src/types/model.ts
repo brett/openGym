@@ -180,6 +180,9 @@ export interface State {
   barWeights?: Record<string, number>
   /** Your weight per bar type, kept per unit (lib/bar.ts ownBarDefault). */
   barDefaults?: Partial<Record<WeightUnit, Record<string, number>>>
+  /** The bars, platforms and ropes band sets are done with (band setups PR 6), read through
+   *  lib/band-gear.ts cleanGear; a set names them by id in rig.bar, rig.plat, rig.rope. */
+  bandGear?: unknown
   /** The floating coach week (lib/queue.ts queueOf): its sessions in order, from when it applies. */
   queue?: { ids: string[]; since?: Millis; startsOn?: ISODate; label?: string; strict?: boolean; rotationId?: string; [key: string]: unknown } | null
   /** The in-app rotation's saved loop (lib/rotation.js). */

@@ -338,6 +338,48 @@ describe('the set\'s range', () => {
     expect(host.querySelector('.setup-names').textContent).toBe('White + Plain')
   })
 
+  // Hv Green's spec is 36 to 73 kg; a spec counts while the band's kg is its midpoint.
+  const RANGED = BANDS.map(b => (b.id === 'hg' ? { ...b, kg: 54.5 } : b))
+  it('adds the bar, and a set of gear alone shows its name (band setups PR 6)', () => {
+    const gear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }, { id: 'nb', name: 'Bare', kg: 0 }], platforms: [{ id: 'cp', name: 'CyberPlate' }] }
+    activeWith([
+      { w: 0, r: 10, bands: ['hg'], rig: { bar: 'cb' } },
+      { w: 0, r: 10, rig: { bar: 'cb' } },
+      { w: 0, r: 10, rig: { plat: 'cp' } },
+      { w: 0, r: 10, rig: { bar: 'nb' } },
+    ], { bands: RANGED, bandGear: gear })
+    const host = mount(<MemoryRouter>{liveSets().map((s, i) => <SetupChip key={i} set={s} label={`Set ${i + 1}`} onOpen={() => {}} />)}</MemoryRouter>)
+    const chips = [...host.querySelectorAll('.setupchip')]
+    expect(chips).toHaveLength(4)
+    expect(chips[0].querySelector('.setup-range').textContent).toBe('41–78 kg')
+    expect(chips[1].querySelector('.setup-names').textContent).toBe('CyberBar')
+    expect(chips[1].querySelector('.setup-range').textContent).toBe('5 kg')
+    expect(chips[1].getAttribute('aria-label')).toBe('Set 2: CyberBar · 5 kg')
+    expect(chips[2].querySelector('.setup-names').textContent).toBe('CyberPlate')
+    expect(chips[3].querySelector('.setup-names').textContent).toBe('Bare')
+    expect(chips[3].querySelector('.setup-range')).toBe(null)
+    expect(host.querySelector('.setupchip-add')).toBe(null)
+    // A change to the profile's gear shows at once.
+    act(() => useStore.setState(st => ({ S: { ...st.S, bandGear: { ...gear, bars: [{ id: 'cb', name: 'CyberBar', kg: 6 }] } } })))
+    expect(host.querySelectorAll('.setupchip')[0].querySelector('.setup-range').textContent).toBe('42–79 kg')
+  })
+
+  it('a deleted bar reads as "Bar", spacers alone as "Spacers"; never an empty chip', () => {
+    activeWith([{ w: 0, r: 10, rig: { bar: 'gone' } }, { w: 0, r: 10, rig: { sp: 2 } }, { w: 0, r: 10, bands: ['hg'], rig: { bar: 'gone' } }], { bands: RANGED, bandGear: { bars: [] } })
+    const host = mount(<MemoryRouter>{liveSets().map((s, i) => <SetupChip key={i} set={s} onOpen={() => {}} />)}</MemoryRouter>)
+    expect([...host.querySelectorAll('.setup-names')].map(n => n.textContent)).toEqual(['Bar', 'Spacers', 'Hv Green'])
+    expect(host.querySelector('.setup-range')).toBe(null)
+  })
+
+  it('the sheet\'s readout adds the bar; the ladder\'s steps name the bands\' own range', () => {
+    activeWith([{ w: 0, r: 10, bands: ['hg'], rig: { bar: 'cb' } }, { w: 0, r: 10, rig: { bar: 'cb' } }], { bands: RANGED, bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }] } })
+    expect(openSheet(0).querySelector('.setup-range-read').textContent).toBe('41–78 kg')
+    expect(openSheet(1).querySelector('.setup-range-read').textContent).toBe('5 kg')
+    // A bar of unknown weight alone reads its name, never 0 kg.
+    act(() => useStore.setState(st => ({ S: { ...st.S, bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 0 }] } } })))
+    expect(document.querySelectorAll('.setup-range-read')[1].textContent).toBe('CyberBar')
+  })
+
   it('the sheet reads the range and follows each tap', () => {
     activeWith([{ w: 0, r: 10, bands: ['w'] }], { unit: 'lb', bands: H, bandSpecs: HS })
     const host = openSheet(0)

@@ -68,7 +68,7 @@ export function retimeWorkout(w: Workout, iso: ISODate, time?: string): Workout 
 // correction; handing out new ones is an invention.
 //
 // Each judged session is held against the sessions before it in the new order (and `state`'s
-// profile: unit, formula, bands) exactly as the finish summary judged it (sessionPrs): one pass in
+// profile: unit, formula, bands, gear) exactly as the finish summary judged it (sessionPrs): one pass in
 // order with one running baseline per exercise and dumbbell meaning (set-records.js prJudge, built
 // as recordBaseline builds it and judged by the same workoutRecordKinds rules), so band setups and
 // dumbbell meanings read the same at finish and here, and a rebuild over years costs one pass.
@@ -81,6 +81,8 @@ export function rebuildPrHistory(workouts: Workout[], exerciseIds: Iterable<stri
     formula: formula || formulaOf(state as State),
     bands: bands || knownBands(),
     unit: unit || (state?.unit === 'lb' ? 'lb' : 'kg'),
+    // The bar's weight from the same stored state, as recordBaseline reads H.bandGear (band setups PR 6).
+    gear: state?.bandGear,
   })
   return workouts.map(w => {
     const had = w.prs || []
