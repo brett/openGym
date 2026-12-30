@@ -4429,6 +4429,8 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
 .reptable tbody th{width:3.5em;font-weight:600;color:var(--label-2)}
 .reptable td:last-child{text-align:end;white-space:nowrap}
 .reptable tr:last-child th,.reptable tr:last-child td{border-bottom:0}
+/* Per band setup (setupRecordTable): the row head is the setup in words, so it takes the room. */
+.reptable-setup tbody th{width:auto;font-weight:500;color:var(--label)}
 /* Recovery in hours (Stats → Muscles → Fatigue): each tired muscle and when it is ready again.
    One line each, the wait and the clock time in tabular figures so the column reads down. */
 .rec-etas{margin-top:12px;border-top:var(--hair) solid var(--sep);padding-top:8px}

@@ -103,7 +103,7 @@ import { loadHealth, healthCaps } from './lib/health-sync.js'
 import { vitalsReadable } from './lib/health-caps.ts'
 import { speedUnitOf, toSpeed, fromSpeed } from './lib/speed.js'
 import { clampIncline, inclineFits, INCLINE_MAX, INCLINE_STEP, clampLevel, levelFits, LEVEL_MAX } from './lib/incline.js'
-import { savedEntryMarks, savedWorkoutMarks, repRecordTable, liveRecordsOn } from './lib/set-records.js'
+import { savedEntryMarks, savedWorkoutMarks, repRecordTable, setupRecordTable, liveRecordsOn } from './lib/set-records.js'
 import { hasSetup } from './lib/band-fingerprint.ts'
 import { RecordBadge } from './components/SetRecord.jsx'
 import { sessionPrs, prOptionsOf, buildCompletedWorkout, sessionEnd, deviceZone } from './lib/finish-workout.ts'
@@ -1757,6 +1757,10 @@ function ExerciseHistory({ exId }) {
   // Records per rep count (gm-live 1.4.5, lib/set-records.js): the heaviest for 1 to 12 reps with
   // its date, and greyed beside it what the best estimated 1RM says is possible for that many.
   const repTable = h.metric === 'weight' ? repRecordTable(st, exId, { as: currentDbLoad(st, exId), formula }) : []
+  // The rep records of each band setup, whatever the chart metric (band setups PR 5). On the STORED
+  // state under the same place filter as the rest of the sheet, so a key's added weight is the
+  // logged one, in the profile's unit.
+  const setupTable = setupRecordTable(rawSt, exId, { bands: rangedBandsOf(raw) })
   // The trophies each set of a session earned, against the sessions before it and the earlier
   // entries of the exercise in its workout. Computed on the STORED workout, each entry in its own
   // logged meaning and the profile's unit, and looked up here by entry index and row index
@@ -1804,6 +1808,7 @@ function ExerciseHistory({ exId }) {
       {t('Best:')} <b className="accent">{onRel ? fmtNum(relBest) + ' % BW' : fmtNum(onE1 ? e1Best : h.best) + ' ' + (onE1 ? st.unit : unit)}</b>
     </div>
     {onRel && <div className="small dim">{relTop ? t('Heaviest set as a share of body weight, per workout') : t('Estimated 1RM as a share of body weight, per workout')}</div>}
+    {setupTable.length > 0 && <SetupRecords rows={setupTable} unit={profileUnit(raw)} />}
     {repTable.length > 0 && <RepRecords rows={repTable} unit={st.unit} assisted={isAssisted(exId)} />}
     <FormVideosSection exId={exId} />
     <h4 className="sec">{h.sessions.length < h.total ? t('Last {0} sessions', h.sessions.length) : t('Sessions')}</h4>
@@ -1841,6 +1846,24 @@ function RepRecords({ rows, unit, assisted }) {
       </tr>)}</tbody>
     </table>
     {!assisted && shown.some(r => r.possible) && <div className="small dim" style={{ marginTop: 4 }}>{t('Possible: what your best estimated 1RM says you could do for that many reps.')}</div>}
+  </>
+}
+// The rep records of each band setup (lib/set-records.js setupRecordTable): the setup as the chip
+// says it, with the key's added weight, its most reps and the day first done.
+function SetupRecords({ rows, unit }) {
+  const added = key => /\|w([\d.]+)$/.exec(key)?.[1]
+  return <>
+    <h4 className="sec">{t('Rep records')} · {t('Bands')}</h4>
+    <table className="reptable reptable-setup">
+      <thead><tr><th scope="col">{t('Bands')}</th><th scope="col">{t('Best')}</th></tr></thead>
+      <tbody>{rows.map(r => {
+        const w = added(r.key)
+        return <tr key={r.key}>
+          <th scope="row" className="nocap">{r.label}{w ? ` + ${fmtNum(Number(w))} ${unit}` : ''}</th>
+          <td><b>{tn('{0} rep', '{0} reps', r.r)}</b> <span className="dim">{fmtDate(r.d, true)}</span></td>
+        </tr>
+      })}</tbody>
+    </table>
   </>
 }
 export const exerciseHistorySheet = exId => ui().openSheet(close => <ExerciseHistory exId={exId} close={close} />)

@@ -245,4 +245,25 @@ describe('exercise history sheet: record marks for band sets', () => {
     expect(marks).toHaveLength(2)
     for (const m of marks) expect(m.getAttribute('title')).toBe('Most reps at this setup')
   })
+  // The rep records per setup (task 5): shown for a band exercise whatever its chart metric.
+  it('shows a rep-record table per band setup, added weight in the profile unit', () => {
+    useStore.setState(s => ({ S: { ...s.S, bands: BANDS, exUnit: { [ROW]: { unit: 'lb', _ts: 1 } }, workouts: [
+      at(0, [{ id: ROW, target: { mode: 'reps' }, sets: [band(10, 'r'), band(12, 'r')] }]),
+      at(1, [{ id: ROW, target: { mode: 'reps' }, sets: [band(9, 'u', { w: 5 }), band(8, 'r')] }]),
+    ] } }))
+    exerciseHistorySheet(ROW)
+    const host = renderTop()
+    const rows = [...host.querySelectorAll('.reptable-setup tbody tr')]
+    expect(rows.map(r => r.querySelector('th').textContent)).toEqual(['Red', 'Blue + 5 kg'])
+    expect(rows[0].querySelector('td b').textContent).toBe('12 reps')
+    expect(rows[1].querySelector('td b').textContent).toBe('9 reps')
+  })
+
+  it('shows no per-setup table for an exercise without band sets', () => {
+    useStore.setState(s => ({ S: { ...s.S, workouts: [session(0, [{ w: 50, r: 5, done: true }]), session(1, [{ w: 55, r: 5, done: true }])] } }))
+    exerciseHistorySheet(EX)
+    const host = renderTop()
+    expect(host.querySelector('.reptable-setup')).toBeNull()
+    expect(host.querySelector('.reptable')).not.toBeNull()
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { recordBaseline, workoutRecordKinds, entryMarks, entryMarksAt, entryRecords, savedEntryMarks, savedWorkoutMarks } from './set-records.js'
+import { recordBaseline, workoutRecordKinds, entryMarks, entryMarksAt, entryRecords, savedEntryMarks, savedWorkoutMarks, setupRecordTable } from './set-records.js'
 import { sessionPrs } from './finish-workout.ts'
 import { rebuildPrHistory } from './workout-date.ts'
 import { setupKey } from './band-fingerprint.ts'
@@ -337,5 +337,51 @@ describe('the incremental rebuild gives exactly the per-prefix badges', () => {
       expect(rebuildPrHistory(ws, EX, ws[5], { state, bands: B }).map(w => w.prs), `seed ${seed}`)
         .toEqual(rebuildByPrefix(ws, EX, ws[5], { state, bands: B }).map(w => w.prs))
     }
+  })
+})
+
+// The history sheet's rep records per setup (task 5).
+describe('setupRecordTable', () => {
+  it('one row per setup, its best reps and when, newest-used first', () => {
+    const S = S0([
+      wo('a', '2026-10-01', [set(10, ['r']), set(12, ['r'])]),
+      wo('b', '2026-10-05', [set(8, ['y'], { rig: { dbl: true } })]),
+      wo('c', '2026-10-09', [set(11, ['r'])]),
+    ])
+    expect(setupRecordTable(S, ROW, { bands: B })).toEqual([
+      { key: '1|b:rx1|S|-|-|-', label: 'Red', r: 12, d: '2026-10-01' },
+      { key: '1|b:yx1|D|-|-|-', label: 'Yellow · doubled', r: 8, d: '2026-10-05' },
+    ])
+  })
+  it('is empty without band sets', () => {
+    expect(setupRecordTable(S0([wo('a', '2026-10-01', [set(10)])]), ROW, { bands: B })).toEqual([])
+  })
+  it('a tie keeps the day the best was first reached, whatever order the workouts are stored in', () => {
+    const ws = [
+      wo('a', '2026-10-01', [set(9, ['r'])]),
+      wo('b', '2026-10-05', [set(12, ['r'])]),
+      wo('c', '2026-10-09', [set(12, ['r'])]),
+    ]
+    const want = [{ key: '1|b:rx1|S|-|-|-', label: 'Red', r: 12, d: '2026-10-05' }]
+    expect(setupRecordTable(S0(ws), ROW, { bands: B })).toEqual(want)
+    expect(setupRecordTable(S0([...ws].reverse()), ROW, { bands: B })).toEqual(want)
+  })
+  it('newest-used first whatever the stored order', () => {
+    const ws = [wo('a', '2026-10-01', [set(9, ['y'])]), wo('b', '2026-10-05', [set(9, ['r'])])]
+    const keys = S => setupRecordTable(S, ROW, { bands: B }).map(x => x.key)
+    expect(keys(S0(ws))).toEqual(['1|b:rx1|S|-|-|-', '1|b:yx1|S|-|-|-'])
+    expect(keys(S0([...ws].reverse()))).toEqual(['1|b:rx1|S|-|-|-', '1|b:yx1|S|-|-|-'])
+  })
+  it('each side of a per-side row counts on its own key; partials and undone sets never count', () => {
+    const row = { w: 20, r: 15, done: true, bands: ['r'], sides: { L: { w: 10, r: 9, done: true }, R: { w: 20, r: 6, done: true } } }
+    const S = S0([wo('a', '2026-10-01', [row, set(14, ['r'], { w: 10, done: false }), set(5, ['r'], { w: 20, lp: 6 })])])
+    expect(setupRecordTable(S, ROW, { bands: B })).toEqual([
+      { key: '1|b:rx1|S|-|-|-|w10', label: 'Red', r: 9, d: '2026-10-01' },
+      { key: '1|b:rx1|S|-|-|-|w20', label: 'Red', r: 6, d: '2026-10-01' },
+    ])
+  })
+  it('leaves sets without a setup and other exercises out', () => {
+    const S = S0([wo('a', '2026-10-01', [set(20, null, { w: 50 }), set(7, ['r'])]), wo('b', '2026-10-02', [set(30, ['r'])], BAND_PULLUP)])
+    expect(setupRecordTable(S, ROW, { bands: B }).map(x => [x.key, x.r])).toEqual([['1|b:rx1|S|-|-|-', 7]])
   })
 })

@@ -26,7 +26,7 @@ import { metricRowsForEntry, workoutAt, bestWeightFor, bestWeightForEntry } from
 import { isAssisted, beatsWeight, betterWeight } from './exercises.ts'
 import { estimate1RM, oneRmRepsOf, best1RM, weightedEstimate, FORMULAS, DEFAULT_FORMULA, REP_CAP } from './onerm.ts'
 import { entryAs, entryDbLoad } from './dumbbells.ts'
-import { setupKey, setupLoad } from './band-fingerprint.ts'
+import { setupKey, setupLabel, setupLoad } from './band-fingerprint.ts'
 import { effectiveAssist, knownBands } from './bands.js'
 import { t, tn } from './i18n-core.ts'
 
@@ -563,6 +563,37 @@ export function repRecordTable(S, exId, { as = 'as', formula = DEFAULT_FORMULA, 
     rows.push({ r, best: best && { w: best.w, r: best.rr, d: best.d }, possible })
   }
   return rows
+}
+
+/**
+ * The rep records of an exercise's band setups (band setups PR 5), for the history sheet: per
+ * setup key, the most record reps (partials never) and the day they were first done, newest-used
+ * setup first: `[{ key, label, r, d }]`, empty without band sets. Each side of a per-side row
+ * counts on its own key. `S` is the STORED state (Global Constraints): a key is the one the set was
+ * logged with, so its added weight is in the profile's unit; the order of `S.workouts` does not
+ * matter.
+ */
+export function setupRecordTable(S, exId, { bands = knownBands() } = {}) {
+  const rows = new Map()
+  for (const w of S?.workouts || []) {
+    const at0 = workoutAt(w)
+    const t0 = Number.isFinite(at0) ? at0 : -Infinity
+    for (const en of w?.entries || []) {
+      if (en?.id !== exId) continue
+      for (const x of doneSides(en)) {
+        const key = setupKey(x.row, en, { side: x.side })
+        if (!key) continue
+        const rr = pointOf(x.s).rr
+        const was = rows.get(key)
+        if (!was) { rows.set(key, { key, label: setupLabel(x.row, bands), r: rr, d: w.d, bt: t0, t: t0 }); continue }
+        // The best and the earliest day it was reached; a tie keeps the earlier day.
+        if (rr > was.r || (rr === was.r && t0 < was.bt)) Object.assign(was, { r: rr, d: w.d, bt: t0 })
+        // The label of the newest set at the key.
+        if (t0 > was.t) Object.assign(was, { t: t0, label: setupLabel(x.row, bands) })
+      }
+    }
+  }
+  return [...rows.values()].sort((a, b) => b.t - a.t).map(({ key, label, r, d }) => ({ key, label, r, d }))
 }
 
 /** The words of the line before a set (lib/set-records.js recordHint), or null. */
