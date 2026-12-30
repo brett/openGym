@@ -247,6 +247,11 @@ describe('one decision for the live marks, the finish summary and an edit save (
     const mb = { ...m('b', '2026-10-05', 20, [{ done: true, r: 5, w: 0 }]), prs: [ASSIST] }
     expect(rebuildPrHistory([ma, mb], [ASSIST], null, opts)[1].prs).toEqual([ASSIST])
   })
+  it('a live entry whose sets were all unticked earns nothing from the topW an earlier tick left (Codex r4)', () => {
+    const P = S0([wo('p', '2026-10-01', [set(5, null, { w: 50 })], '0025')])
+    const live = { id: '0025', target: { mode: 'reps' }, topW: 60, sets: [{ w: 60, r: 5, done: false }] }
+    expect(sessionPrs(P, [live], opts).prs).toEqual([])
+  })
   it('a rebuild reads dumbbells the way the finish summary does', () => {
     const CURL = '0315' // two bells
     const db = (id, d, dbLoad, w) => ({ ...wo(id, d, []), entries: [{ id: CURL, target: { mode: 'reps', dbLoad }, sets: [set(10, null, { w })] }] })

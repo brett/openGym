@@ -291,13 +291,15 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
   })
   // A legacy record whose done rows carry no usable load stands for its `topW` (bestWeightForEntry's
   // fallback, with its own rules for what is usable, which bestWeightFor reads in history): when
-  // the entry's best load is its topW and not its rows', a stored badge tests
-  // that load, marked on its first done work row (row 0 when none is done, an entry with no rows
-  // included: the stored marks are then one longer than its sets), and it raises the bar for the
-  // entries after it.
-  if (stored && !setupRow) {
+  // the entry's best load is its topW and not its rows', a stored badge tests that load, marked on
+  // its first done work row, and it raises the bar for the entries after it. Only with a done work
+  // row, or with no rows at all (an old import's `{ id, topW }`): a live entry whose sets were all
+  // unticked keeps the topW of an earlier tick, which is no load lifted (Codex r4). An entry with
+  // no rows gets the mark at row 0, one longer than its sets.
+  const legacy = first >= 0 || !rows.length
+  if (stored && legacy && !setupRow) {
     const top = bestWeightForEntry(seen)
-    const at = first >= 0 ? first : 0
+    const at = Math.max(first, 0)
     if (top > 0 && top !== bestWeightForEntry({ ...seen, topW: null })) {
       if (storedKindsOf({ w: top }, running, formula).includes('weight')) marks[at] = MARK_KINDS.filter(k => k === 'weight' || (marks[at] || []).includes(k))
       running = foldLoad(running, top)
