@@ -60,6 +60,8 @@ import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
 import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist } from './lib/bands.js'
 import { bandGearOf } from './lib/band-gear.ts'
+import { rigGearOf, withRigGear, cleanSlotRig } from './lib/band-setup.ts'
+import { GearFields, gearSheet } from './components/BandGear.jsx'
 import { BandChips } from './components/Bands.jsx'
 import { Button, Slider, Switch, Segmented, SelectRow, Row, TextField, NumberField, MultiSelectRow, Check, openSelectSheet } from './components/ui.jsx'
 import { glyphOf, GLYPH_GROUPS, DEFAULT_GLYPH } from './lib/glyphs.js'
@@ -3065,7 +3067,10 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
       }
       // The bands each set starts with (lib/bands.js), only on a band exercise and only when picked.
       const planBands = bandsOn ? setBandsOf({ bands: c.bands }) : []
-      const out = { sets, mode: 'reps', reps, weight: Math.max(0, c.weight || 0), ...flags, ...(perSide ? { side: true } : {}), ...prog, ...withNote, ...withWarmups, ...withRest, ...withSetRests, ...withMeant, ...withSubs, ...(planBands.length ? { bands: planBands } : {}) }
+      // And how each set starts beyond them (band setups PR 6): doubling and gear, under the same
+      // switch. Left out, the slot has none (slot-edit.ts EDITOR_KEYS manages `rig`).
+      const planRig = bandsOn ? cleanSlotRig(c.rig, planBands.length > 0) : null
+      const out = { sets, mode: 'reps', reps, weight: Math.max(0, c.weight || 0), ...flags, ...(perSide ? { side: true } : {}), ...prog, ...withNote, ...withWarmups, ...withRest, ...withSetRests, ...withMeant, ...withSubs, ...(planBands.length ? { bands: planBands } : {}), ...(planRig ? { rig: planRig } : {}) }
       const tempo = normalizeTempo(c.tempo)
       if (tempo) out.tempo = tempo
       // Hold each rep (lib/rep-hold.ts): written only when set.
@@ -3380,6 +3385,18 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
       {bandsOn && <div style={{ padding: '4px 12px 10px' }}>
         <BandChips className="plan" label={t('Bands every set starts with')} value={setBandsOf({ bands: c.bands })}
           onToggle={id => setC(x => ({ ...x, bands: toggleSetBand({ bands: x.bands }, id).bands }))} />
+        {/* How each set starts beyond its bands (band setups PR 6): doubled, then the gear. Saved
+            through cleanSlotRig, so doubling without a planned band is never written. */}
+        <fieldset className="setup-dbl-field" disabled={!setBandsOf({ bands: c.bands }).length}>
+          <Segmented className="setup-dbl-switch" value={c.rig?.dbl === true && setBandsOf({ bands: c.bands }).length ? 'dbl' : 'single'}
+            onChange={v => setC(x => {
+              const { dbl: _dbl, ...rest } = x.rig || {}
+              return { ...x, rig: v === 'dbl' ? { ...rest, dbl: true } : rest }
+            })}
+            options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
+        </fieldset>
+        <GearFields value={rigGearOf({ rig: c.rig })} gear={bandGearOf(live)} onOpenGear={() => gearSheet()}
+          onChange={patch => setC(x => ({ ...x, rig: withRigGear({ rig: x.rig || {} }, patch).rig || {} }))} />
       </div>}
       {/* Off keeps the list as `pyramidDraft`, so a stray tap does not lose it before Save
           (save writes neither field unless the toggle is on). */}

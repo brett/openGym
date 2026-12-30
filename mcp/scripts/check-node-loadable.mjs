@@ -26,7 +26,7 @@ const MODULES = [
   'import-csv.js', 'log-workout.ts', 'finish-workout.ts', 'dumbbells.ts', 'backfill.js', 'workout-date.ts', 'sync-merge.ts',
   'routine-write.ts', 'routines.ts', 'routine-folders.js', 'routine-note.ts', 'training-max.ts', 'backoff.js', 'failure-selection.ts', 'heart-rate.js', 'media-refs.js', 'equipment.js', 'exercise-merge.js', 'warmup-ramp.js', 'weigh-ins.js', 'weigh-in-check.js',
   'activities.js', 'recovery.ts', 'recovery-view.js', 'profile-fatigue.ts', 'day-pick.ts', 'rotation.js', 'programmes.js',
-  'band-fingerprint.ts', 'set-records.js', 'setup-last.js'
+  'band-fingerprint.ts', 'band-setup.ts', 'band-gear.ts', 'set-records.js', 'setup-last.js'
 ]
 
 let failed = 0

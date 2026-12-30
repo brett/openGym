@@ -20,7 +20,9 @@ import { POLICIES_FOR, ROUTINE_POLICIES, policyFor, profileRule } from './progre
 import { normalizeRepRange } from './rep-range.js'
 import { tidyFolder, cleanFolder, foldersOf, FOLDER_MAX } from './routine-folders.js'
 import { cleanOwnRow, MAX_OWN_WARMUPS, OWN_PCT_MIN, OWN_PCT_MAX, OWN_REPS_MAX } from './warmup-ramp.js'
-import { bandsOf, usesBands, MAX_SET_BANDS } from './bands.js'
+import { bandsOf, usesBands, setBandsOf, MAX_SET_BANDS } from './bands.js'
+import { findGear, bandGearOf } from './band-gear.ts'
+import { withRigGear, withDoubled, cleanSlotRig, SP_WD_MAX } from './band-setup.ts'
 import { isTmPolicy } from './training-max.ts'
 import { isBackoff, backoffPctOf, BACKOFF_PCT_MIN, BACKOFF_PCT_MAX } from './backoff.js'
 import { failureFieldsOf } from './failure-selection.ts'
@@ -29,7 +31,7 @@ import { cleanRoutineNote, ROUTINE_NOTE_MAX } from './routine-note.ts'
 import { convertStep } from './units.js'
 import { cleanRepHold, REP_HOLD_MAX } from './rep-hold.ts'
 import type { LogProfile, CustomExercise } from './log-workout.ts'
-import type { Routine, RoutineSlot } from '../types/model.ts'
+import type { Routine, RoutineSlot, SetRow } from '../types/model.ts'
 
 /** A routine's exercise as the editor stores it, with what this file sets on it. */
 export interface PlanSlot extends RoutineSlot {
@@ -40,6 +42,8 @@ export interface PlanSlot extends RoutineSlot {
   bodyweight?: boolean
   inc?: number
   bands?: string[]
+  /** How each set starts beyond its bands (band setups PR 6, lib/band-setup.ts cleanSlotRig). */
+  rig?: RoutineSlot['rig']
   restSec?: number
   /** Hold each rep, seconds (lib/rep-hold.ts). */
   repHold?: number
@@ -96,6 +100,13 @@ export interface RoutineExerciseInput {
   policy?: string | null
   superset?: unknown
   bands?: unknown
+  /** The setup each set starts with beyond its bands (band setups PR 6). */
+  doubled?: unknown
+  bar?: unknown
+  platform?: unknown
+  rope?: unknown
+  spacers?: unknown
+  wedges?: unknown
   weight?: unknown
   rest_sec?: unknown
   hold_sec?: unknown
@@ -173,6 +184,15 @@ export function weekdaysOf(list: unknown): Weekdays {
     out.add(i)
   }
   return { days: [...out].sort() }
+}
+
+// A slot's starting rig (band setups PR 6), or none. A slot that had one keeps the key as {}
+// rather than losing it: a routine written through the MCP is not stamped, and the server puts back
+// a key the stored slot has and the sent one lacks (EMPTY_META below says why). Every reader
+// (lib/band-setup.ts cleanSlotRig) takes {} as no rig.
+function setSlotRig(slot: PlanSlot, rig: PlanSlot['rig'] | null): void {
+  if (rig) slot.rig = rig
+  else if (slot.rig) slot.rig = {}
 }
 
 // One described exercise as a slot. `base` is the slot it edits (its settings stay), else a fresh
@@ -301,6 +321,49 @@ function slotOf(S: RoutineProfile, ex: RoutineExerciseInput | null | undefined, 
     else if (ids.length) slot.bands = ids
     else if (!(Array.isArray(ex.bands) && ex.bands.length)) slot.bands = []
   }
+  // The setup each set starts with beyond its bands (band setups PR 6): doubled, and the bar,
+  // platform and rope by the profile's own names or ids, spacers and wedges. "" or 0 takes one
+  // away; a name the profile lacks is a problem, never a new entry (a token cannot write the gear).
+  const rigFields = ['doubled', 'bar', 'platform', 'rope', 'spacers', 'wedges'] as const
+  if (rigFields.some(f => ex?.[f] != null)) {
+    const gear = bandGearOf(S as { bandGear?: unknown })
+    const patch: Partial<Record<'bar' | 'plat' | 'rope', string | null>> & { sp?: number | null; wd?: number | null } = {}
+    let ok = true
+    const fail = (field: string, p: Omit<RoutineProblem, 'field'>) => { problems.push({ field: `${at}.${field}`, ...p }); ok = false }
+    if (mode !== 'reps') fail('bands', { problem: 'a band setup is for an exercise done in reps' })
+    else if (S?.bandEx?.[hit.id!] === false) fail('bands', { problem: 'bands are switched off for this exercise in the app' })
+    // A session seeds a slot's rig only where bands are in use (build-sets.ts bandSeed returns
+    // early otherwise), as the slot editor shows the gear only under its Bands switch: refuse
+    // rather than save a rig that starting the routine would drop.
+    // @ts-expect-error usesBands's JS default (cfg = null) infers the slot as null only
+    else if (!usesBands(S, hit.id, slot)) fail('bands', { problem: 'bands are not in use for this exercise: give `bands`, or switch them on for it in the app' })
+    for (const [f, kind, k, word] of [['bar', 'bars', 'bar', 'bar'], ['platform', 'platforms', 'plat', 'platform'], ['rope', 'ropes', 'rope', 'rope']] as const) {
+      const v = ex?.[f]
+      if (v == null) continue
+      if (v === '') { patch[k] = null; continue }
+      const g = typeof v === 'string' ? findGear(gear, kind, v) : null
+      if (g) { patch[k] = g.id; continue }
+      fail(f, gear[kind].length
+        ? { input: v, problem: `not one of the profile's ${word}s`, candidates: gear[kind].map(e => ({ id: e.id, name: e.name })) }
+        : { input: v, problem: `this profile has no ${word}s yet; add them in the app (Settings, Equipment, Bars, platforms and ropes) first` })
+    }
+    for (const [f, k] of [['spacers', 'sp'], ['wedges', 'wd']] as const) {
+      const v = ex?.[f]
+      if (v == null) continue
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > SP_WD_MAX) fail(f, { problem: `a whole number 0–${SP_WD_MAX}` })
+      else patch[k] = v
+    }
+    if (ex?.doubled != null && typeof ex.doubled !== 'boolean') fail('doubled', { problem: 'true or false' })
+    const bandsNow = setBandsOf({ bands: slot.bands })
+    if (ex?.doubled === true && !bandsNow.length) fail('doubled', { problem: 'doubled needs the bands it doubles' })
+    if (ok) {
+      let row: SetRow = withRigGear({ bands: bandsNow, rig: slot.rig || {} } as SetRow, patch)
+      if (ex?.doubled != null) row = withDoubled(row, ex.doubled === true)
+      setSlotRig(slot, cleanSlotRig(row.rig, bandsNow.length > 0))
+    }
+  }
+  // A slot whose bands went away keeps no doubling.
+  if (slot.rig) setSlotRig(slot, cleanSlotRig(slot.rig, setBandsOf({ bands: slot.bands }).length > 0))
   const rest = check('rest_sec', ex?.rest_sec, 0, ROUTINE_LIMITS.maxRestSec)
   if (rest != null) { if (rest > 0) slot.restSec = Math.round(rest); else delete slot.restSec }
   // Hold each rep (lib/rep-hold.ts), the exercise sheet's stepper: seconds, 0 takes it away.
@@ -628,7 +691,8 @@ function routinePolicy(v: string | null | undefined, problems: RoutineProblem[])
 /**
  * A new routine into `S` (mutated), and the exercises it made (`created`, create_custom). `input`:
  * { name, exercises: [{ exercise, create_custom?, body_part?, sets?, reps? | seconds?,
- * reps_min?, policy?, superset?, bands?, weight?, rest_sec?, minutes?, speed?, incline?, note?,
+ * reps_min?, policy?, superset?, bands?, doubled?, bar?, platform?, rope?, spacers?, wedges?,
+ * weight?, rest_sec?, minutes?, speed?, incline?, note?,
  * training_max?, training_max_increment?, accumulation_percent?, intensification_*?,
  * back_off_percent?, back_off_reps?, sets_to_failure? }], policy?, folder?, note?, weekdays?, unit?,
  * speed_unit? }. → { routine } or { problems } (S untouched).

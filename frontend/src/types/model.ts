@@ -130,6 +130,11 @@ export interface RoutineSlot {
   sec?: number
   m?: number
   note?: string
+  /** The bands each set starts with (lib/bands.js setBandsOf). */
+  bands?: string[]
+  /** How each set starts beyond its bands (band setups PR 6, lib/band-setup.ts cleanSlotRig):
+   *  doubled (only with bands) and the gear, by id. No counts. {} is none. */
+  rig?: { dbl?: true; bar?: string; plat?: string; rope?: string; sp?: number; wd?: number; [key: string]: unknown }
   [key: string]: unknown
 }
 

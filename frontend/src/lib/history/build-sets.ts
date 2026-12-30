@@ -3,7 +3,8 @@
 // the planned intensifiers and sets to failure stamped on top.
 import { barWeightFor } from '../bar.ts'
 import { setBandsOf, rangedBandsOf, usesBands, withSetBands, nextBandsUp } from '../bands.js'
-import { withDoubled, withSetupOf, hasSetup } from '../band-setup.ts'
+import { withDoubled, withSetupOf, hasSetup, cleanSlotRig } from '../band-setup.ts'
+import { bandGearOf, withGearDefaults } from '../band-gear.ts'
 import { nextSetupUp } from '../band-ladder.ts'
 import { hasIncline, inclineFrom, hasLevel, levelFrom } from '../incline.js'
 import { modeForSet, isWarmupRow, nextDropWeight, splitBurstReps, splitClusterReps, makeSideSet, isSideSet, syncSideAggregate } from '../workout-model.ts'
@@ -58,11 +59,17 @@ function bandSeed(S: State, cfg: PlanCfg | null | undefined, options: BuildOptio
   const anyBands = lastWork.some(x => setBandsOf(x).length)
   // A setup is bands or gear (band setups PR 6: a bar on its own seeds too); the climb needs bands.
   const anySetup = lastWork.some(hasSetup)
-  if (!anySetup && !plan.length) return null
+  // The plan's first setup (band setups PR 6): its bands with the slot's rig (doubling and gear),
+  // else with the profile's default gear. A slot that has a rig never takes defaults; {} is none.
+  const planRig = cleanSlotRig(cfg.rig, plan.length > 0)
+  const planSetup: SetRow | null = planRig
+    ? { ...(plan.length ? { bands: plan } : {}), rig: planRig }
+    : plan.length ? withGearDefaults({ bands: plan } as SetRow, bandGearOf(S as { bandGear?: unknown })) : null
+  if (!anySetup && !planSetup) return null
   const top = cfg.repsMax! > 0 ? cfg.repsMax : cfg.reps
   const climb = anyBands && cfg.prog !== 'off' && !(cfg.weight! > 0) && top! > 0 && lastWork.every(x => !isSideSet(x) && Number(x.r) >= top!)
   const from = cfg.repsMin! > 0 ? cfg.repsMin : cfg.reps
-  return { plan, lastWork, anyBands, anySetup, climb, from }
+  return { planSetup, lastWork, anyBands, anySetup, climb, from }
 }
 
 /**
@@ -91,7 +98,7 @@ function climbOf(S: State, prev: unknown): { ids: string[]; doubled: boolean } |
 export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRow[], options: BuildOptions = {}): SetRow[] {
   const seed = bandSeed(S, cfg, options)
   if (!seed) return rows
-  const { plan, lastWork, anySetup, climb, from } = seed
+  const { planSetup, lastWork, anySetup, climb, from } = seed
   let wi = 0
   return rows.map(r => {
     if (isWarmupRow(r)) return r
@@ -99,9 +106,9 @@ export function seedBands(S: State, cfg: PlanCfg | null | undefined, rows: SetRo
     wi++
     // Band setups PR 4: the row at this work-set index last time gives its whole setup (bands,
     // doubling, gear, any other rig key); one with no bands and no gear, or no history with a
-    // setup, the plan's bands.
-    const cur: unknown = anySetup && hasSetup(prev) ? prev : { bands: plan }
-    if (!hasSetup(cur)) return r
+    // setup, the plan's (its bands with the slot's rig, or the default gear: band setups PR 6).
+    const cur: unknown = anySetup && hasSetup(prev) ? prev : planSetup
+    if (!cur || !hasSetup(cur)) return r
     // Each band once (withSetupOf): a stored count above one is not copied, so an old 2× Yellow
     // seeds one Yellow, which the chip shows (decision of 2026-12-25).
     const seeded = withSetupOf(r, cur)

@@ -38,8 +38,9 @@ import { MEASUREMENT_FIELDS, MEASUREMENT_KEYS, builtinUnit, normalizeMeasurement
 import { cleanRepHold } from '../../frontend/src/lib/rep-hold.ts'
 import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
-import { bandsOf, rangedBandsOf, setBandRange, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
-import { setBandCounts, isDoubled, bandKitOf } from '../../frontend/src/lib/band-setup.ts'
+import { bandsOf, setBandsOf, rangedBandsOf, setBandRange, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
+import { setBandCounts, isDoubled, bandKitOf, rigGearOf, cleanSlotRig } from '../../frontend/src/lib/band-setup.ts'
+import { bandGearOf } from '../../frontend/src/lib/band-gear.ts'
 import { hasSetup, recordedForce, setupKey, setupLabel } from '../../frontend/src/lib/band-fingerprint.ts'
 import { savedEntryMarks } from '../../frontend/src/lib/set-records.js'
 import { lastAtSetup } from '../../frontend/src/lib/setup-last.js'
@@ -106,6 +107,22 @@ function rangeView(range, unit) {
   const u = unit === 'lb' ? 'lb' : 'kg'
   const v = kg => Math.round((u === 'lb' ? kg / KG_PER_LB : kg) * 100) / 100
   return { low: v(range[0]), high: v(range[1]), unit: u }
+}
+
+/** A setup's gear by name (band setups PR 6): a deleted entry reads "bar", "platform" or "rope". */
+export function gearView(s, gear) {
+  const g = rigGearOf(s)
+  const name = (kind, id, word) => (id ? gear[kind].find(e => e.id === id)?.name || word : null)
+  return { bar: name('bars', g.bar, 'bar'), platform: name('platforms', g.plat, 'platform'), rope: name('ropes', g.rope, 'rope'), spacers: g.sp, wedges: g.wd }
+}
+
+/** A plan slot's starting setup for get_routine: null when it has no bands and no rig ({} is none). */
+function startSetupOf(cfg, S) {
+  const ids = setBandsOf({ bands: cfg.bands })
+  const rig = cleanSlotRig(cfg.rig, ids.length > 0)
+  if (!ids.length && !rig) return null
+  const names = new Map(bandsOf(S).map(b => [b.id, b.name]))
+  return { bands: ids.map(id => names.get(id) || 'band'), doubled: rig?.dbl === true, ...gearView({ rig }, bandGearOf(S)) }
 }
 
 /**
@@ -404,6 +421,8 @@ export const getRoutine = {
           policy_override: cfg.prog || null,
           ...ruleFieldsOf(cfg, policyFor(cfg, r, mode, profileRule(S)), mode, S.unit === 'lb' ? 'lb' : 'kg'),
           superset_group: cfg.sg || null,
+          // The bands and the rest of the setup each set starts with (band setups PR 6).
+          ...(startSetupOf(cfg, S) ? { start_setup: startSetupOf(cfg, S) } : {}),
           summary: exLine(cfg, S.unit || 'kg')
         }
       })

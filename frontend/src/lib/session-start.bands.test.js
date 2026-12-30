@@ -85,3 +85,40 @@ describe('a bar-only setup seeds (band setups PR 6)', () => {
     expect(rows.map(s => [s.bands, s.rig])).toEqual([[undefined, { bar: 'cb', plat: 'cp' }], [['r'], { bar: 'cb' }]])
   })
 })
+
+describe('a plan slot\'s rig seeds a session (band setups PR 6)', () => {
+  it('the slot\'s doubling and gear go on each row with the plan\'s bands', () => {
+    const cfg = { id: BAND_EX, mode: 'reps', sets: 2, reps: 8, weight: 0, bands: ['r'], rig: { dbl: true, bar: 'cb' } }
+    const { S, routine } = stateWith(cfg, [])
+    S.workouts = []
+    expect(work(buildPlannedEntry(S, cfg, routine)).map(s => [s.bands, s.rig])).toEqual([[['r'], { dbl: true, bar: 'cb' }], [['r'], { dbl: true, bar: 'cb' }]])
+  })
+  it('a slot without a rig takes the default gear; last session wins over both', () => {
+    const cfg = { id: BAND_EX, mode: 'reps', sets: 1, reps: 8, weight: 0, bands: ['r'] }
+    const { S, routine } = stateWith(cfg, [])
+    S.workouts = []
+    S.bandGear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], dflt: { bar: 'cb' } }
+    expect(work(buildPlannedEntry(S, cfg, routine))[0].rig).toEqual({ bar: 'cb' })
+    const again = stateWith(cfg, [{ w: 0, r: 5, done: true, bands: ['y'] }])
+    again.S.bandGear = S.bandGear
+    expect(work(buildPlannedEntry(again.S, cfg, again.routine))[0].rig).toBeUndefined()
+    // A slot with a rig never takes the defaults; an emptied one ({}) is no rig and does.
+    const ridged = { ...cfg, rig: { sp: 2 } }
+    const third = stateWith(ridged, [])
+    third.S.workouts = []
+    third.S.bandGear = S.bandGear
+    expect(work(buildPlannedEntry(third.S, ridged, third.routine))[0].rig).toEqual({ sp: 2 })
+    const emptied = { ...cfg, rig: {} }
+    const fourth = stateWith(emptied, [])
+    fourth.S.workouts = []
+    fourth.S.bandGear = S.bandGear
+    expect(work(buildPlannedEntry(fourth.S, emptied, fourth.routine))[0].rig).toEqual({ bar: 'cb' })
+  })
+  it('a gear-only slot seeds its gear with no bands', () => {
+    const cfg = { id: BAND_EX, mode: 'reps', sets: 1, reps: 8, weight: 0, rig: { bar: 'cb', dbl: true } }
+    const { S, routine } = stateWith(cfg, [])
+    S.workouts = []
+    const row = work(buildPlannedEntry(S, cfg, routine))[0]
+    expect([row.bands, row.rig]).toEqual([undefined, { bar: 'cb' }])
+  })
+})

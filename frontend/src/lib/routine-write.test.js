@@ -245,6 +245,52 @@ describe('bands on a slot (#1371)', () => {
     r = updateRoutine(S, 'r1', { exercises: [{ exercise: '0025' }, { exercise: '0025' }, { exercise: '0784', bands: [] }] })
     expect(r.routine.ex[2].bands).toEqual([])
   })
+  const geared = () => ({ ...banded(), bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [{ id: 'cp', name: 'CyberPlate (Main)' }], ropes: [], dflt: {} } })
+  test('doubling and gear on a slot, by name or id (band setups PR 6)', () => {
+    const r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', bands: ['red'], doubled: true, bar: 'cyberbar', platform: 'cp', spacers: 2 }] })
+    expect(r.problems).toBeUndefined()
+    expect(r.routine.ex[0].rig).toEqual({ dbl: true, bar: 'cb', plat: 'cp', sp: 2 })
+  })
+  test('unknown gear, gear the profile has none of, doubled without bands, spacers out of range', () => {
+    let r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', bands: ['red'], bar: 'Broom' }] })
+    expect(r.problems[0]).toMatchObject({ field: 'exercises[0].bar', input: 'Broom', problem: 'not one of the profile\'s bars' })
+    expect(r.problems[0].candidates.map(c => c.name)).toEqual(['CyberBar'])
+    r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', bands: ['red'], rope: 'Black' }] })
+    expect(r.problems[0].problem).toMatch(/no ropes yet/)
+    r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', doubled: true }] })
+    expect(r.problems[0]).toMatchObject({ field: 'exercises[0].doubled', problem: 'doubled needs the bands it doubles' })
+    r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', bands: ['red'], spacers: 21 }] })
+    expect(r.problems[0].field).toBe('exercises[0].spacers')
+    r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0025', reps: 10, bar: 'CyberBar' }] })
+    expect(r.problems[0]).toMatchObject({ field: 'exercises[0].bands', problem: expect.stringMatching(/not in use/) })
+    // A gear-only slot of a band exercise is fine: a bar on its own is a setup.
+    r = createRoutine(geared(), { name: 'Home', exercises: [{ exercise: '0784', bar: 'CyberBar' }] })
+    expect(r.problems).toBeUndefined()
+    expect(r.routine.ex[0].rig).toEqual({ bar: 'cb' })
+  })
+  test('update keeps the rig unless told; "" and 0 take a key away', () => {
+    const S = geared()
+    S.routines[0].ex.push({ id: '0784', sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['b-red'], rig: { dbl: true, bar: 'cb', sp: 2 } })
+    const keep = [{ exercise: '0025' }, { exercise: '0025' }]
+    let r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', reps: 10 }] })
+    expect(r.routine.ex[2].rig).toEqual({ dbl: true, bar: 'cb', sp: 2 })
+    r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bar: '', spacers: 0 }] })
+    expect(r.routine.ex[2].rig).toEqual({ dbl: true })
+    // Emptied, the rig is written as {} rather than taken away: an MCP write is not stamped, and
+    // the server puts back a key the stored slot has and the sent one lacks (api/sync-stamps.js
+    // keepKeys), as EMPTY_META does for a group's meta. Every reader takes {} as no rig.
+    r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bar: '', spacers: 0, doubled: false }] })
+    expect(r.routine.ex[2].rig).toEqual({})
+  })
+  test('doubling goes when the bands go; a slot that never had a rig gets none', () => {
+    const S = geared()
+    S.routines[0].ex.push({ id: '0784', sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['b-red'], rig: { dbl: true, bar: 'cb' } })
+    const keep = [{ exercise: '0025' }, { exercise: '0025' }]
+    let r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bands: [] }] })
+    expect(r.routine.ex[2].rig).toEqual({ bar: 'cb' })
+    r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', reps: 10 }] })
+    expect('rig' in r.routine.ex[0]).toBe(false)
+  })
 })
 
 describe('per side, bodyweight and the weight step (#1614)', () => {

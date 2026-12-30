@@ -262,3 +262,64 @@ describe('training max, back-off, sets to failure and the routine note (#823-#82
     expect(s.doc.routines[0].note).toBe('')
   })
 })
+
+describe('a slot\'s doubling and gear (band setups PR 6)', () => {
+  beforeEach(() => _resetWriteWindow())
+  const doc = () => ({
+    unit: 'kg', workouts: [], routines: [],
+    bands: [{ id: 'b-red', name: 'Red', color: '#eb5757', kg: 10 }],
+    bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [], ropes: [], dflt: {} },
+  })
+  function stubFetch(state) {
+    const s = { doc: structuredClone(state), rev: 1, puts: [] }
+    const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
+    const fetchImpl = async (url, opts = {}) => {
+      const path = new URL(url).pathname
+      // The id _seedStateForTests gives, so a write after a seeded read is the same profile.
+      if (path === '/api/me') return json(200, { user: { id: 'test-uid', name: 'Test' } })
+      if (path === '/api/data' && (!opts.method || opts.method === 'GET')) return json(200, { state: s.doc, rev: s.rev })
+      if (path === '/api/data' && opts.method === 'PUT') {
+        const body = JSON.parse(opts.body)
+        s.puts.push(body)
+        s.doc = body.state
+        s.rev++
+        return json(200, { ok: true, rev: s.rev })
+      }
+      return json(404, { error: 'not found' })
+    }
+    return { s, env: { OPENGYM_URL: 'http://127.0.0.1:3000', OPENGYM_TOKEN: 'tok.secret' }, fetchImpl }
+  }
+
+  test('create_routine saves the rig, get_routine reads it back as start_setup', async () => {
+    const { ignoredFields } = await import('../src/ignored-fields.js')
+    const { _seedStateForTests } = await import('../src/state.js')
+    const { getRoutine } = await import('../src/tools.js')
+    const params = { name: 'Home', exercises: [{ exercise: '0784', bands: ['Red'], doubled: true, bar: 'CyberBar', platform: '', rope: '', spacers: 0, wedges: 0 }] }
+    expect(ignoredFields(createRoutineTool.schema, params)).toEqual([])
+    const { s, env, fetchImpl } = stubFetch(doc())
+    const res = await createRoutineTool.handler(params, { env, fetchImpl })
+    expect(res.saved).toBe(true)
+    const saved = s.puts[0].state
+    expect(saved.routines[0].ex[0].rig).toEqual({ dbl: true, bar: 'cb' })
+    _seedStateForTests(saved)
+    const r = getRoutine.handler({ routine_id: saved.routines[0].id })
+    expect(r.exercises[0].start_setup).toEqual({ bands: ['Red'], doubled: true, bar: 'CyberBar', platform: null, rope: null, spacers: 0, wedges: 0 })
+  })
+
+  test('unknown gear is refused with candidates and nothing is saved; a deleted bar reads "bar"', async () => {
+    const { s, env, fetchImpl } = stubFetch(doc())
+    const res = await createRoutineTool.handler({ name: 'Home', exercises: [{ exercise: '0784', bands: ['Red'], bar: 'Broom' }] }, { env, fetchImpl })
+    expect(res.saved).toBe(false)
+    expect(res.problems[0]).toMatchObject({ field: 'exercises[0].bar', input: 'Broom', candidates: [{ id: 'cb', name: 'CyberBar' }] })
+    expect(s.puts).toHaveLength(0)
+    const { _seedStateForTests } = await import('../src/state.js')
+    const { getRoutine } = await import('../src/tools.js')
+    _seedStateForTests({ ...doc(), bandGear: undefined, routines: [{ id: 'r1', name: 'Home', ex: [
+      { id: '0784', mode: 'reps', sets: 3, reps: 12, rig: { bar: 'gone', sp: 2 } },
+      { id: '0784', mode: 'reps', sets: 3, reps: 12, rig: {} },
+    ] }] })
+    const r = getRoutine.handler({ routine_id: 'r1' })
+    expect(r.exercises[0].start_setup).toEqual({ bands: [], doubled: false, bar: 'bar', platform: null, rope: null, spacers: 2, wedges: 0 })
+    expect(r.exercises[1].start_setup).toBeUndefined()
+  })
+})
