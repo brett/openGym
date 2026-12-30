@@ -78,6 +78,43 @@ describe('last time per setup', () => {
     expect(last).toEqual({ exact: false, value: { L: { r: 8, lp: 0, exact: false }, R: null }, label: 'Yellow' })
     expect(lastAtSetupText(last)).toBe('L 8 / R – · Yellow')
   })
+  it('the fallback session counts a set with one side done: its reps, not an older session\'s', () => {
+    // Latest session: L 12 done, R not; the row is not done. An older one: L 8 / R 8, both done.
+    const half = { w: 0, r: 12, done: false, bands: ['y'], sides: { L: { w: 0, r: 12, done: true }, R: { w: 0, r: 0 } } }
+    const both = { w: 0, r: 16, done: true, bands: ['y'], sides: { L: { w: 0, r: 8, done: true }, R: { w: 0, r: 8, done: true } } }
+    const older = wo('a', '2026-10-01', [en([both])])
+    const latest = wo('b', '2026-10-03', [en([half])])
+    const open = { w: 0, r: 0, bands: ['r'], sides: { L: { w: 0, r: 0 }, R: { w: 0, r: 0 } } }
+    for (const h of [H([older, latest]), H([latest])]) {
+      const last = lastAtSetup(h, en([open]), 0)
+      expect(last).toEqual({ exact: false, value: { L: { r: 12, lp: 0, exact: false }, R: null }, label: 'Yellow' })
+      expect(lastAtSetupText(last)).toBe('L 12 / R – · Yellow')
+      // A whole-row set falls back to the same row, its undone side shown as a dash.
+      const whole = lastAtSetup(h, cur([set(0, ['r'])]), 0)
+      expect(whole).toMatchObject({ exact: false, set: half, label: 'Yellow' })
+      expect(lastAtSetupText(whole)).toBe('L 12 / R – · Yellow')
+    }
+  })
+  it('the fallback session still skips one with no side done, and excluded ones', () => {
+    const none = { w: 0, r: 0, done: false, bands: ['y'], sides: { L: { w: 0, r: 5 }, R: { w: 0, r: 5 } } }
+    const half = r => ({ w: 0, r, done: false, bands: ['y'], sides: { L: { w: 0, r, done: true }, R: { w: 0, r: 0 } } })
+    const h = H([
+      wo('a', '2026-10-01', [en([half(7)])]),
+      wo('b', '2026-10-02', [en([half(20)])], { excludeFromProgression: true }),
+      wo('c', '2026-10-03', [en([none])]),
+    ])
+    expect(lastAtSetupText(lastAtSetup(h, cur([set(0, ['r'])]), 0))).toBe('L 7 / R – · Yellow')
+  })
+  it('the fallback session is the routine\'s own first, a half-done one included', () => {
+    const half = r => ({ w: 0, r, done: false, bands: ['y'], sides: { L: { w: 0, r, done: true }, R: { w: 0, r: 0 } } })
+    const h = H([
+      wo('a', '2026-10-01', [en([half(9)], { rid: 'A' })]),
+      wo('b', '2026-10-02', [en([set(15, ['y'])], { rid: 'B' })]),
+    ])
+    const now = { ...cur([set(0, ['r'])]), rid: 'A' }
+    expect(lastAtSetupText(lastAtSetup(h, now, 0))).toBe('L 9 / R – · Yellow')
+    expect(lastAtSetupText(lastAtSetup({ ...h, lastFrom: 'any' }, now, 0))).toBe('15 · Yellow')
+  })
   it('a changed setup reads its own line at once', () => {
     const h = H([wo('a', '2026-10-01', [en([set(10, ['r']), set(7, ['y'])])])])
     expect(lastAtSetup(h, cur([set(0, ['y'])]), 0)).toMatchObject({ exact: false })

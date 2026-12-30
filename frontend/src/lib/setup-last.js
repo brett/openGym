@@ -4,8 +4,8 @@
 // with its own setup, labelled with the bands and gear of `H` (the stored state, band setups PR 6).
 // Muted under the set's setup chip; the chips that fill from it are PR 7.
 import { gymSplitView } from './gym-split.js'
-import { entryExcluded, lastEntryFor } from './history.ts'
-import { isWarmupRow, isSideSet, partialsOf } from './workout-model.ts'
+import { entryExcluded, entryRoutineId, lastAcrossRoutines } from './history.ts'
+import { isWarmupRow, isSideSet, partialsOf, hasCompletedWork } from './workout-model.ts'
 import { setupKey, setupLabel } from './band-fingerprint.ts'
 import { rangedBandsOf } from './bands.js'
 import { bandGearOf } from './band-gear.ts'
@@ -47,27 +47,39 @@ export function setupLastIndex(H, exId) {
 }
 
 /**
- * Last session's work row number `n` of the exercise (lastEntryFor: routine first, excluded sessions
- * skipped), counted as the list counts it: every work row, done or not. lastEntryFor hands back the
- * done sets only, so its `sets[n - 1]` would shift after a row left undone; its sets are the stored
- * rows themselves, so the entry they came from is found by identity and numbered whole.
+ * The entry of the exercise's last session for "last time": lastEntryFor's choice (this gym's
+ * sessions, the routine's own first unless last time means any workout, the first entry for the
+ * routine in a workout, excluded sessions skipped), except that a session counts once any work
+ * set has work in it, a per-side set with one side done included (hasCompletedWork). lastEntryFor
+ * wants a fully done row, so a unilateral set saved with one side done would vanish from the line
+ * and an older session would answer for it; its other callers keep that rule.
+ */
+function lastSessionEntry(H, exId, rid) {
+  const ws = gymSplitView(H, exId)?.workouts || []
+  const pick = slot => {
+    for (let k = ws.length - 1; k >= 0; k--) {
+      const w = ws[k]
+      const en = (w?.entries || []).find(e => e && e.id === exId && (!slot || entryRoutineId(w, e) === slot))
+      if (!en || entryExcluded(w, en)) continue
+      if ((en.sets || []).some(x => x && !isWarmupRow(x) && hasCompletedWork(x))) return en
+    }
+    return null
+  }
+  return (rid && !lastAcrossRoutines(H) && pick(rid)) || pick(null)
+}
+
+/**
+ * Last session's work row number `n` of the exercise (lastSessionEntry), counted as the list
+ * counts it: every work row, done or not.
  */
 function lastSessionRow(H, exId, rid, n) {
-  const first = lastEntryFor(H, exId, rid)?.sets?.[0]
-  if (!first) return null
-  const ws = gymSplitView(H, exId)?.workouts || []
-  for (let k = ws.length - 1; k >= 0; k--) {
-    for (const en of ws[k]?.entries || []) {
-      if (en?.id === exId && Array.isArray(en.sets) && en.sets.includes(first)) {
-        return en.sets.filter(x => x && !isWarmupRow(x))[n - 1] || null
-      }
-    }
-  }
-  return null
+  const en = lastSessionEntry(H, exId, rid)
+  return en ? en.sets.filter(x => x && !isWarmupRow(x))[n - 1] || null : null
 }
 const sideDone = (row, side) => row.sides?.[side]?.done === true
-// Whether a fallback row says anything: done, or (per side) a side done.
-const rowDone = row => !!row && (row.done === true || (isSideSet(row) && (sideDone(row, 'L') || sideDone(row, 'R'))))
+// Whether a fallback row says anything: done, or (per side) a side done, as the exact index and
+// the session choice read it.
+const rowDone = row => !!row && hasCompletedWork(row)
 
 /** Last time for row `i` of `entry`: exact at its setup, else last session's set at that number. */
 export function lastAtSetup(H, entry, i) {

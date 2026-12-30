@@ -386,6 +386,25 @@ describe('band setups PR 5 through MCP', () => {
     expect(work[1].last_setup).toBe('Green')
   })
 
+  test('preview_session falls back to a per-side set with only one side done', () => {
+    const S = S0()
+    const wd = new Date(TODAY + 'T12:00:00').getDay()
+    S.routines = [{ id: 'rb', name: 'Bands', prog: 'off', ex: [{ id: BAND_ROW, sets: 1, reps: 10, bands: ['r'] }] }]
+    S.week = { [wd]: 'rb' }
+    // The latest session: one per-side set at Yellow, L 12 done, R not, so the row is not done. An
+    // older one did L 8 / R 8 there.
+    S.workouts = [{ id: 'w2', d: '2026-12-18', start: 0, end: 1, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [
+      { w: 0, r: 16, done: true, bands: ['y'], sides: { L: { w: 0, r: 8, done: true }, R: { w: 0, r: 8, done: true } } },
+    ] }] }, { id: 'w3', d: '2026-12-20', start: 1, end: 2, name: 'Bands', entries: [{ id: BAND_ROW, target: { mode: 'reps' }, sets: [
+      { w: 0, r: 12, done: false, bands: ['y'], sides: { L: { w: 0, r: 12, done: true }, R: { w: 0, r: 0 } } },
+    ] }] }]
+    _seedStateForTests(S)
+    const work = byName.preview_session({}).exercises[0].opening_sets.filter(s => s.phase === 'work')
+    expect(work[0].setup.bands).toEqual([{ name: 'Red', count: 1 }])
+    expect(work[0].last).toEqual({ left: { reps: 12, partials: 0 }, right: null })
+    expect(work[0].last_setup).toBe('Yellow')
+  })
+
   test('a fallback to a per-side row keeps both sides', () => {
     const last = { exact: false, label: 'Red', set: { sides: { L: { r: 8, lp: 2, done: true }, R: { r: 7, lp: 1, done: true } } } }
     expect(lastView(last)).toEqual({ last: { left: { reps: 8, partials: 2 }, right: { reps: 7, partials: 1 } }, last_setup: 'Red' })
