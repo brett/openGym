@@ -16,18 +16,26 @@
 //
 // Warm-ups never count. A per-side row counts each side as its own set. Only rep work with a
 // load or with reps has records here; holds and cardio have their own lines elsewhere.
+//
+// A set with a setup (bands or gear, lib/band-fingerprint.ts) is held against its own setup
+// instead (band setups PR 5): reps at the same setup key, a quiet fifth mark `setup` for the first
+// set at a key the exercise has not had (never a trophy: entryRecords drops it), weight across
+// setups with known loads and the same assistance, volume on resisted exercises, never e1rm.
 import { isWarmupRow, isSideSet } from './workout-model.ts'
 import { metricRowsForEntry, workoutAt, bestWeightFor } from './history.ts'
 import { isAssisted, beatsWeight } from './exercises.ts'
 import { estimate1RM, oneRmRepsOf, best1RM, weightedEstimate, FORMULAS, DEFAULT_FORMULA, REP_CAP } from './onerm.ts'
-import { historyAs } from './dumbbells.ts'
-import { t, tn } from './i18n.js'
+import { entryAs, entryDbLoad } from './dumbbells.ts'
+import { setupKey, setupLoad } from './band-fingerprint.ts'
+import { effectiveAssist, knownBands } from './bands.js'
+import { t, tn } from './i18n-core.ts'
 
 export const RECORD_KINDS = ['weight', 'reps', 'e1rm', 'volume']
+/** The kinds the marks code can say: the four records and the quiet `setup` (never a trophy). */
+export const MARK_KINDS = ['weight', 'reps', 'e1rm', 'volume', 'setup']
 
 const EPS = 1e-9
 const num = v => Number(v) || 0
-const sidesOf = s => (isSideSet(s) ? [s.sides.L, s.sides.R] : [s])
 
 /** Whether the trophies are on (Settings → Workout → Record trophies). On unless switched off. */
 export const liveRecordsOn = S => S?.liveRecords !== false
@@ -41,55 +49,88 @@ export const recordHintsOn = S => S?.recordHints !== false
 // not 21 in one go (QA 1.4.7); its volume still counts all 21.
 const recordReps = (set, r) => Math.round(oneRmRepsOf(set, r))
 
-// Every done work set (side) of one entry, as { w, r, rr, rir }: `r` every rep (volume), `rr` the
-// reps the reps record reads (recordReps).
-function doneSets(entry) {
+// Every done work side of one entry: { row, side, s } with side null for a whole row. `row` is the
+// STORED row, so a setup key is always the one the set was logged with (last time indexes the same
+// one); `s` is the side read in the meaning `as` (lib/dumbbells.ts entryAs), so loads compare across
+// an exercise logged "each" one day and "total" another.
+function doneSides(entry, as = 'as') {
+  const seen = as && as !== 'as' ? entryAs(entry, as) : entry
+  const at = new Map((entry?.sets || []).map((r, i) => [r, i]))
   const out = []
   for (const row of metricRowsForEntry(entry, 'reps')) {
-    for (const s of sidesOf(row)) {
+    const read = seen === entry ? row : seen.sets[at.get(row)]
+    for (const side of isSideSet(row) ? ['L', 'R'] : [null]) {
+      const s = side ? read?.sides?.[side] : read
       if (s?.done !== true || !(num(s.r) > 0)) continue
-      const r = Math.round(num(s.r))
-      out.push({ w: num(s.w), r, rr: recordReps(s, r), rir: s.rir ?? null })
+      out.push({ row, side, s })
     }
   }
   return out
 }
+// A done side as { w, r, rr, rir }: `r` every rep (volume), `rr` the reps the reps record reads
+// (recordReps).
+const pointOf = s => { const r = Math.round(num(s.r)); return { w: num(s.w), r, rr: recordReps(s, r), rir: s.rir ?? null } }
+// A fingerprinted side as the setup records read it: its key (from the stored row), the entry's
+// assistance, the band load in the baseline's unit (null when unknown) and its reps.
+function bandPoint({ row, side, s }, entry, unit, list) {
+  const p = pointOf(s)
+  return { key: setupKey(row, entry, { side }), assist: effectiveAssist(entry), w: p.w, band: setupLoad(row, entry, unit, list), r: p.r, rr: p.rr }
+}
+// Every done work side without a setup (the plain rep-record table stays plain).
+const doneSets = (entry, as = 'as') =>
+  doneSides(entry, as).filter(x => !setupKey(x.row, entry, { side: x.side })).map(x => pointOf(x.s))
 
 // Baselines are read on every render of every exercise card while a session runs, so one scan per
-// history array, exercise, dumbbell meaning and formula is kept until the history changes.
+// history array, exercise, dumbbell meaning, formula and unit is kept until the history changes
+// (or the band list does: a hit counts only for the same list).
 const cache = new WeakMap()
+const unitOf = H => (H?.unit === 'lb' ? 'lb' : 'kg')
 
 /**
- * What the history `H` holds for `exId`: `{ any, weight, e1rm, volume, points }`. `points` is
- * every done work set as `{ w, r }`; `weight` and `e1rm` come from the same readers as the finish
- * summary (bestWeightFor, best1RM), so a live trophy and the summary agree.
+ * What the history `H` holds for `exId`: `{ any, weight, e1rm, volume, points, setups, bandPts }`.
+ * `points` is every done work set without a setup as `{ w, r, rr }`, and `volume` the biggest of
+ * them; `setups` the best record reps per setup key and `bandPts` every set with a setup as
+ * `{ key, assist, w, band, r, rr }` (`band` in `unit`, null when unknown). `weight` and `e1rm`
+ * come from the same readers as the finish summary (bestWeightFor, best1RM), so a live trophy and
+ * the summary agree. `H` is the STORED state: keys come from the stored rows, loads are read as `as`.
  */
-export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA } = {}) {
+export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, bands = knownBands(), unit = unitOf(H) } = {}) {
   const ws = H?.workouts
-  if (!Array.isArray(ws) || exId == null) return emptyBaseline(exId)
+  if (!Array.isArray(ws) || exId == null) return emptyBaseline(exId, unit, bands)
   let byKey = cache.get(ws)
   if (!byKey) { byKey = new Map(); cache.set(ws, byKey) }
-  const key = exId + '|' + as + '|' + formula
-  if (byKey.has(key)) return byKey.get(key)
-  const view = historyAs(H, exId, as)
-  const points = []
-  for (const w of view.workouts || []) {
-    for (const en of w.entries || []) if (en?.id === exId) points.push(...doneSets(en))
+  const key = exId + '|' + as + '|' + formula + '|' + unit
+  const hit = byKey.get(key)
+  if (hit && hit.list === bands) return hit
+  const points = [], bandPts = [], setups = new Map()
+  for (const w of ws) {
+    for (const en of w?.entries || []) {
+      if (en?.id !== exId) continue
+      for (const x of doneSides(en, as)) {
+        if (setupKey(x.row, en, { side: x.side })) {
+          const pt = bandPoint(x, en, unit, bands)
+          bandPts.push(pt)
+          setups.set(pt.key, Math.max(setups.get(pt.key) ?? 0, pt.rr))
+        } else points.push(pointOf(x.s))
+      }
+    }
   }
   const assisted = isAssisted(exId)
   const base = {
-    exId, assisted,
-    any: points.length > 0,
+    exId, assisted, unit, list: bands,
+    any: points.length > 0 || bandPts.length > 0,
     weight: bestWeightFor(H, exId, as),
     e1rm: assisted ? 0 : (best1RM(H, exId, formula, as)?.est || 0),
     volume: assisted ? 0 : Math.max(0, ...points.map(p => p.w * p.r)),
-    points,
+    points, setups, bandPts,
   }
   byKey.set(key, base)
   return base
 }
 
-const emptyBaseline = exId => ({ exId, assisted: isAssisted(exId), any: false, weight: 0, e1rm: 0, volume: 0, points: [] })
+const emptyBaseline = (exId, unit = 'kg', list = knownBands()) => ({
+  exId, assisted: isAssisted(exId), unit, list, any: false, weight: 0, e1rm: 0, volume: 0, points: [], setups: new Map(), bandPts: [],
+})
 
 // At this load or a harder one: heavier, or on an assistance machine less help.
 const atOrHarder = (assisted, pw, w) => (assisted ? pw <= w + EPS : pw >= w - EPS)
@@ -144,39 +185,143 @@ function fold(base, set, formula) {
   }
 }
 
-/**
- * The record kinds of every set of `entry`, by row index: an array as long as `entry.sets`, each
- * an array of kinds (empty for none). A per-side row lists the kinds either side set. Rows are
- * taken in their order, each held against the history and the done rows above it.
- */
-export function entryRecords(entry, base, formula = DEFAULT_FORMULA) {
-  const rows = entry?.sets || []
-  const out = rows.map(() => [])
-  if (!base?.any) return out
-  let running = base
-  rows.forEach((row, i) => {
-    if (!row || isWarmupRow(row)) return
-    const kinds = new Set()
-    for (const side of sidesOf(row)) {
-      if (side?.done !== true || !(num(side.r) > 0)) continue
-      // Records are rep work; a hold or a cardio row carries no reps and drops out above.
-      if (row.sec != null && row.r == null) continue
-      for (const k of recordKindsOf(side, running, formula)) kinds.add(k)
-      running = fold(running, side, formula)
+// The marks of one fingerprinted side against `base`: reps at its own key, or setup when the
+// exercise has history but nothing at this key; weight and volume across setups with known loads
+// and the same assistance; never e1rm.
+function setupKindsOf(pt, base) {
+  const kinds = new Set()
+  if (base.setups.has(pt.key)) { if (pt.rr > base.setups.get(pt.key)) kinds.add('reps') } else kinds.add('setup')
+  if (pt.band != null) {
+    const peers = base.bandPts.filter(p => p.assist === pt.assist && p.band != null)
+    if (peers.length && pt.assist) {
+      // Bands help: a record when no earlier set was as hard (as much weight or more, on as
+      // little band or less).
+      if (!peers.some(p => p.w >= pt.w - EPS && p.band <= pt.band + EPS)) kinds.add('weight')
+    } else if (peers.length) {
+      const load = pt.band + pt.w
+      if (load > Math.max(...peers.map(p => p.band + p.w)) + EPS) kinds.add('weight')
+      if (load * pt.r > Math.max(0, ...peers.map(p => (p.band + p.w) * p.r)) + EPS) kinds.add('volume')
     }
-    out[i] = RECORD_KINDS.filter(k => kinds.has(k))
-  })
-  return out
+  }
+  return MARK_KINDS.filter(k => kinds.has(k))
+}
+
+// A band side folded in: its setup's best reps and its load, and (Decision 3) its added weight and
+// estimate on the plain weight and e1rm baselines, as bestWeightFor and best1RM count band sets'
+// history. Its reps and volume stay out of the plain points.
+function foldBand(base, pt, s, formula) {
+  const setups = new Map(base.setups)
+  setups.set(pt.key, Math.max(setups.get(pt.key) ?? 0, pt.rr))
+  const plain = fold({ ...base, points: [] }, s, formula)
+  return { ...base, weight: plain.weight, e1rm: plain.e1rm, setups, bandPts: [...base.bandPts, pt] }
 }
 
 /**
- * The same marks on a saved workout `w` (History, the day's workout): its entry held against the
- * workouts before it, never a later one, so an old record keeps its trophy after it was beaten.
+ * The marks of every row of `entry` against `base`, and the baseline with the entry folded in:
+ * `{ marks, running }`. Marks only when `judged` (the history before the session holds the
+ * exercise); every done side is folded either way, so the next entry or session is held against
+ * this one. `as` is the meaning the baseline reads loads in: keys always come from the stored rows.
  */
-export function savedEntryRecords(S, w, entry, { as = 'as', formula = DEFAULT_FORMULA } = {}) {
+export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!base?.any, { as = 'as' } = {}) {
+  const rows = entry?.sets || []
+  const marks = rows.map(() => [])
+  if (!base) return { marks, running: base }
+  const seen = as && as !== 'as' ? entryAs(entry, as) : entry
+  const unit = base.unit || 'kg'
+  const list = base.list || knownBands()
+  let running = base
+  let folded = false
+  rows.forEach((row, i) => {
+    if (!row || isWarmupRow(row)) return
+    const read = seen === entry ? row : seen.sets[i]
+    const kinds = new Set()
+    for (const side of isSideSet(row) ? ['L', 'R'] : [null]) {
+      const s = side ? read?.sides?.[side] : read
+      if (s?.done !== true || !(num(s.r) > 0)) continue
+      // Records are rep work; a hold or a cardio row carries no reps and drops out here.
+      if (row.sec != null && row.r == null) continue
+      if (setupKey(row, entry, { side })) {
+        const pt = bandPoint({ row, side, s }, entry, unit, list)
+        if (judged) for (const k of setupKindsOf(pt, running)) kinds.add(k)
+        running = foldBand(running, pt, s, formula)
+      } else {
+        if (judged) for (const k of recordKindsOf(s, running, formula)) kinds.add(k)
+        running = fold(running, s, formula)
+      }
+      folded = true
+    }
+    marks[i] = MARK_KINDS.filter(k => kinds.has(k))
+  })
+  if (folded && !running.any) running = { ...running, any: true }
+  return { marks, running }
+}
+
+/** The marks of every set of `entry` (entryRecords' kinds and the quiet `setup`), by row index. */
+export function entryMarks(entry, base, formula = DEFAULT_FORMULA) {
+  return markEntry(entry, base, formula).marks
+}
+
+/**
+ * The record kinds of every set of `entry`, by row index: an array as long as `entry.sets`, each
+ * an array of kinds (empty for none). A per-side row lists the kinds either side set. Rows are
+ * taken in their order, each held against the history and the done rows above it. Never `setup`.
+ */
+export function entryRecords(entry, base, formula = DEFAULT_FORMULA) {
+  return entryMarks(entry, base, formula).map(kinds => kinds.filter(k => k !== 'setup'))
+}
+
+/**
+ * The marks of `entries[idx]`, the baseline first folded through the earlier entries of the same
+ * exercise in `entries`, in order (an exercise twice in one workout). Judged by the history before
+ * the workout (`base.any`), never by the earlier entries folded in here. Every earlier entry is
+ * read in this entry's meaning, as the baseline is.
+ */
+export function entryMarksAt(entries, idx, base, formula = DEFAULT_FORMULA, opts = {}) {
+  const list = Array.isArray(entries) ? entries : []
+  const entry = list[idx]
+  if (!entry) return []
+  const judged = !!base?.any
+  const o = { ...opts, as: entryDbLoad(entry) }
+  let running = base
+  for (let k = 0; k < idx; k++) if (list[k]?.id === entry.id) running = markEntry(list[k], running, formula, judged, o).running
+  return markEntry(entry, running, formula, judged, o).marks
+}
+
+// The baseline of `exId` from the workouts of the STORED `S` before `w`.
+const baseBefore = (S, w, exId, { as = 'as', formula = DEFAULT_FORMULA, bands, unit } = {}) => {
   const at = workoutAt(w)
   const before = (S?.workouts || []).filter(x => x && x !== w && (w?.id == null || x.id !== w.id) && workoutAt(x) < at)
-  return entryRecords(entry, recordBaseline(beforeView(S, before), entry.id, { as, formula }), formula)
+  return recordBaseline(beforeView(S, before), exId, { as, formula, ...(bands ? { bands } : {}), ...(unit ? { unit } : {}) })
+}
+// `S` and `w` are STORED: each entry is judged in its own logged meaning.
+const savedAt = (S, w, list, i, { formula = DEFAULT_FORMULA, bands, unit } = {}) =>
+  entryMarksAt(list, i, baseBefore(S, w, list[i].id, { as: entryDbLoad(list[i]), formula, bands, unit }), formula)
+
+/**
+ * The marks of every entry of a saved workout `w`, by entry index then row index (History): each
+ * held against the workouts of `S` before `w` and the earlier entries of its exercise in `w`,
+ * never a later one, so an old record keeps its mark after it was beaten.
+ */
+export function savedWorkoutMarks(S, w, opts = {}) {
+  const list = w?.entries || []
+  return list.map((e, i) => (e && e.id != null ? savedAt(S, w, list, i, opts) : []))
+}
+
+/**
+ * The marks of one entry of a saved workout (savedWorkoutMarks' row for it). An entry not in
+ * `w.entries` is judged alone, in its own meaning or the `as` given for it.
+ */
+export function savedEntryMarks(S, w, entry, opts = {}) {
+  const list = w?.entries || []
+  const idx = list.indexOf(entry)
+  if (idx >= 0) return savedAt(S, w, list, idx, opts)
+  const as = opts.as ?? entryDbLoad(entry)
+  return markEntry(entry, baseBefore(S, w, entry.id, { ...opts, as }), opts.formula ?? DEFAULT_FORMULA, undefined, { as }).marks
+}
+
+/** savedEntryMarks without `setup`: the trophies of a saved entry (share, the history sheet). */
+export function savedEntryRecords(S, w, entry, opts = {}) {
+  return savedEntryMarks(S, w, entry, opts).map(k => k.filter(x => x !== 'setup'))
 }
 
 // One state object per "before" list would defeat the cache, so it is keyed on the workout list's
@@ -235,13 +380,12 @@ export function repFactor(r, formula = DEFAULT_FORMULA) {
  * nothing is "possible" (it has no 1RM).
  */
 export function repRecordTable(S, exId, { as = 'as', formula = DEFAULT_FORMULA, max = REP_CAP } = {}) {
-  const view = historyAs(S, exId, as)
   const assisted = isAssisted(exId)
   const sets = []
-  for (const w of view?.workouts || []) {
-    for (const en of w.entries || []) {
+  for (const w of S?.workouts || []) {
+    for (const en of w?.entries || []) {
       if (en?.id !== exId) continue
-      for (const s of doneSets(en)) if (s.w > 0) sets.push({ ...s, d: w.d, t: workoutAt(w) })
+      for (const s of doneSets(en, as)) if (s.w > 0) sets.push({ ...s, d: w.d, t: workoutAt(w) })
     }
   }
   if (!sets.length) return []

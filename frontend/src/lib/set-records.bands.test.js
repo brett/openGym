@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest'
+import { recordBaseline, entryMarks, entryMarksAt, entryRecords, savedEntryMarks, savedWorkoutMarks } from './set-records.js'
+import { sessionPrs } from './finish-workout.ts'
+import { rebuildPrHistory } from './workout-date.ts'
+import { setupKey } from './band-fingerprint.ts'
+
+// Band setups PR 5: records per setup. Fingerprinted sets are held against their own setup;
+// sets without one keep today's kinds.
+const ROW = '1003' // band squat row: bands resist
+const BAND_PULLUP = '0970' // band assisted pull-up: bands help
+const B = [{ id: 'r', name: 'Red', kg: 10 }, { id: 'y', name: 'Yellow', kg: 5 }, { id: 'u', name: 'Blue', kg: 20 }, { id: 'm', name: 'Mystery' }]
+const set = (r, bands, extra = {}) => ({ w: 0, r, done: true, ...(bands ? { bands } : {}), ...extra })
+const wo = (id, d, sets, exId = ROW) => ({ id, d, start: Date.parse(d + 'T10:00:00'), entries: [{ id: exId, target: { mode: 'reps' }, sets }] })
+const S0 = workouts => ({ unit: 'kg', workouts, bodyweight: [], exWeights: {} })
+const base = (S, exId = ROW) => recordBaseline(S, exId, { bands: B, unit: 'kg' })
+const marks = (S, sets, exId = ROW, extra = {}) => entryMarks({ id: exId, target: { mode: 'reps' }, sets, ...extra }, base(S, exId))
+
+describe('reps and setup per fingerprint', () => {
+  const S = S0([wo('a', '2026-10-01', [set(10, ['r']), set(9, ['r'])])])
+  it('more reps at the same setup is a reps record; the same reps is nothing', () => {
+    // 11 × Red beats 10 reps at Red and 110 beats the 100 of the biggest Red set.
+    expect(marks(S, [set(11, ['r'])])).toEqual([['reps', 'volume']])
+    expect(marks(S, [set(10, ['r'])])).toEqual([[]])
+  })
+  it('the first set at a setup the exercise has not had is setup, a later one there can take reps', () => {
+    expect(marks(S, [set(8, ['y']), set(9, ['y']), set(9, ['y'])])).toEqual([['setup'], ['reps'], []])
+  })
+  it('entryRecords never says setup', () => {
+    expect(entryRecords({ id: ROW, sets: [set(8, ['y'])] }, base(S))).toEqual([[]])
+  })
+  it('an old counted set and the one-each setup seeded from it are different setups', () => {
+    const old = S0([wo('a', '2026-10-01', [set(10, ['y'], { rig: { n: { y: 2 } } })])])
+    expect(marks(old, [set(8, ['y'])])).toEqual([['setup']])
+  })
+  it('partials never count, and doubling, gear and added weight are part of the setup', () => {
+    expect(marks(S, [set(10, ['r'], { lp: 4 })])).toEqual([[]])
+    // Doubled Red is load 20: a new setup and a weight record.
+    expect(marks(S, [set(5, ['r'], { rig: { dbl: true } })])).toEqual([['weight', 'setup']])
+    expect(marks(S, [set(5, ['r'], { rig: { bar: 'cyberbar' } })])).toEqual([['setup']])
+    expect(marks(S, [set(5, ['r'], { w: 10 })])[0]).toContain('setup')
+  })
+  it('an exercise with no history sets nothing', () => {
+    expect(marks(S0([]), [set(10, ['r'])])).toEqual([[]])
+  })
+  it('a per-side row holds each side against its own weight\'s setup; the better side decides', () => {
+    const H = S0([wo('a', '2026-10-01', [set(8, ['r'], { w: 10 }), set(6, ['r'], { w: 20 })])])
+    const row = { w: 20, r: 15, done: true, bands: ['r'], sides: { L: { w: 10, r: 9, done: true }, R: { w: 20, r: 6, done: true } } }
+    expect(marks(H, [row])).toEqual([['reps']])
+  })
+})
+
+describe('weight and volume across setups', () => {
+  const S = S0([wo('a', '2026-10-01', [set(10, ['r'])])])
+  it('a heavier known load is a weight record; an unknown one says nothing about weight', () => {
+    // Red 10 × 10 before (load 10, set volume 100); Red + Yellow is load 15, 15 × 5 = 75.
+    expect(marks(S, [set(5, ['r', 'y'])])[0]).toEqual(['weight', 'setup'])
+    expect(marks(S, [set(5, ['r', 'm'])])[0]).toEqual(['setup'])
+  })
+  it('band load and added weight count together', () => {
+    expect(marks(S, [set(10, ['y'], { w: 6 })])[0]).toContain('weight')
+    expect(marks(S, [set(10, ['y'], { w: 4 })])[0]).not.toContain('weight')
+  })
+  it('the biggest set is load times full reps', () => {
+    expect(marks(S, [set(11, ['r'])])[0]).toEqual(['reps', 'volume'])
+  })
+  it('no e1RM for a band setup', () => {
+    for (const kinds of marks(S, [set(12, ['u'], { w: 50 })])) expect(kinds).not.toContain('e1rm')
+  })
+  it('on an assisted exercise less band at the same or more weight is a record, more band never is', () => {
+    const P = S0([wo('a', '2026-10-01', [set(8, ['r'])], BAND_PULLUP)])
+    expect(marks(P, [set(8, ['y'])], BAND_PULLUP)[0]).toContain('weight')
+    expect(marks(P, [set(8, ['u'])], BAND_PULLUP)[0]).not.toContain('weight')
+    expect(marks(P, [set(8, ['u'])], BAND_PULLUP)[0]).not.toContain('volume')
+  })
+  it('the same exercise logged as assisted and as resisted never compares across', () => {
+    const P = S0([wo('a', '2026-10-01', [set(8, ['r'])], ROW)])
+    expect(marks(P, [set(8, ['y'])], ROW, { assisted: true })[0]).toEqual(['setup'])
+  })
+})
+
+describe('sets without a setup keep today\'s records', () => {
+  it('band sets do not count against plain reps, and plain sets not against band reps', () => {
+    const S = S0([wo('a', '2026-10-01', [set(10), set(30, ['r'])])])
+    expect(marks(S, [set(11)])).toEqual([['reps']])
+    expect(marks(S, [set(12, ['r'])])).toEqual([[]])
+  })
+})
+
+describe('an exercise twice in one workout', () => {
+  it('the second entry is held against the first: a setup both introduce is setup, then reps', () => {
+    const S = S0([wo('a', '2026-10-01', [set(10, ['r'])])])
+    const entries = [
+      { id: ROW, target: { mode: 'reps' }, sets: [set(8, ['y'])] },
+      { id: '0025', target: { mode: 'reps' }, sets: [set(5, null, { w: 60 })] },
+      { id: ROW, target: { mode: 'reps' }, sets: [set(9, ['y'])] },
+    ]
+    expect(entryMarksAt(entries, 0, base(S))).toEqual([['setup']])
+    expect(entryMarksAt(entries, 2, base(S))).toEqual([['reps']])
+    const w = { id: 'b', d: '2026-10-02', start: Date.parse('2026-10-02T10:00:00'), entries }
+    const S2 = S0([...S.workouts, w])
+    expect(savedEntryMarks(S2, w, entries[2], { bands: B, unit: 'kg' })).toEqual([['reps']])
+    expect(savedWorkoutMarks(S2, w, { bands: B, unit: 'kg' })).toEqual([[['setup']], [[]], [['reps']]])
+  })
+  it('an entry switched to assisted keys with A in History too', () => {
+    const helped = sets => ({ id: ROW, assisted: true, target: { mode: 'reps' }, sets })
+    const a = { ...wo('a', '2026-10-01', []), entries: [helped([set(8, ['r'])])] }
+    const b = { ...wo('b', '2026-10-02', []), entries: [helped([set(9, ['r'])])] }
+    const S = S0([a, b])
+    expect(savedWorkoutMarks(S, b, { bands: B, unit: 'kg' })[0][0]).toEqual(['reps'])
+  })
+})
+
+describe('the running baseline within a session', () => {
+  it('a band set\'s added weight raises the plain weight bar, as bestWeightFor counts it (Decision 3)', () => {
+    const S = S0([wo('a', '2026-10-01', [set(5, null, { w: 50 })])])
+    expect(marks(S, [set(5, ['r'], { w: 100 }), set(5, null, { w: 75 })])[1]).not.toContain('weight')
+  })
+  it('an exercise twice in its first workout earns nothing in either entry', () => {
+    const entries = [{ id: ROW, target: { mode: 'reps' }, sets: [set(8, ['r'])] }, { id: ROW, target: { mode: 'reps' }, sets: [set(12, ['r'])] }]
+    expect(entryMarksAt(entries, 1, base(S0([])))).toEqual([[]])
+  })
+})
+
+describe('saved workouts', () => {
+  it('marks a saved set against the workouts before it only', () => {
+    const a = wo('a', '2026-10-01', [set(10, ['r'])])
+    const b = wo('b', '2026-10-02', [set(12, ['r']), set(6, ['y'])])
+    const c = wo('c', '2026-10-03', [set(14, ['r'])])
+    const S = S0([a, b, c])
+    expect(savedEntryMarks(S, b, b.entries[0], { bands: B, unit: 'kg' })).toEqual([['reps', 'volume'], ['setup']])
+  })
+})
+
+describe('marks read the stored state only (band setups PR 5, Codex round 6)', () => {
+  const CURL = '0315'
+  const en = (dbLoad, sets) => ({ id: CURL, target: { mode: 'reps', dbLoad }, sets })
+  it('each entry in its own logged meaning, whatever History shows it in', () => {
+    // Red (10) + 40 total and Blue (20) + 30 total tie at 50. Read as "each" they would be 30 and 35.
+    const a = { ...wo('a', '2026-10-01', []), entries: [en('total', [set(8, ['r'], { w: 40 })])] }
+    const b = { ...wo('b', '2026-10-02', []), entries: [en('total', [set(8, ['u'], { w: 30 })])] }
+    const S = { ...S0([a, b]), dbLoad: { [CURL]: { mode: 'each', _ts: 1 } } }
+    expect(savedWorkoutMarks(S, b, { bands: B })[0][0]).toEqual(['setup'])
+  })
+  it('stored weights key apart even when a pinned unit shows them alike', () => {
+    const a = wo('a', '2026-10-01', [set(8, ['r'], { w: 10 })])
+    const b = wo('b', '2026-10-02', [set(9, ['r'], { w: 10.0001 })])
+    // Both show as 22.046 lb under exView; stored, they are two setups.
+    const S = { ...S0([a, b]), exUnit: { [ROW]: { unit: 'lb', _ts: 1 } } }
+    const kinds = savedWorkoutMarks(S, b, { bands: B })[0][0]
+    expect(kinds).toContain('setup')
+    expect(kinds).not.toContain('reps')
+  })
+})
+
+describe('dumbbell meanings and setup keys (band setups PR 5, Codex round 4)', () => {
+  const CURL = '0315' // two bells
+  const en = (dbLoad, sets) => ({ id: CURL, target: { mode: 'reps', dbLoad }, sets })
+  const at = (id, d, e) => ({ ...wo(id, d, []), entries: [e] })
+  it('an earlier entry in the workout is read in the judged entry\'s meaning', () => {
+    const H = S0([at('a', '2026-10-01', en('each', [set(10, null, { w: 20 })]))])
+    const entries = [en('total', [set(10, null, { w: 40 })]), en('each', [set(10, null, { w: 25 })])]
+    // 40 total is 20 a bell: the bar stays 20, and 25 a bell beats it, as History says.
+    expect(entryMarksAt(entries, 1, recordBaseline(H, CURL, { as: 'each', bands: B }))[0]).toContain('weight')
+  })
+  it('an earlier band entry folds its converted weight, not the stored one', () => {
+    const H = S0([at('a', '2026-10-01', en('each', [set(10, null, { w: 20 })]))])
+    const entries = [en('total', [set(10, ['r'], { w: 40 })]), en('each', [set(10, null, { w: 25 })])]
+    // Red + 40 total is 20 a bell on the plain bar (Decision 3), so 25 a bell still beats it.
+    expect(entryMarksAt(entries, 1, recordBaseline(H, CURL, { as: 'each', bands: B }))[0]).toContain('weight')
+  })
+  it('a setup key is the stored row\'s, whatever meaning the history is read in', () => {
+    const old = en('total', [set(10, ['r'], { w: 40 })])
+    const H = S0([at('a', '2026-10-01', old)])
+    const base = recordBaseline(H, CURL, { as: 'each', bands: B })
+    expect([...base.setups.keys()]).toEqual([setupKey(old.sets[0], old)])
+    // Red + 20 a bell was never logged under that key: a new setup, not a rep record.
+    const kinds = entryMarks(en('each', [set(12, ['r'], { w: 20 })]), base)[0]
+    expect(kinds).toContain('setup')
+    expect(kinds).not.toContain('reps')
+  })
+})
