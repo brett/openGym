@@ -222,6 +222,18 @@ describe('one decision for the live marks, the finish summary and an edit save (
     const edited = { ...b, entries: [{ ...b.entries[0], sets: [set(8, ['y'])] }] }
     expect(rebuildPrHistory([a, edited, c], [ROW], edited, opts)[1].prs).toEqual([])
   })
+  it('a legacy workout whose load is only its topW keeps its badge on a rebuild (Codex r1)', () => {
+    const bench = (id, d, w, extra = {}) => ({ id, d, start: Date.parse(d + 'T10:00:00'), entries: [{ id: '0025', target: { mode: 'reps' }, sets: [{ done: true, r: 5 }], topW: w, ...extra }] })
+    const a = bench('a', '2026-10-01', 50)
+    const b = { ...bench('b', '2026-10-05', 60), prs: ['0025'] }
+    const c = { ...bench('c', '2026-10-09', 55), prs: [] }
+    expect(rebuildPrHistory([a, b, c], ['0025'], c, opts)[1].prs).toEqual(['0025'])
+    expect(rebuildPrHistory([a, b, c], ['0025'], c, opts)[2].prs).toEqual([])
+    // A row that carries a load, even 0, wins over topW, as bestWeightForEntry has it.
+    const z = { ...bench('z', '2026-10-05', 60), prs: ['0025'] }
+    z.entries[0].sets = [{ done: true, r: 5, w: 0 }]
+    expect(rebuildPrHistory([a, z], ['0025'], null, opts)[1].prs).toEqual([])
+  })
   it('a rebuild reads dumbbells the way the finish summary does', () => {
     const CURL = '0315' // two bells
     const db = (id, d, dbLoad, w) => ({ ...wo(id, d, []), entries: [{ id: CURL, target: { mode: 'reps', dbLoad }, sets: [set(10, null, { w })] }] })

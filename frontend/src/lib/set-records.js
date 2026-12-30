@@ -22,7 +22,7 @@
 // set at a key the exercise has not had (never a trophy: entryRecords drops it), weight across
 // setups with known loads and the same assistance, volume on resisted exercises, never e1rm.
 import { isWarmupRow, isSideSet } from './workout-model.ts'
-import { metricRowsForEntry, workoutAt, bestWeightFor } from './history.ts'
+import { metricRowsForEntry, workoutAt, bestWeightFor, bestWeightForEntry } from './history.ts'
 import { isAssisted, beatsWeight } from './exercises.ts'
 import { estimate1RM, oneRmRepsOf, best1RM, weightedEstimate, FORMULAS, DEFAULT_FORMULA, REP_CAP } from './onerm.ts'
 import { entryAs, entryDbLoad } from './dumbbells.ts'
@@ -255,6 +255,9 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
   const list = base.list || knownBands()
   let running = base
   let folded = false
+  // Whether a done side carries a load of its own (even 0) or a setup: then a legacy topW is not read.
+  let rowLoad = false
+  let first = -1
   rows.forEach((row, i) => {
     if (!row || isWarmupRow(row)) return
     const read = seen === entry ? row : seen.sets[i]
@@ -262,6 +265,8 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
     for (const side of isSideSet(row) ? ['L', 'R'] : [null]) {
       const s = side ? read?.sides?.[side] : read
       if (s?.done !== true) continue
+      if (first < 0) first = i
+      if (Number.isFinite(Number(s.w)) || setupKey(row, entry, { side })) rowLoad = true
       // Records are rep work; a hold or a cardio row carries no reps and drops out here. A stored
       // badge still counts the load of a weighted one without a setup, as sessionPrs always did.
       if (!(num(s.r) > 0) || (row.sec != null && row.r == null)) {
@@ -284,6 +289,16 @@ export function markEntry(entry, base, formula = DEFAULT_FORMULA, judged = !!bas
     }
     marks[i] = MARK_KINDS.filter(k => kinds.has(k))
   })
+  // A legacy record whose done rows carry no load at all stands for its `topW`
+  // (bestWeightForEntry's fallback, which bestWeightFor reads in history): a stored badge tests
+  // that load, marked on its first done work row, and it raises the bar for the entries after it.
+  if (stored && !rowLoad && first >= 0) {
+    const top = bestWeightForEntry(seen)
+    if (top > 0) {
+      if (storedKindsOf({ w: top }, running, formula).includes('weight')) marks[first] = MARK_KINDS.filter(k => k === 'weight' || marks[first].includes(k))
+      running = foldLoad(running, top)
+    }
+  }
   if (folded && !running.any) running = { ...running, any: true }
   return { marks, running }
 }
