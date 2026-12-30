@@ -135,6 +135,16 @@ describe('a band row at the finish compares with the session the live arrows com
     // gym: the finished workout's own gym is where its last time is read from.
     expect(run(ws, { live: { exGym, active: { gym: g1 } }, finish: { exGym, activeEquipId: 'g2' } })).toEqual({ live: [-1], finish: -1, last: [12] })
   })
+  test('lifted and held in one session: the holds come from the same session, and the arrow is the live arrows\' (none here)', () => {
+    // A's last session held 60 s; B's newer one 10 s; today A does band reps and a 30 s hold. The
+    // rep set meets a hold and the hold meets nothing, so live shows no arrow; the finish
+    // neither, and its holds line is A's 60 s, not B's 10 s.
+    const hold = sec => ({ sec, done: true })
+    const ws = [at('w1', '2026-12-01', 'A', [hold(60)], { target: { mode: 'time' } }), at('w2', '2026-12-02', 'B', [hold(10)], { target: { mode: 'time' } }), at('w3', '2026-12-03', 'A', [set(0, 10, ['b-red']), hold(30)])]
+    expect(run(ws)).toEqual({ live: [null, null], finish: null, last: null })
+    const [row] = finishCompare({ ...S, workouts: ws }, ws[2])
+    expect(row.lastHolds.map(s => s.sec)).toEqual([60])
+  })
 })
 
 // A plain lift keeps the finish summary's own rule (the newest session of the exercise, in any

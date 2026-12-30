@@ -15,6 +15,8 @@ import { profileUnit } from './ex-unit.js'
 // The done work sets of an entry as they are stored, for the trend (which reads their setup).
 const doneWork = entry => (Array.isArray(entry?.sets) ? entry.sets : [])
   .filter(s => s && s.done && !isWarmupRow(s) && Number(s.r) > 0)
+// Every done row that is not a warm-up, lifts and holds alike: what the live arrows read.
+const doneRows = entry => (Array.isArray(entry?.sets) ? entry.sets : []).filter(s => s && s.done && !isWarmupRow(s))
 const workSets = entry => doneWork(entry)
   // `f`: taken to failure, so the summary can mark it; written only when true.
   // `bands`: the colours of a band set, so "Today" says "12 × Red" as History does (QA 1.4.5).
@@ -58,27 +60,35 @@ export function trendOf(today, last) {
 
 /**
  * The arrow of a lift. None across a change of assistance, as the live set arrow (set-trend.js
- * sameAssistance). A band lift (a done work set with a setup on either side: bands, or gear;
- * band-setup.ts hasSetup) is read by the live arrows themselves, set N against set N
- * (setTrendsFor): their majority decides, then an extra set (more sets is up), and no arrow when
- * no set compares. So a band set
- * reads the same at the finish as under the row: its setup's load counted (bands, doubling, the
- * bar, a recorded force), the estimated 1RM settling heavier for fewer reps, more band being less
- * on bands that help, and a pair whose load is not known read as it is, without touching the
- * other pairs. Anything else is read as it always was (trendOf).
+ * sameAssistance). Anything but a band row is read as it always was (trendOf).
  */
-function liftTrend(st, entry, lastEntry, today, last) {
+function liftTrend(entry, lastEntry, today, last) {
   if (!last?.length) return null
+  return sameAssistance(entry, lastEntryAs(entry, lastEntry)) ? trendOf(today, last) : null
+}
+
+/**
+ * The arrow of a band row (a done work set with a setup today or last time: bands, or gear;
+ * band-setup.ts hasSetup), read by the live arrows themselves, set N against set N
+ * (setTrendsFor), against the session they compare with (`lastEntry`, lastTimeBefore): their
+ * majority decides, then an extra set (more sets is up), and no arrow when no set compares or
+ * across a change of assistance. So a band set reads the same at the finish as under the row:
+ * its setup's load counted (bands, doubling, the bar, a recorded force), the estimated 1RM
+ * settling heavier for fewer reps, more band being less on bands that help, and a pair whose
+ * load is not known read as it is, without touching the other pairs. Every row is read, lifts
+ * and holds alike, as under the rows.
+ */
+function bandTrend(st, entry, lastEntry) {
+  if (!lastEntry) return null
   const lastEn = lastEntryAs(entry, lastEntry)
   if (!sameAssistance(entry, lastEn)) return null
-  if (![...doneWork(entry), ...doneWork(lastEntry)].some(hasSetup)) return trendOf(today, last)
-  const then = { ...lastEn, sets: lastEntry.sets.filter(s => s && s.done && !isWarmupRow(s)) }
+  const then = { ...lastEn, sets: doneRows(lastEntry) }
   const opts = { unit: profileUnit(st), bands: rangedBandsOf(st), gear: bandGearOf(st), formula: formulaOf(st) }
   const trs = setTrendsFor(entry, then, opts)
   // No set compares (last time held for time, today reps): nothing to say, as under the rows.
   if (!trs.some(Boolean)) return null
   const sum = trs.reduce((n, tr) => n + (tr ? tr.dir : 0), 0)
-  return Math.sign(sum || today.length - last.length)
+  return Math.sign(sum || doneRows(entry).length - then.sets.length)
 }
 
 /**
@@ -107,21 +117,21 @@ export function finishCompare(st, w) {
       if (today.length && !last) { const sets = workSets(prev); if (sets.length) { last = sets; lastEntry = prev } }
       if (holds.length && !lastHolds) { const sets = holdSets(prev); if (sets.length) lastHolds = sets }
     }
-    // A band row (a set with a setup today, or in either answer to "last time") compares with the
-    // session the live arrows compare with, for its arrow and its "last time" line alike:
-    // lastTimeBefore, which is lastEntryFor on the log before this workout (the routine's own
-    // last session first unless last time means any workout, this gym's sessions for an exercise
-    // kept per gym, a session that does not count skipped). The workout's own gym is where it
-    // was done, so it is the gym read from. A plain lift keeps the newest session in any routine,
-    // as the summary always read it.
-    if (today.length) {
-      const asDone = w?.gym && typeof w.gym === 'object' && w.gym.id != null ? { ...st, active: { gym: w.gym } } : st
-      const liveLast = lastTimeBefore(asDone, w, entry)
-      if ([...doneWork(entry), ...doneWork(lastEntry), ...doneWork(liveLast)].some(hasSetup)) {
-        const sets = workSets(liveLast)
-        last = sets.length ? sets : null
-        lastEntry = sets.length ? liveLast : null
-      }
+    // A band row (a done set with a setup today, or in either answer to "last time") compares
+    // with the session the live arrows compare with, for its arrow and its "last time" lines
+    // alike: lastTimeBefore, which is lastEntryFor on the log before this workout (the routine's
+    // own last session first unless last time means any workout, this gym's sessions for an
+    // exercise kept per gym, a session that does not count skipped). The workout's own gym is
+    // where it was done, so it is the gym read from. A plain lift keeps the newest session in any
+    // routine, as the summary always read it.
+    const asDone = w?.gym && typeof w.gym === 'object' && w.gym.id != null ? { ...st, active: { gym: w.gym } } : st
+    const liveLast = lastTimeBefore(asDone, w, entry)
+    const band = [...doneRows(entry), ...doneRows(lastEntry), ...doneRows(liveLast)].some(hasSetup)
+    if (band) {
+      const sets = workSets(liveLast), hs = holdSets(liveLast)
+      last = sets.length ? sets : null
+      lastHolds = hs.length ? hs : null
+      lastEntry = liveLast
     }
     let next = null, nextHold = null
     const routine = entry.rid ? (st.routines || []).find(r => r.id === entry.rid) : null
@@ -207,8 +217,10 @@ export function finishCompare(st, w) {
         }
       } catch { /* a routine the builder cannot read keeps its row without a "next" */ }
     }
-    // Lifted and held in one session: the lift decides the arrow where it has a last time.
-    const trend = today.length && (last || !holds.length) ? liftTrend(st, entry, lastEntry, today, last) : holdTrendOf(holds, lastHolds)
+    // A band row: the live arrows' reading. Lifted and held in one session: the lift decides the
+    // arrow where it has a last time.
+    const trend = band ? bandTrend(st, entry, lastEntry)
+      : today.length && (last || !holds.length) ? liftTrend(entry, lastEntry, today, last) : holdTrendOf(holds, lastHolds)
     rows.push({ id: entry.id, today, last, trend, next, ...(holds.length ? { holds, lastHolds, nextHold } : {}) })
   }
   return rows
