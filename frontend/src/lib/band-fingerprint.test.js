@@ -120,4 +120,19 @@ describe('the bar in the load and the label (band setups PR 6)', () => {
     expect(setupLabel({ bands: ['r'], rig: { bar: 'cb', rope: 'bk' } }, BANDS6, GEAR)).toBe('Red · CyberBar · Black')
     expect(setupLabel({ rig: { bar: 'gone', plat: 'p1' } }, BANDS6, GEAR)).toBe('gone · p1')
   })
+  // Codex (band setups PR 5 + 6): spacers and wedges are in the key, so they are in the label too:
+  // Yellow with one spacer and Yellow with two are two rows of the record table, and two setups
+  // for a last-time line or an MCP record.
+  it('the label says spacers and wedges, as the key counts them', () => {
+    expect(setupLabel({ bands: ['r'], rig: { sp: 1 } }, BANDS6, GEAR)).toBe('Red · Spacers 1')
+    expect(setupLabel({ bands: ['r'], rig: { sp: 2, wd: 3, bar: 'cb' } }, BANDS6, GEAR)).toBe('Red · CyberBar · Spacers 2 · Wedges 3')
+    expect(setupLabel({ rig: { wd: 1 } }, BANDS6, GEAR)).toBe('Wedges 1')
+    // What the key leaves out (0, or a count past 20) the label leaves out too.
+    expect(setupLabel({ bands: ['r'], rig: { sp: 0, wd: 21 } }, BANDS6, GEAR)).toBe('Red')
+    const sets = [{ bands: ['r'] }, { bands: ['r'], rig: { sp: 1 } }, { bands: ['r'], rig: { sp: 2 } }, { bands: ['r'], rig: { wd: 1 } }, { bands: ['r'], rig: { sp: 1, wd: 1 } }]
+    const keys = new Set(sets.map(s => setupKey(s, E)))
+    const labels = new Set(sets.map(s => setupLabel(s, BANDS6, GEAR)))
+    expect(keys.size).toBe(sets.length)
+    expect(labels.size).toBe(sets.length)
+  })
 })

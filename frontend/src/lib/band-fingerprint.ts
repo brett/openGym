@@ -9,6 +9,8 @@ import { effectiveAssist, knownBands, KG_PER_LB } from './bands.js'
 import { setSetupLoad, knownGear } from './band-gear.ts'
 import type { BandGear, GearKind } from './band-gear.ts'
 import type { Band } from './band-setup.ts'
+import { t } from './i18n-core.ts'
+import { fmtNum } from './format.ts'
 
 export const FP_VERSION = '1'
 const GEAR = ['bar', 'plat', 'rope'] as const
@@ -47,13 +49,15 @@ export function setupKey(set: unknown, entry: unknown, { side = null, weight = t
 
 /**
  * The setup in words, as the chip says it, then its bar, platform and rope by name (band setups
- * PR 6), an entry since deleted by its id. The marks code passes the gear of the stored state it
- * reads (bandGearOf(H)); `knownGear()` is for screens only.
+ * PR 6), an entry since deleted by its id, then its spacers and wedges as the sheet's steppers say
+ * them ("Spacers 2"), so two setups the key tells apart never share a label. The marks code passes
+ * the gear of the stored state it reads (bandGearOf(H)); `knownGear()` is for screens only.
  */
 export function setupLabel(set: unknown, list: Band[] = knownBands(), gear: BandGear = knownGear()): string {
   const g = rigGearOf(set)
   const name = (kind: GearKind, id?: string) => (id ? gear[kind].find(e => e.id === id)?.name || id : '')
-  return [setupText(set, list), name('bars', g.bar), name('platforms', g.plat), name('ropes', g.rope)].filter(Boolean).join(' · ')
+  const count = (word: string, n: number) => (n ? `${t(word)} ${fmtNum(n)}` : '')
+  return [setupText(set, list), name('bars', g.bar), name('platforms', g.plat), name('ropes', g.rope), count('Spacers', g.sp), count('Wedges', g.wd)].filter(Boolean).join(' · ')
 }
 
 /** A set's recorded force, kg, and whether it belongs to the set's setup as it is now. */
