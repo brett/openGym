@@ -6,7 +6,7 @@ import { isWarmupRow, isFailureSet, dropsOf } from './workout-model.ts'
 import { buildPlannedEntry } from './session-start.js'
 import { workoutAt, modeOf, burstRepsOf } from './history.ts'
 import { setBandsOf, rangedBandsOf } from './bands.js'
-import { sameAssistance, lastEntryAs, setTrendsFor } from './set-trend.js'
+import { sameAssistance, lastEntryAs, setTrendsFor, lastTimeBefore } from './set-trend.js'
 import { hasSetup } from './band-setup.ts'
 import { formulaOf } from './onerm.ts'
 import { bandGearOf } from './band-gear.ts'
@@ -106,6 +106,22 @@ export function finishCompare(st, w) {
       if (!prev) continue
       if (today.length && !last) { const sets = workSets(prev); if (sets.length) { last = sets; lastEntry = prev } }
       if (holds.length && !lastHolds) { const sets = holdSets(prev); if (sets.length) lastHolds = sets }
+    }
+    // A band row (a set with a setup today, or in either answer to "last time") compares with the
+    // session the live arrows compare with, for its arrow and its "last time" line alike:
+    // lastTimeBefore, which is lastEntryFor on the log before this workout (the routine's own
+    // last session first unless last time means any workout, this gym's sessions for an exercise
+    // kept per gym, a session that does not count skipped). The workout's own gym is where it
+    // was done, so it is the gym read from. A plain lift keeps the newest session in any routine,
+    // as the summary always read it.
+    if (today.length) {
+      const asDone = w?.gym && typeof w.gym === 'object' && w.gym.id != null ? { ...st, active: { gym: w.gym } } : st
+      const liveLast = lastTimeBefore(asDone, w, entry)
+      if ([...doneWork(entry), ...doneWork(lastEntry), ...doneWork(liveLast)].some(hasSetup)) {
+        const sets = workSets(liveLast)
+        last = sets.length ? sets : null
+        lastEntry = sets.length ? liveLast : null
+      }
     }
     let next = null, nextHold = null
     const routine = entry.rid ? (st.routines || []).find(r => r.id === entry.rid) : null
