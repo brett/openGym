@@ -103,9 +103,14 @@ export function withGearPreset(gear: BandGear, preset: BandGear): BandGear {
   return cleanGear(out)
 }
 
-/** A name read from a file (CSV import): its entry, else a new one (a bar at 0 kg), else null when the list is full. */
+/**
+ * A name read from a file (CSV import): its entry, else a new one (a bar at 0 kg), else null when
+ * the list is full. Matched by name only (case and outer spaces ignored), never by id: a file
+ * writes names, and another entry's id that happens to spell the name is not that gear.
+ */
 export function gearFromName(gear: BandGear, kind: GearKind, name: string, now: number): { gear: BandGear; id: string | null; added: string | null } {
-  const hit = findGear(gear, kind, name)
+  const k = key(name)
+  const hit = k ? (gear[kind] as GearEntry[]).find(e => e.name.toLowerCase() === k) : null
   if (hit) return { gear, id: hit.id, added: null }
   const clean = String(name ?? '').trim().slice(0, GEAR_NAME_MAX).trim()
   if (!clean || gear[kind].length >= GEAR_LIST_MAX) return { gear, id: null, added: null }

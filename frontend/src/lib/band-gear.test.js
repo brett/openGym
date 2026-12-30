@@ -100,6 +100,14 @@ describe('the profile\'s gear', () => {
     const full = cleanGear({ ropes: Array.from({ length: 24 }, (_, i) => ({ id: 'r' + i, name: 'R' + i })) })
     expect(gearFromName(full, 'ropes', 'New', 1000).id).toBe(null)
   })
+  it('a name from a file never matches another entry by its id', () => {
+    const g = cleanGear({ bars: [{ id: 'cyberbar', name: 'Other bar', kg: 1 }, { id: 'actual', name: 'CyberBar', kg: 5 }] })
+    expect(gearFromName(g, 'bars', 'cyberbar', 1000).id).toBe('actual')
+    const only = cleanGear({ bars: [{ id: 'cyberbar', name: 'Other bar', kg: 1 }] })
+    const made = gearFromName(only, 'bars', 'CyberBar', 1000)
+    expect(made.added).toBe('CyberBar')
+    expect(made.id).not.toBe('cyberbar')
+  })
 })
 
 describe('the range with the bar', () => {

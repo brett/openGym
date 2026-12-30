@@ -421,6 +421,11 @@ describe('the gear columns (band setups PR 6)', () => {
     expect(into.bandGear.ropes.map(r => r.name)).toEqual(['Keep', 'Black'])
     expect(into.bandGear.bars.map(b => b.name)).toEqual(['CyberBar'])
   })
+  it('match by name only, never by another entry\'s id', () => {
+    const tricky = { bars: [{ id: 'cyberbar', name: 'Other bar', kg: 1 }, { id: 'actual', name: 'CyberBar', kg: 5 }] }
+    const back = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: tricky })
+    expect(back.workouts[0].entries[0].sets[1].rig).toEqual({ bar: 'actual' })
+  })
   it('a new id never takes one the profile already uses', () => {
     const first = parseWorkoutCSV(workoutsCSV(doc()), { unit: 'kg', bands: BANDS, bandGear: {} })
     const taken = { ropes: [{ id: first.bandGear.bars[0].id, name: 'Other' }] }
