@@ -6132,6 +6132,7 @@ export default {
   "Also sets {1}": "セット{1}にも",
   "New setup": "新しい設定",
   "Most reps at this setup": "この設定での最多回数",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "記録されたバンドの力は保持、未使用（バンドが一致しません）：{0}",
   "doubled": "ダブル",
   "{0} band": "バンド{0}本",
   "{0} bands": "バンド{0}本",

@@ -6203,6 +6203,7 @@ export default {
   "Also sets {1}": "Szintén: {1}. sorozat",
   "New setup": "Új beállítás",
   "Most reps at this setup": "Legtöbb ism. ezzel a beállítással",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "A rögzített gumierő megmaradt, de nincs használva, a gumik nem egyeztek: {0}",
   "doubled": "duplázva",
   "{0} band": "{0} gumi",
   "{0} bands": "{0} gumi",

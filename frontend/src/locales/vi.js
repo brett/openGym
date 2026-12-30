@@ -6166,6 +6166,7 @@ export default {
   "Also sets {1}": "Cả các hiệp {1}",
   "New setup": "Thiết lập mới",
   "Most reps at this setup": "Nhiều lần nhất với thiết lập này",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Đã giữ lực dây được ghi nhưng không dùng, dây không khớp: {0}",
   "doubled": "gập đôi",
   "{0} band": "{0} dây",
   "{0} bands": "{0} dây",

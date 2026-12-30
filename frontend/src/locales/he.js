@@ -6107,6 +6107,7 @@ export default {
   "Also sets {1}": "גם סטים {1}",
   "New setup": "הגדרה חדשה",
   "Most reps at this setup": "הכי הרבה חזרות בהגדרה הזו",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "כוח הגומיות הרשום נשמר אך לא בשימוש, הגומיות לא תאמו: {0}",
   "doubled": "כפול",
   "{0} band": "גומייה {0}",
   "{0} bands": "{0} גומיות",

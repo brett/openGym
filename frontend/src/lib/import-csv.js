@@ -23,8 +23,9 @@
 
 import { normalizeTempo } from './tempo.js'
 import { cleanRepHold } from './rep-hold.ts'
-import { cleanBands, bandsFromCell } from './bands.js'
-import { withBandCounts, withDoubled } from './band-setup.ts'
+import { cleanBands, bandsFromCell, effectiveAssist } from './bands.js'
+import { withBandCounts, withDoubled, setBandCounts } from './band-setup.ts'
+import { setupKey } from './band-fingerprint.ts'
 import { EXDB, EXIDX, canonicalExId, isCardio as isCardioEx } from './exercises.ts'
 import { uid } from './format.ts'
 import { addWeighIn, readingsOf, hashId } from './weigh-ins.js'
@@ -151,6 +152,12 @@ const COLUMNS = [
   ['bands', ['bands']],
   ['bandCounts', ['band counts']],
   ['doubled', ['doubled']],
+  // Whether the bands help, and a set's recorded force with its source (ours writes them, band
+  // setups PR 5). The derived range (range_low, range_high) is never read back.
+  ['bandAssist', ['band assist']],
+  ['recordedLow', ['recorded low']],
+  ['recordedHigh', ['recorded high']],
+  ['recordedSource', ['recorded source']],
   // A set's own note and its colour tag (ours writes them: lib/set-notes.js, lib/set-tags.js).
   ['setNote', ['set note']],
   ['setColor', ['set color', 'set colour']],
@@ -712,6 +719,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
   const autoOf = new Map()           // exact title -> the automatic match (null: your own)
   const stats = new Map()            // exact title -> { name, sets, sessions }
   let excluded = 0, notesSeen = 0, effortSeen = 0
+  let recordedUnbound = 0            // recorded forces kept without `fp`: their bands did not match whole
 
   // The export puts an apostrophe in front of a name a spreadsheet would run as a formula.
   const cell = (r, f) => {
@@ -875,6 +883,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
     // On the set itself: an imported entry has no plan to carry it (lib/rep-hold.ts repHoldOf).
     const repHold = own && !timed && !isCardio && !warmup ? cleanRepHold(num(cell(r, 'repHold'))) : 0
     if (repHold) set.repHold = repHold
+    let bandMatch = null
     if (own && !timed && !isCardio && map.bands !== undefined && cell(r, 'bands')) {
       const b = bandsFromCell(cell(r, 'bands'), bandList, 1_700_000_000_000 + addedBands.length * 100)
       if (b.ids.length) set.bands = b.ids
@@ -883,12 +892,33 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       // The counts, "2 + 1" in the order of the names (lib/band-setup.ts rig.n). Read only when
       // there is one per name and every name found a band of its own; else one of each.
       const counts = cell(r, 'bandCounts').split('+').map(x => x.trim()).filter(Boolean)
+      bandMatch = { matched: b.matched, counts }
       if (counts.length && b.matched.length === counts.length && b.matched.every((id, k) => id && b.matched.indexOf(id) === k)) {
         const n = counts.map(Number)
         if (n.every(c => Number.isInteger(c) && c >= 1)) Object.assign(set, withBandCounts(set, b.matched.map((id, k) => ({ id, count: n[k] }))))
       }
     }
     if (own && !timed && !isCardio && /^(yes|true|1)$/i.test(cell(r, 'doubled').trim())) Object.assign(set, withDoubled(set, true))
+    // The set's recorded force (band setups PR 5), kept in the row's unit until the conversion pass
+    // below. It may bind to the set's setup (`fp`) only on a complete match, judged on the set as
+    // finally imported: every name of the bands cell found a band of its own, band_counts is blank
+    // or has one count per name, and the set, after withBandCounts and withDoubled clamped it,
+    // carries exactly those bands at those counts. Else it is kept without `fp`, never a load.
+    if (own && !isCardio) {
+      const lo = num(cell(r, 'recordedLow')), hi = num(cell(r, 'recordedHigh'))
+      if (lo > 0 && hi >= lo) {
+        const names = cell(r, 'bands').split('+').map(x => x.trim()).filter(Boolean)
+        const m = bandMatch?.matched || []
+        const counts = bandMatch?.counts || []
+        const want = m.map((id, k) => ({ id, count: counts.length ? Number(counts[k]) : 1 }))
+        const got = setBandCounts(set)
+        const complete = m.length === names.length && m.every((id, k) => id && m.indexOf(id) === k)
+          && (!counts.length || counts.length === names.length)
+          && got.length === want.length && want.every(x => got.some(g => g.id === x.id && g.count === x.count))
+        const src = cell(r, 'recordedSource')
+        set._rec = { lo, hi, src: /^(harambefit|geometry)$/.test(src) ? src : null, bind: complete }
+      }
+    }
     if (own) {
       const tag = cell(r, 'setColor').trim().toLowerCase()
       if (SET_TAG_IDS.has(tag)) set.tag = tag
@@ -954,7 +984,8 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
         /^drop$/i.test(cell(r, 'setType')) || ((side === 'L' || side === 'R') && !entry.sides.includes(side))
       ))))) entry = null
     if (!entry) {
-      entry = { id, sets: [], notes: [], sg: null, no: null, sides: [] }
+      // Whether the bands help is read off the entry's first row (ours writes it on every row).
+      entry = { id, sets: [], notes: [], sg: null, no: null, sides: [], assistCell: own && map.bandAssist !== undefined ? cell(r, 'bandAssist') : null }
       day.at.set(entryKey, entry)
       day.entries.push(entry)
     }
@@ -977,7 +1008,9 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       // The other side of the set the previous row started: same set number, side not yet filled.
       if (prev && prev._sides && prev._no === setNo && !prev._sides.includes(side)) {
         prev.sides[side] = half
-        if (set.bands && !prev.bands) { prev.bands = set.bands; if (set.rig) prev.rig = set.rig }
+        // The set's recorded force is its first line's. A setup this side brings was not the one
+        // that force was judged against, so the force stays but no longer binds.
+        if (set.bands && !prev.bands) { prev.bands = set.bands; if (set.rig) prev.rig = set.rig; if (prev._rec) prev._rec.bind = false }
         // The failure this side showed is the set's, as on the first side.
         if (set.failure) prev.failure = true
         prev._sides.push(side)
@@ -993,6 +1026,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       if (set.failure) row.failure = true
       if (set.tag) row.tag = set.tag
       if (set.note) row.note = set.note
+      if (set._rec) row._rec = set._rec
       list.push(row)
     } else {
       if (own && timed && (side === 'L' || side === 'R')) set.side = side
@@ -1050,9 +1084,9 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
   const dates = days.map(day => day.d)
   const workouts = days.map(day => {
     const d = day.d
-    const entries = day.entries.map(({ id, sets: ss, notes, sg }) => {
+    const entries = day.entries.map(({ id, sets: ss, notes, sg, assistCell }) => {
       // Drops and sides are in the row's unit too. Per-side rows get their summary from the sides.
-      const conv2 = ss.map(({ u, _no, _sides, ...s }) => {
+      const conv2 = ss.map(({ u, _no, _sides, _rec, ...s }) => {
         if (s.w === undefined && !s.sides) return s
         const c = x => convRow({ w: x, u })
         const drops = d => (Array.isArray(d) ? { drops: d.map(x => ({ ...x, w: c(x.w) })) } : {})
@@ -1064,7 +1098,22 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
       })
       const mx = Math.max(0, ...conv2.filter(s => !isWarmupRow(s)).map(s => s.w || 0))
       const note = notes.join(' · ').slice(0, NOTE_MAX)
-      return { id, sets: conv2, topW: mx || null, ...(sg ? { sg } : {}), ...(note ? { note } : {}) }
+      const entry = { id, sets: conv2, topW: mx || null, ...(sg ? { sg } : {}), ...(note ? { note } : {}) }
+      // Stored only where the file differs from the exercise's own default, either way.
+      if (assistCell != null) {
+        const on = /^(yes|true|1)$/i.test(assistCell)
+        if (on !== effectiveAssist({ id })) entry.assisted = on
+      }
+      // The recorded force in kg (to 0.001), its `fp` the imported set's key on this entry, so
+      // after the entry's assistance is set and with this profile's band ids.
+      ss.forEach(({ u, _rec }, k) => {
+        if (!_rec) return
+        const kg = x => Math.round(((u || fileUnit || unit) === 'lb' ? x * LB_TO_KG : x) * 1000) / 1000
+        const fp = _rec.bind ? setupKey(conv2[k], entry, { weight: false }) : null
+        conv2[k].force = { lo: kg(_rec.lo), hi: kg(_rec.hi), ...(_rec.src ? { src: _rec.src } : {}), ...(fp ? { fp } : {}) }
+        if (!fp) recordedUnbound++
+      })
+      return entry
     })
     // A superset is exercises next to each other; one left without a neighbour sharing its
     // tag is not a superset (the same rule history.js's cleanupSg applies).
@@ -1103,7 +1152,7 @@ export function parseWorkoutRows(rows, map, source, { unit = 'kg', customEx = []
     sets, skipped, warmups, fileUnit, mixedUnits, converted, rpeSets, rirSets,
     from: dates[0] || null, to: dates[dates.length - 1] || null,
     // For the summary's choices: every name with its match, what was left out, what could be.
-    names: own ? [] : names, excluded, notesSeen, effortSeen,
+    names: own ? [] : names, excluded, notesSeen, effortSeen, recordedUnbound,
   }
 }
 

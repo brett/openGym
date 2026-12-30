@@ -698,6 +698,10 @@ function ImportSummary({ parsed: initial, text, close }) {
     {have > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
       {t('{0} days already have data here and will be left alone.', have)}
     </div>}
+    {/* A recorded band force whose bands did not come back whole is kept, but not as a load. */}
+    {parsed.recordedUnbound > 0 && <div className="small dim" style={{ marginBottom: 10 }}>
+      {t('Recorded band force kept but not used, its bands didn’t match: {0}', parsed.recordedUnbound)}
+    </div>}
     {/* The file rated its sets. Say so: the column is off by default, so the ratings would
         otherwise arrive invisibly and look like they had been dropped. */}
     {!isBW && (parsed.rirSets + parsed.rpeSets) > 0 && <div className="small dim" style={{ marginBottom: 10 }}>

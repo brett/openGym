@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": "还有第 {1} 组",
   "New setup": "新设置",
   "Most reps at this setup": "这个设置下最多次数",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "已保留记录的弹力带力量但未使用，弹力带不匹配：{0}",
   "doubled": "双股",
   "{0} band": "{0} 根弹力带",
   "{0} bands": "{0} 根弹力带",

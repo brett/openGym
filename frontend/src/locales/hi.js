@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": "सेट {1} पर भी",
   "New setup": "नया सेटअप",
   "Most reps at this setup": "इस सेटअप पर सबसे ज़्यादा रेप",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "दर्ज बैंड फ़ोर्स रखा गया पर इस्तेमाल नहीं हुआ, बैंड मेल नहीं खाए: {0}",
   "doubled": "डबल",
   "{0} band": "{0} बैंड",
   "{0} bands": "{0} बैंड",

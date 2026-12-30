@@ -6140,6 +6140,7 @@ export default {
   "Also sets {1}": "Også sæt {1}",
   "New setup": "Ny opsætning",
   "Most reps at this setup": "Flest reps med denne opsætning",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Registreret elastikkraft gemt men ikke brugt, elastikkerne passede ikke: {0}",
   "doubled": "dobbelt",
   "{0} band": "{0} elastik",
   "{0} bands": "{0} elastikker",

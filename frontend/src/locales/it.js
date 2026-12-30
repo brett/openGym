@@ -6210,6 +6210,7 @@ export default {
   "Also sets {1}": "Anche le serie {1}",
   "New setup": "Nuova configurazione",
   "Most reps at this setup": "Più rip. con questa configurazione",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Forza degli elastici registrata conservata ma non usata, gli elastici non corrispondevano: {0}",
   "doubled": "doppio",
   "{0} band": "{0} elastico",
   "{0} bands": "{0} elastici",

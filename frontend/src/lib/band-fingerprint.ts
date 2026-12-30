@@ -19,11 +19,19 @@ const small = (v: unknown): number => { const n = Number(v); return Number.isInt
 const gearPart = (id: string): string => (id ? (id === '-' ? '%2D' : encodeURIComponent(id)) : '-')
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
-/** Whether a set has a setup at all: bands, or gear. A `rig` with only `dbl` or `n` is none. */
-export function hasSetup(set: unknown): boolean {
-  if (setBandCounts(set).length) return true
+/**
+ * Whether a set has gear: a bar, platform or rope, or spacers or wedges (1 to 20). Bands, their
+ * counts and doubling are not gear. The CSV export reads it to leave out a force recorded with
+ * gear while the file has no gear columns; PR 6 adds them and drops that guard.
+ */
+export function hasGear(set: unknown): boolean {
   const r = rig(set)
   return GEAR.some(k => gear(r, k)) || small(r.sp) > 0 || small(r.wd) > 0
+}
+
+/** Whether a set has a setup at all: bands, or gear. A `rig` with only `dbl` or `n` is none. */
+export function hasSetup(set: unknown): boolean {
+  return setBandCounts(set).length > 0 || hasGear(set)
 }
 
 /**

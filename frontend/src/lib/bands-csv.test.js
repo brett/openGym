@@ -69,7 +69,7 @@ describe('bands in the CSV', () => {
     it('writes the distinct names, the counts in their order and doubled', () => {
       const rows = table()
       const col = name => rows[0].indexOf(name)
-      expect(rows[0].slice(-5, -2)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
+      expect(rows[0].slice(-9, -6)).toEqual(['rep_hold_sec', 'band_counts', 'doubled'])
       expect(rows.slice(1).map(r => [r[col('bands')], r[col('band_counts')], r[col('doubled')]])).toEqual([
         ['Red + Yellow', '2 + 1', 'yes'],
         ['Green', '', 'yes'],
@@ -153,8 +153,8 @@ describe('the range columns', () => {
   ] }] })
   const table = unit => parseCSV(workoutsCSV(doc(unit)).replace(/^\uFEFF/, ''))
 
-  it('are the last two columns, after band_counts and doubled', () => {
-    expect(WORKOUT_COLUMNS.slice(-4)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high'])
+  it('are after band_counts and doubled, before the assist and recorded columns', () => {
+    expect(WORKOUT_COLUMNS.slice(-8)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high', 'band_assist', 'recorded_low', 'recorded_high', 'recorded_source'])
   })
 
   it('write the range in the row\'s unit, counts and doubling included, blank when unknown', () => {
@@ -173,5 +173,120 @@ describe('the range columns', () => {
     const back = parseWorkoutCSV(csv, { unit: 'kg', bands: H })
     expect(back.workouts[0].entries[0].sets[0]).toMatchObject({ bands: ['w', 'k'], rig: { dbl: true } })
     expect(Object.keys(back.workouts[0].entries[0].sets[0]).some(k => /range/.test(k))).toBe(false)
+  })
+})
+
+describe('band_assist and the recorded force (band setups PR 5)', () => {
+  const M = [{ id: 'm', name: 'Mystery', color: '#333333' }, { id: 'r', name: 'Red', color: '#eb5757', kg: 10 }]
+  const fp = '1|b:mx1|S|-|-|-'
+  const doc = (force, extra = {}) => ({ unit: 'kg', bands: M, workouts: [{ id: 'w6', d: '2026-11-06', start: 0, end: 0, name: 'Pull', entries: [
+    { id: '1003', target: { mode: 'reps' }, ...extra, sets: [{ w: 0, r: 8, bands: ['m'], done: true, ...(force ? { force } : {}) }, { w: 0, r: 7, done: true }] },
+  ] }] })
+  const table = S => parseCSV(workoutsCSV(S).replace(/^\uFEFF/, ''))
+  const col = (rows, name) => rows.slice(1).map(r => r[rows[0].indexOf(name)])
+
+  it('writes a current recorded force apart from the range, blank when stale', () => {
+    const rows = table(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp }))
+    expect(col(rows, 'recorded_low')).toEqual(['56.7', ''])
+    expect(col(rows, 'recorded_high')).toEqual(['104.33', ''])
+    expect(col(rows, 'recorded_source')).toEqual(['harambefit', ''])
+    expect(col(rows, 'range_low')).toEqual(['', ''])
+    expect(col(table(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp: '1|b:rx1|S|-|-|-' })), 'recorded_low')).toEqual(['', ''])
+  })
+  it('leaves out a force recorded with gear until the file can carry gear (PR 6)', () => {
+    const geared = { w: 0, r: 8, bands: ['m'], rig: { bar: 'cyberbar' } }
+    const f = { lo: 56.7, hi: 104.33, src: 'harambefit', fp: '1|b:mx1|S|cyberbar|-|-' }
+    const S = doc(null)
+    S.workouts[0].entries[0].sets[0] = { ...geared, done: true, force: f }
+    expect(col(table(S), 'recorded_low')).toEqual(['', ''])
+  })
+  it('in pounds on an lb profile', () => {
+    const rows = table({ ...doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp }), unit: 'lb' })
+    expect(col(rows, 'recorded_low')[0]).toBe('125')
+  })
+  it('a round trip keeps a matching force bound to the imported set', () => {
+    const back = parseWorkoutCSV(workoutsCSV(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp })), { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit', fp })
+    expect(back.recordedUnbound).toBe(0)
+  })
+  it('binds to the importing profile\'s own band ids', () => {
+    const other = [{ id: 'zz', name: 'Mystery', color: '#333333' }]
+    const back = parseWorkoutCSV(workoutsCSV(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp })), { unit: 'kg', bands: other })
+    expect(back.workouts[0].entries[0].sets[0].force.fp).toBe('1|b:zzx1|S|-|-|-')
+  })
+  it('a lossy band match keeps the force without fp and says so', () => {
+    const csv = workoutsCSV(doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp })).replace(',Mystery,', ',Mystery + Mystery,')
+    const back = parseWorkoutCSV(csv, { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+    expect(back.recordedUnbound).toBe(1)
+  })
+  it('a count the import has to clamp leaves the force unbound: it is checked on the set as imported', () => {
+    // Four of Mystery exported (band_counts 4), then the file says 5: withBandCounts keeps 4
+    // (MAX_BAND_COUNT), so the force was not recorded with the setup the set now has.
+    const four = doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp: '1|b:mx4|S|-|-|-' })
+    four.workouts[0].entries[0].sets[0].rig = { n: { m: 4 } }
+    const lines = workoutsCSV(four).split('\n')
+    const at = WORKOUT_COLUMNS.indexOf('band_counts')
+    const cells = lines[1].split(',')
+    expect(cells[at]).toBe('4')
+    cells[at] = '5'
+    lines[1] = cells.join(',')
+    const back = parseWorkoutCSV(lines.join('\n'), { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+    expect(back.recordedUnbound).toBe(1)
+  })
+  it('a per-side set\'s force is on both side rows and binds once to the set', () => {
+    const sided = doc(null)
+    sided.workouts[0].entries[0].sets[0] = { done: true, w: 0, r: 16, bands: ['m'], force: { lo: 56.7, hi: 104.33, src: 'harambefit', fp },
+      sides: { L: { w: 0, r: 8, done: true }, R: { w: 0, r: 8, done: true } } }
+    expect(col(table(sided), 'recorded_low')).toEqual(['56.7', '56.7', ''])
+    const back = parseWorkoutCSV(workoutsCSV(sided), { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit', fp })
+    expect(back.recordedUnbound).toBe(0)
+    // The first side's row names no bands and the second brings them: the force was judged
+    // against no setup, so it stays unbound.
+    const lines = workoutsCSV(sided).split('\r\n')
+    const at = WORKOUT_COLUMNS.indexOf('bands')
+    const cells = lines[1].split(',')
+    expect(cells[at]).toBe('Mystery')
+    cells[at] = ''
+    lines[1] = cells.join(',')
+    const odd = parseWorkoutCSV(lines.join('\r\n'), { unit: 'kg', bands: M })
+    expect(odd.workouts[0].entries[0].sets[0].bands).toEqual(['m'])
+    expect(odd.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.7, hi: 104.33, src: 'harambefit' })
+    expect(odd.recordedUnbound).toBe(1)
+  })
+  it('a force read from an lb file is stored in kg', () => {
+    const back = parseWorkoutCSV(workoutsCSV({ ...doc({ lo: 56.7, hi: 104.33, src: 'harambefit', fp }), unit: 'lb' }), { unit: 'lb', bands: M })
+    expect(back.workouts[0].entries[0].sets[0].force).toEqual({ lo: 56.699, hi: 104.331, src: 'harambefit', fp })
+  })
+  it('every row keeps the header\'s width: drop, cardio, timed and per-side rows', () => {
+    const S = { unit: 'kg', bands: M, workouts: [{ id: 'w7', d: '2026-11-07', start: 0, end: 0, name: 'Mix', entries: [
+      { id: '1003', target: { mode: 'reps' }, assisted: true, sets: [{ w: 20, r: 8, bands: ['m'], done: true, type: 'dropset', drops: [{ w: 10, r: 6 }] }] },
+      { id: '0294', target: { mode: 'reps', side: true }, sets: [{ done: true, w: 10, r: 20, sides: { L: { w: 10, r: 10, done: true }, R: { w: 10, r: 10, done: true } } }] },
+      { id: '2138', target: { mode: 'cardio' }, sets: [{ min: 20, speed: 10, done: true }] },
+      { id: '0464', target: { mode: 'time' }, sets: [{ sec: 60, w: 0, done: true }] },
+    ] }] }
+    const rows = table(S)
+    expect(rows.slice(1).length).toBe(6)
+    for (const r of rows) expect(r.length).toBe(WORKOUT_COLUMNS.length)
+    expect(col(rows, 'band_assist').slice(0, 2)).toEqual(['yes', 'yes'])
+  })
+  it('a blank band_assist on an exercise whose bands help by default stores assisted: false', () => {
+    const S = { unit: 'kg', bands: M, workouts: [{ id: 'w8', d: '2026-11-08', start: 0, end: 0, name: 'Pull', entries: [
+      { id: '0970', target: { mode: 'reps' }, assisted: false, sets: [{ w: 0, r: 8, bands: ['m'], done: true }] },
+      { id: '0970', sg: null, target: { mode: 'reps' }, sets: [{ w: 0, r: 5, bands: ['m'], done: true }] },
+    ] }] }
+    expect(col(table(S), 'band_assist')).toEqual(['', 'yes'])
+    const back = parseWorkoutCSV(workoutsCSV(S), { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries.map(e => e.assisted)).toEqual([false, undefined])
+  })
+  it('band_assist restores an entry-level switch and leaves a default alone', () => {
+    const rows = table(doc(null, { assisted: true }))
+    expect(col(rows, 'band_assist')).toEqual(['yes', 'yes'])
+    const back = parseWorkoutCSV(workoutsCSV(doc(null, { assisted: true })), { unit: 'kg', bands: M })
+    expect(back.workouts[0].entries[0].assisted).toBe(true)
+    const plain = parseWorkoutCSV(workoutsCSV(doc(null)), { unit: 'kg', bands: M })
+    expect('assisted' in plain.workouts[0].entries[0]).toBe(false)
   })
 })

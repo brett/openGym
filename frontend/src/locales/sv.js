@@ -6247,6 +6247,7 @@ export default {
   "Also sets {1}": "Även set {1}",
   "New setup": "Ny uppsättning",
   "Most reps at this setup": "Flest rep med den här uppsättningen",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Sparad bandkraft behålls men används inte, banden stämde inte: {0}",
   "doubled": "dubbelt",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",

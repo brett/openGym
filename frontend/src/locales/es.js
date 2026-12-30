@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": "También las series {1}",
   "New setup": "Configuración nueva",
   "Most reps at this setup": "Más reps con esta configuración",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Fuerza de banda registrada guardada pero no usada, las bandas no coincidían: {0}",
   "doubled": "doblada",
   "{0} band": "{0} banda",
   "{0} bands": "{0} bandas",

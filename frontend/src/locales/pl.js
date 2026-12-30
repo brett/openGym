@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": {"one": "Także seria {1}", "few": "Także serie {1}", "many": "Także serie {1}", "other": "Także serie {1}"},
   "New setup": "Nowe ustawienie",
   "Most reps at this setup": "Najwięcej powt. w tym ustawieniu",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Zapisana siła gum zachowana, ale nieużywana, gumy się nie zgadzały: {0}",
   "doubled": "podwójnie",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gum", "other": "{0} gumy"},

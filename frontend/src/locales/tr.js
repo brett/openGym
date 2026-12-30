@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": "{1}. setler de",
   "New setup": "Yeni düzen",
   "Most reps at this setup": "Bu düzenle en çok tekrar",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Kaydedilen bant kuvveti saklandı ama kullanılmıyor, bantlar eşleşmedi: {0}",
   "doubled": "çift",
   "{0} band": "{0} bant",
   "{0} bands": "{0} bant",

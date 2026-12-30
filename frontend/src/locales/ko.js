@@ -6200,6 +6200,7 @@ export default {
   "Also sets {1}": "{1}세트에도",
   "New setup": "새 설정",
   "Most reps at this setup": "이 설정에서 최다 반복",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "기록된 밴드 힘은 보관했지만 사용하지 않음, 밴드가 일치하지 않음: {0}",
   "doubled": "더블",
   "{0} band": "밴드 {0}개",
   "{0} bands": "밴드 {0}개",

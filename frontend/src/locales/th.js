@@ -6211,6 +6211,7 @@ export default {
   "Also sets {1}": "เซ็ต {1} ด้วย",
   "New setup": "การตั้งค่าใหม่",
   "Most reps at this setup": "ครั้งมากสุดกับการตั้งค่านี้",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "เก็บแรงยางยืดที่บันทึกไว้แต่ไม่ได้ใช้ ยางยืดไม่ตรงกัน: {0}",
   "doubled": "พับคู่",
   "{0} band": "ยางยืด {0} เส้น",
   "{0} bands": "ยางยืด {0} เส้น",

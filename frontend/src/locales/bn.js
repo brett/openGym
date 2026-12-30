@@ -6279,6 +6279,7 @@ export default {
   "Also sets {1}": "সেট {1}-এও",
   "New setup": "নতুন সেটআপ",
   "Most reps at this setup": "এই সেটআপে সর্বাধিক রেপ",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "রেকর্ড করা ব্যান্ড ফোর্স রাখা হয়েছে কিন্তু ব্যবহার হয়নি, ব্যান্ড মেলেনি: {0}",
   "doubled": "ডাবল",
   "{0} band": "{0}টি ব্যান্ড",
   "{0} bands": "{0}টি ব্যান্ড",

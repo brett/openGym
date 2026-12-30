@@ -320,14 +320,15 @@ describe('a note on one set (v1.4.5)', () => {
     ] }] }
     const rows = workoutRows(S)
     const col = name => WORKOUT_COLUMNS.indexOf(name)
-    expect(WORKOUT_COLUMNS.at(-9)).toBe('set_note')
-    expect(WORKOUT_COLUMNS.at(-8)).toBe('tempo')
-    expect(WORKOUT_COLUMNS.at(-7)).toBe('bands')
-    expect(WORKOUT_COLUMNS.at(-6)).toBe('set_color')
+    expect(WORKOUT_COLUMNS.at(-13)).toBe('set_note')
+    expect(WORKOUT_COLUMNS.at(-12)).toBe('tempo')
+    expect(WORKOUT_COLUMNS.at(-11)).toBe('bands')
+    expect(WORKOUT_COLUMNS.at(-10)).toBe('set_color')
     // Hold each rep (1.4.7) went on the end, after them, the band setup's counts and doubling
-    // (band setups PR 2) after that, and the setup's range (PR 1) after those.
-    expect(WORKOUT_COLUMNS.at(-5)).toBe('rep_hold_sec')
-    expect(WORKOUT_COLUMNS.slice(-4)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high'])
+    // (band setups PR 2) after that, the setup's range (PR 1) after those, and whether the bands
+    // help and the recorded force (PR 5) last.
+    expect(WORKOUT_COLUMNS.at(-9)).toBe('rep_hold_sec')
+    expect(WORKOUT_COLUMNS.slice(-8)).toEqual(['band_counts', 'doubled', 'range_low', 'range_high', 'band_assist', 'recorded_low', 'recorded_high', 'recorded_source'])
     expect(rows.map(r => [r[col('note')], r[col('set_note')]])).toEqual([['all good', ''], ['', 'grip slipped']])
   })
 })

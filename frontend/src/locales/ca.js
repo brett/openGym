@@ -6229,6 +6229,7 @@ export default {
   "Also sets {1}": "També les sèries {1}",
   "New setup": "Configuració nova",
   "Most reps at this setup": "Màxim de repeticions amb aquesta configuració",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Força de banda registrada conservada però no utilitzada, les bandes no coincidien: {0}",
   "doubled": "doblada",
   "{0} band": "{0} banda",
   "{0} bands": "{0} bandes",

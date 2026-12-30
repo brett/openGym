@@ -6166,6 +6166,7 @@ export default {
   "Also sets {1}": "ست‌های {1} هم",
   "New setup": "چیدمان جدید",
   "Most reps at this setup": "بیشترین تکرار با این چیدمان",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "نیروی ثبت‌شدهٔ کش نگه داشته شد ولی استفاده نشد، کش‌ها مطابقت نداشتند: {0}",
   "doubled": "دوبل",
   "{0} band": "{0} کش",
   "{0} bands": "{0} کش",

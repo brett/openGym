@@ -6255,6 +6255,7 @@ export default {
   "Also sets {1}": "وأيضًا المجموعات {1}",
   "New setup": "إعداد جديد",
   "Most reps at this setup": "أكثر تكرارات بهذا الإعداد",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "قوة الأشرطة المسجلة محفوظة دون استخدام، لم تتطابق الأشرطة: {0}",
   "doubled": "مزدوج",
   "{0} band": "{0} شريط",
   "{0} bands": "{0} أشرطة",

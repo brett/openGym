@@ -6165,6 +6165,7 @@ export default {
   "Also sets {1}": "Juga set {1}",
   "New setup": "Pengaturan baru",
   "Most reps at this setup": "Repetisi terbanyak dengan pengaturan ini",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Gaya band tercatat disimpan tetapi tidak dipakai, band tidak cocok: {0}",
   "doubled": "ganda",
   "{0} band": "{0} band",
   "{0} bands": "{0} band",

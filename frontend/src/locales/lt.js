@@ -6196,6 +6196,7 @@ export default {
   "Also sets {1}": {"one": "Taip pat serija {1}", "few": "Taip pat serijos {1}", "many": "Taip pat serijos {1}", "other": "Taip pat serijos {1}"},
   "New setup": "Naujas nustatymas",
   "Most reps at this setup": "Daugiausia pak. su šiuo nustatymu",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Įrašyta gumų jėga išsaugota, bet nenaudojama, gumos nesutapo: {0}",
   "doubled": "dvigubai",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumos", "many": "{0} gumos", "other": "{0} gumų"},

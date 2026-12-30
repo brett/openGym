@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasSetup, setupKey, setupLabel, recordedForce, setupLoad } from './band-fingerprint.ts'
+import { hasSetup, hasGear, setupKey, setupLabel, recordedForce, setupLoad } from './band-fingerprint.ts'
 
 // Band setups PR 5: the key for "the same setup". Ids, not names; counts in the key; the entry's
 // assistance; added weight at stored precision; one version prefix.
@@ -47,6 +47,20 @@ describe('setupKey', () => {
     expect(hasSetup({ w: 60, r: 5 })).toBe(false)
     expect(hasSetup({ w: 0, r: 5, rig: { dbl: true, n: { y: 2 } } })).toBe(false)
     expect(setupKey({ w: 60, r: 5 }, E)).toBe(null)
+  })
+})
+
+describe('hasGear', () => {
+  it('reads the gear keys as hasSetup does: bands, doubling and counts are no gear', () => {
+    expect(hasGear({ bands: ['r'], rig: { n: { r: 2 }, dbl: true } })).toBe(false)
+    expect(hasGear({ rig: { bar: ' ' } })).toBe(false)
+    expect(hasGear({ rig: { sp: 0, wd: 21 } })).toBe(false)
+    expect(hasGear({ rig: { bar: 'cyberbar' } })).toBe(true)
+    expect(hasGear({ rig: { plat: 'p' } })).toBe(true)
+    expect(hasGear({ rig: { rope: 'x' } })).toBe(true)
+    expect(hasGear({ rig: { sp: 2 } })).toBe(true)
+    expect(hasGear({ rig: { wd: 20 } })).toBe(true)
+    expect(hasGear(null)).toBe(false)
   })
 })
 

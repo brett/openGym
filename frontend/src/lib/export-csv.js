@@ -18,8 +18,9 @@ import { EXIDX } from './exercises.ts'
 import { capWords } from './format.ts'
 import { MEASUREMENT_FIELDS, builtinCsvColumn, customCsvColumn, customDisplayValue } from './measurements.js'
 import { hasCompletedWork, isWarmupRow, isFailureSet, isSideSet, dropsOf, partialsOf, sidePartialsOf } from './workout-model.ts'
-import { bandsCell, bandsOf, rangedBandsOf, setBandRange, KG_PER_LB } from './bands.js'
+import { bandsCell, bandsOf, rangedBandsOf, setBandRange, effectiveAssist, KG_PER_LB } from './bands.js'
 import { setBandCounts, isDoubled } from './band-setup.ts'
+import { recordedForce, hasGear } from './band-fingerprint.ts'
 import { workoutDay } from './history.ts'
 import { setNoteOf } from './set-notes.js'
 import { setTagCell } from './set-tags.js'
@@ -30,8 +31,9 @@ export const WORKOUT_COLUMNS = [
   'superset_id', 'set', 'set_type', 'side', 'weight', 'unit', 'reps', 'rpe', 'rir', 'distance_km',
   'seconds', 'incline', 'resistance_level', 'partials', 'note', 'set_note', 'tempo', 'bands', 'set_color', 'rep_hold_sec',
   // Appended, so no column an older importer reads moves (band setups PR 2), then the setup's
-  // derived range (band setups PR 1).
+  // derived range (band setups PR 1), then band setups PR 5's assistance and recorded force.
   'band_counts', 'doubled', 'range_low', 'range_high',
+  'band_assist', 'recorded_low', 'recorded_high', 'recorded_source',
 ]
 
 /** One CSV field, RFC 4180: quoted when it holds a comma, a quote or a line break. */
@@ -121,12 +123,25 @@ export function workoutRows(S, { from = null, to = null } = {}) {
       // names, so an older importer still reads the right bands at one of each.
       // The setup's range, low and high (lib/bands.js setBandRange), in the row's unit, blank when a
       // band's range is unknown. Derived, so the importer never reads it back.
+      // Whether the bands help (lib/bands.js effectiveAssist), "yes" or blank on every row of the
+      // entry, drops and cardio rows too.
+      // The set's recorded force (lib/band-fingerprint.ts recordedForce), low, high and source, in
+      // the row's unit, apart from the derived range, and only while it belongs to the set's setup
+      // as it is now. A per-side set's force is the set's, written on each side's row.
       let tagNow = ''
-      const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', '', '', ''])]); noteLeft = '' }
+      const assist = effectiveAssist(e) ? 'yes' : ''
+      const push = (cells, setNote = '', tempo = '', bands = '', hold = '', setup = null, rec = null) => { rows.push([...head, ...exCells, ...cells, noteLeft, setNote, tempo, bands, tagNow, hold, ...(setup || ['', '', '', '']), assist, ...(rec || ['', '', ''])]); noteLeft = '' }
       const setupCells = x => {
         const counts = setBandCounts(x)
         const range = setBandRange(x, ranged)
         return [counts.some(c => c.count > 1) ? counts.map(c => c.count).join(' + ') : '', isDoubled(x) ? 'yes' : '', range ? n(inUnit(range[0])) : '', range ? n(inUnit(range[1])) : '']
+      }
+      // Until PR 6 adds gear columns a file cannot say which gear a force was recorded with, so a
+      // set with gear leaves its force out (the JSON backup keeps it) rather than have the import
+      // bind it to a gearless setup. PR 6 removes the hasGear guard with those columns.
+      const recordedCells = x => {
+        const f = recordedForce(x, e)
+        return f?.current && !hasGear(x) ? [n(inUnit(f.lo)), n(inUnit(f.hi)), f.src || ''] : null
       }
       const cardio = s => !(s.r > 0) && (s.min > 0 || s.speed > 0)
       for (const s of e.sets || []) {
@@ -150,7 +165,7 @@ export function workoutRows(S, { from = null, to = null } = {}) {
           }
           // A side's partials are counted on that side (sidePartialsOf); a straight set's on the set.
           const lp = isSideSet(s) ? sidePartialsOf(s, side) : partialsOf(x)
-          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', '', lp > 0 ? n(lp) : ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '', setupCells(x.bands ? x : s))
+          push([no, type, side, n(x.w || 0), unit, x.sec > 0 && !(x.r > 0) ? '' : n(x.r || 0), ...effort(x), '', x.sec > 0 && !(x.r > 0) ? n(x.sec) : '', '', '', lp > 0 ? n(lp) : ''], setNote, x.sec > 0 && !(x.r > 0) ? '' : tempoOf(e.target, s) || '', bandsCell(x.bands ? x : s, bandsOf(S)), x.sec > 0 && !(x.r > 0) || isWarmupRow(s) ? '' : repHoldOf(e.target, s) || '', setupCells(x.bands ? x : s), recordedCells(s))
           setNote = ''
           // A drop-set's drops follow as rows of their own under the same set number.
           for (const d of dropsOf(x)) push([no, 'drop', side, n(d.w || 0), unit, n(d.r || 0), '', '', '', '', '', '', ''])

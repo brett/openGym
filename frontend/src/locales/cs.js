@@ -6166,6 +6166,7 @@ export default {
   "Also sets {1}": {"one": "Také série {1}", "few": "Také série {1}", "many": "Také série {1}", "other": "Také série {1}"},
   "New setup": "Nové nastavení",
   "Most reps at this setup": "Nejvíc opak. v tomto nastavení",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Uložená síla gum ponechána, ale nepoužita, gumy nesouhlasily: {0}",
   "doubled": "dvojitě",
   "{0} band": "{0} guma",
   "{0} bands": {"one": "{0} guma", "few": "{0} gumy", "many": "{0} gumy", "other": "{0} gum"},

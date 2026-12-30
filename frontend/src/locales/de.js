@@ -6220,6 +6220,7 @@ export default {
   "Also sets {1}": "Auch Sätze {1}",
   "New setup": "Neues Setup",
   "Most reps at this setup": "Meiste Wdh. mit diesem Setup",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Gespeicherte Bandkraft behalten, aber nicht verwendet, die Bänder passten nicht: {0}",
   "doubled": "doppelt",
   "{0} band": "{0} Band",
   "{0} bands": "{0} Bänder",

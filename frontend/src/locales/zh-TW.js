@@ -6193,6 +6193,7 @@ export default {
   "Also sets {1}": "還有第 {1} 組",
   "New setup": "新設定",
   "Most reps at this setup": "這個設定下最多次數",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "已保留記錄的彈力帶力量但未使用，彈力帶不符：{0}",
   "doubled": "雙股",
   "{0} band": "{0} 條彈力帶",
   "{0} bands": "{0} 條彈力帶",

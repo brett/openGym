@@ -6107,6 +6107,7 @@ export default {
   "Also sets {1}": "Myös sarjat {1}",
   "New setup": "Uusi asetelma",
   "Most reps at this setup": "Eniten toistoja tällä asetelmalla",
+  "Recorded band force kept but not used, its bands didn’t match: {0}": "Tallennettu kuminauhan voima säilytetty mutta ei käytössä, kuminauhat eivät täsmänneet: {0}",
   "doubled": "tuplattu",
   "{0} band": "{0} kuminauha",
   "{0} bands": "{0} kuminauhaa",
