@@ -60,7 +60,8 @@ export function trendOf(today, last) {
  * The arrow of a lift. None across a change of assistance, as the live set arrow (set-trend.js
  * sameAssistance). A band lift (a done work set with a setup on either side: bands, or gear;
  * band-setup.ts hasSetup) is read by the live arrows themselves, set N against set N
- * (setTrendsFor): their majority decides, then an extra set (more sets is up). So a band set
+ * (setTrendsFor): their majority decides, then an extra set (more sets is up), and no arrow when
+ * no set compares. So a band set
  * reads the same at the finish as under the row: its setup's load counted (bands, doubling, the
  * bar, a recorded force), the estimated 1RM settling heavier for fewer reps, more band being less
  * on bands that help, and a pair whose load is not known read as it is, without touching the
@@ -73,7 +74,10 @@ function liftTrend(st, entry, lastEntry, today, last) {
   if (![...doneWork(entry), ...doneWork(lastEntry)].some(hasSetup)) return trendOf(today, last)
   const then = { ...lastEn, sets: lastEntry.sets.filter(s => s && s.done && !isWarmupRow(s)) }
   const opts = { unit: profileUnit(st), bands: rangedBandsOf(st), gear: bandGearOf(st), formula: formulaOf(st) }
-  const sum = setTrendsFor(entry, then, opts).reduce((n, tr) => n + (tr ? tr.dir : 0), 0)
+  const trs = setTrendsFor(entry, then, opts)
+  // No set compares (last time held for time, today reps): nothing to say, as under the rows.
+  if (!trs.some(Boolean)) return null
+  const sum = trs.reduce((n, tr) => n + (tr ? tr.dir : 0), 0)
   return Math.sign(sum || today.length - last.length)
 }
 

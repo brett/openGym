@@ -84,6 +84,10 @@ describe('the finish summary agrees with the live set arrow on a band set', () =
     const r = many(ROW, [set(0, 10, ['b-red']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } })], [set(0, 8, ['b-blue']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } })])
     expect(r).toEqual({ live: [1, 0], finish: 1 })
   })
+  test('last time held for time, today reps: no set compares, so no arrow on either', () => {
+    const r = many(ROW, [set(0, 10, ['b-red'])], [set(0, 10, ['b-red']), set(0, 10, ['b-red'])], { prevMore: { target: { mode: 'time' } } })
+    expect(r).toEqual({ live: [null, null], finish: null })
+  })
   test('on bands that help, less band is up on both', () => {
     const r = both(BAND_PULLUP, set(0, 8, ['b-blue']), set(0, 8, ['b-red']))
     expect(r).toEqual({ live: 1, finish: 1 })
