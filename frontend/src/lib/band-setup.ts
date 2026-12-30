@@ -211,16 +211,45 @@ export function withRigGear<T extends SetRow>(set: T, patch: Partial<Record<'bar
 /**
  * A plan slot's starting rig (band setups PR 6): doubling, only with bands, and the gear keys. No
  * counts (a planned band is one) and no other keys. Null when nothing is left.
+ *
+ * Unlike a set's, a slot's bar, platform and rope have three states: a gear id; `false`, None
+ * picked (no bar, whatever the profile's default); and missing, the profile's default
+ * (lib/band-gear.ts slotSetup). `false` never reaches a set: a session starts from slotSetup, and
+ * every set reader (rigGearOf, the setup key) takes anything but an id as none. An older app
+ * keeps the slot's `rig` whole (it is a slot key it does not know), so `false` survives it.
  */
 export function cleanSlotRig(rig: unknown, hasBands: boolean): SetRig | null {
   if (!isMap(rig)) return null
   const g = rigGearOf({ rig })
   const out: SetRig = {}
   if (hasBands && rig.dbl === true) out.dbl = true
-  for (const k of ['bar', 'plat', 'rope'] as const) if (g[k]) out[k] = g[k]
+  for (const k of ['bar', 'plat', 'rope'] as const) {
+    if (g[k]) out[k] = g[k]
+    else if (rig[k] === false) out[k] = false
+  }
   if (g.sp) out.sp = g.sp
   if (g.wd) out.wd = g.wd
   return Object.keys(out).length ? out : null
+}
+
+/**
+ * A slot's rig with these gear keys changed, as the slot editor and the MCP set them: an id is
+ * that entry, null or '' is None (`false`, so the profile's default does not come back); spacers
+ * and wedges as withRigGear. The rest of the rig is kept. Never mutates.
+ */
+export function withSlotGear(rig: unknown, patch: Partial<Record<'bar' | 'plat' | 'rope', string | null>> & { sp?: number | null; wd?: number | null }): SetRig {
+  const out: SetRig = { ...(isMap(rig) ? rig : {}) }
+  for (const k of ['bar', 'plat', 'rope'] as const) {
+    if (!(k in patch)) continue
+    out[k] = gearId(patch[k]) || false
+  }
+  for (const k of ['sp', 'wd'] as const) {
+    if (!(k in patch)) continue
+    const n = gearCount(patch[k])
+    if (n) out[k] = n
+    else delete out[k]
+  }
+  return out
 }
 
 /** Whether a row is still to do: neither it nor either of its sides has been ticked. */

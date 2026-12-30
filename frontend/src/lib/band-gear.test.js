@@ -1,11 +1,11 @@
 // Band setups PR 6: a set's gear (rig.bar, rig.plat, rig.rope, rig.sp, rig.wd) and the profile's
 // bars, platforms and ropes (S.bandGear).
 import { describe, expect, it } from 'vitest'
-import { rigGearOf, withRigGear, hasGear, hasSetup, cleanSlotRig } from './band-setup.ts'
+import { rigGearOf, withRigGear, hasGear, hasSetup, cleanSlotRig, withSlotGear } from './band-setup.ts'
 import { hasSetup as fpHasSetup, hasGear as fpHasGear } from './band-fingerprint.ts'
 import {
   cleanGear, newGearId, findGear, withGearDefaults, withGearPreset, gearFromName,
-  setSetupRange, setSetupLoad, GEAR_LIST_MAX, EMPTY_GEAR,
+  setSetupRange, setSetupLoad, GEAR_LIST_MAX, EMPTY_GEAR, slotSetup,
 } from './band-gear.ts'
 import { CYBERPLATE_X3 } from './band-gear-presets.ts'
 import { setBandRange, setBandLoad } from './bands.js'
@@ -49,6 +49,39 @@ describe('a set\'s gear', () => {
     expect(cleanSlotRig({ dbl: true, bar: 'cyberbar', n: { w: 2 }, x: 1, sp: 0 }, true)).toEqual({ dbl: true, bar: 'cyberbar' })
     expect(cleanSlotRig({ dbl: true }, false)).toBe(null)
     expect(cleanSlotRig(null, true)).toBe(null)
+  })
+  // Codex (band setups PR 5 + 6): a slot's None has to be told apart from "never set", or a default
+  // bar cleared in the slot editor or through the MCP came back on the next session.
+  it('a slot keeps an explicit None (false) per bar, platform and rope', () => {
+    expect(cleanSlotRig({ bar: false, plat: '', rope: null }, true)).toEqual({ bar: false })
+    expect(cleanSlotRig({ bar: false, plat: 'p', rope: false, dbl: true }, false)).toEqual({ bar: false, plat: 'p', rope: false })
+    expect(cleanSlotRig({}, true)).toBe(null)
+  })
+  it('the slot editor and MCP write None as false, an id as itself, and keep the rest', () => {
+    expect(withSlotGear({ dbl: true, bar: 'cb', x: 1 }, { bar: null })).toEqual({ dbl: true, bar: false, x: 1 })
+    expect(withSlotGear({ bar: false }, { bar: 'cb', plat: '', sp: 2 })).toEqual({ bar: 'cb', plat: false, sp: 2 })
+    expect(withSlotGear({ sp: 2, wd: 1 }, { sp: 0, wd: null })).toEqual({})
+    expect(withSlotGear(undefined, { rope: 'bk' })).toEqual({ rope: 'bk' })
+  })
+})
+
+describe('the setup a plan slot starts with (slotSetup)', () => {
+  const G = cleanGear({ bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }, { id: 'x3', name: 'X3 Bar', kg: 2 }], platforms: [{ id: 'cp', name: 'CyberPlate' }], ropes: [{ id: 'bk', name: 'Black' }], dflt: { bar: 'cb', plat: 'cp', rope: 'bk' } })
+  it('each bar, platform and rope the slot does not name is the profile\'s default', () => {
+    expect(slotSetup({ bands: ['r'] }, G)).toEqual({ bands: ['r'], rig: { bar: 'cb', plat: 'cp', rope: 'bk' } })
+    expect(slotSetup({ bands: ['r'], rig: {} }, G)).toEqual({ bands: ['r'], rig: { bar: 'cb', plat: 'cp', rope: 'bk' } })
+    expect(slotSetup({ bands: ['r'], rig: { dbl: true, bar: 'x3', sp: 2 } }, G)).toEqual({ bands: ['r'], rig: { dbl: true, bar: 'x3', plat: 'cp', rope: 'bk', sp: 2 } })
+  })
+  it('None is none: no default comes back, and nothing false reaches the set', () => {
+    expect(slotSetup({ bands: ['r'], rig: { bar: false } }, G)).toEqual({ bands: ['r'], rig: { plat: 'cp', rope: 'bk' } })
+    expect(slotSetup({ bands: ['r'], rig: { bar: false, plat: false, rope: false } }, G)).toEqual({ bands: ['r'] })
+    expect(slotSetup({ bands: ['r'] }, EMPTY_GEAR)).toEqual({ bands: ['r'] })
+  })
+  it('defaults come with planned bands only, as a set\'s first band brings them', () => {
+    expect(slotSetup({}, G)).toBe(null)
+    expect(slotSetup({ rig: {} }, G)).toBe(null)
+    expect(slotSetup({ rig: { bar: false, dbl: true } }, G)).toBe(null)
+    expect(slotSetup({ rig: { bar: 'x3', dbl: true } }, G)).toEqual({ rig: { bar: 'x3' } })
   })
 })
 

@@ -140,6 +140,20 @@ test('an older app saving a routine keeps the pyramid it does not know', () => {
   assert.ok(next.routines[0]._f.ex >= NOW);   // its weight change is still an edit of its own
 });
 
+// Band setups PR 6: a slot's None is `false` on its gear key (frontend lib/band-setup.ts
+// cleanSlotRig), so the profile's default bar does not come back. An older app that does not know
+// `rig` saves the slot without it, and the rig comes back whole, None included.
+test('an older app saving a routine keeps a slot\'s rig with a bar set to None', () => {
+  const cur = stored();
+  cur.routines[0].ex = [{ id: '0784', sets: 3, mode: 'reps', reps: 12, weight: 0, bands: ['b-red'], rig: { dbl: true, bar: false, plat: 'cp' } }];
+  const next = clone(cur);
+  delete next.edited; delete next.deleted;
+  next.routines[0].ex = [{ id: '0784', sets: 4, mode: 'reps', reps: 12, weight: 0, bands: ['b-red'] }];
+  stampPut(cur, next, { overRead: true, stamped: false, now: NOW });
+  assert.deepEqual(next.routines[0].ex[0].rig, { dbl: true, bar: false, plat: 'cp' });
+  assert.equal(next.routines[0].ex[0].sets, 4);
+});
+
 test('an older app keeps the fields it does not know everywhere: settings, entries, sets', () => {
   const cur = stored();
   cur.accentCustom = '#ff00aa'; cur.showRir = true;

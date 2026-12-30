@@ -268,18 +268,24 @@ describe('bands on a slot (#1371)', () => {
     expect(r.problems).toBeUndefined()
     expect(r.routine.ex[0].rig).toEqual({ bar: 'cb' })
   })
-  test('update keeps the rig unless told; "" and 0 take a key away', () => {
+  test('update keeps the rig unless told; "" is None and 0 takes a count away', () => {
     const S = geared()
     S.routines[0].ex.push({ id: '0784', sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['b-red'], rig: { dbl: true, bar: 'cb', sp: 2 } })
     const keep = [{ exercise: '0025' }, { exercise: '0025' }]
     let r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', reps: 10 }] })
     expect(r.routine.ex[2].rig).toEqual({ dbl: true, bar: 'cb', sp: 2 })
+    // "" is None, kept as false: an emptied key would read as "the profile's default" and bring
+    // a default bar back (Codex, band setups PR 5 + 6; lib/band-gear.ts slotSetup).
     r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bar: '', spacers: 0 }] })
-    expect(r.routine.ex[2].rig).toEqual({ dbl: true })
+    expect(r.routine.ex[2].rig).toEqual({ dbl: true, bar: false })
+    r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bar: '', spacers: 0, doubled: false }] })
+    expect(r.routine.ex[2].rig).toEqual({ bar: false })
     // Emptied, the rig is written as {} rather than taken away: an MCP write is not stamped, and
     // the server puts back a key the stored slot has and the sent one lacks (api/sync-stamps.js
-    // keepKeys), as EMPTY_META does for a group's meta. Every reader takes {} as no rig.
-    r = updateRoutine(S, 'r1', { exercises: [...keep, { exercise: '0784', bar: '', spacers: 0, doubled: false }] })
+    // keepKeys), as EMPTY_META does for a group's meta. {} names no gear: the profile's defaults.
+    const spacersOnly = structuredClone(S)
+    spacersOnly.routines[0].ex[2].rig = { sp: 2 }
+    r = updateRoutine(spacersOnly, 'r1', { exercises: [...keep, { exercise: '0784', spacers: 0 }] })
     expect(r.routine.ex[2].rig).toEqual({})
   })
   test('doubling goes when the bands go; a slot that never had a rig gets none', () => {

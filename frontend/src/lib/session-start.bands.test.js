@@ -102,17 +102,33 @@ describe('a plan slot\'s rig seeds a session (band setups PR 6)', () => {
     const again = stateWith(cfg, [{ w: 0, r: 5, done: true, bands: ['y'] }])
     again.S.bandGear = S.bandGear
     expect(work(buildPlannedEntry(again.S, cfg, again.routine))[0].rig).toBeUndefined()
-    // A slot with a rig never takes the defaults; an emptied one ({}) is no rig and does.
+    // A slot's bar, platform or rope that it does not name is the default (each picker starts from
+    // bandGear.dflt), whatever else its rig holds; an emptied rig ({}) names none.
     const ridged = { ...cfg, rig: { sp: 2 } }
     const third = stateWith(ridged, [])
     third.S.workouts = []
     third.S.bandGear = S.bandGear
-    expect(work(buildPlannedEntry(third.S, ridged, third.routine))[0].rig).toEqual({ sp: 2 })
+    expect(work(buildPlannedEntry(third.S, ridged, third.routine))[0].rig).toEqual({ bar: 'cb', sp: 2 })
     const emptied = { ...cfg, rig: {} }
     const fourth = stateWith(emptied, [])
     fourth.S.workouts = []
     fourth.S.bandGear = S.bandGear
     expect(work(buildPlannedEntry(fourth.S, emptied, fourth.routine))[0].rig).toEqual({ bar: 'cb' })
+  })
+  // Codex (band setups PR 5 + 6): a default bar cleared to None on the slot came back on every
+  // session, since an emptied slot rig read as never set.
+  it('a slot\'s None keeps the default away, and only that one', () => {
+    const cfg = { id: BAND_EX, mode: 'reps', sets: 2, reps: 8, weight: 0, bands: ['r'], rig: { bar: false } }
+    const { S, routine } = stateWith(cfg, [])
+    S.workouts = []
+    S.bandGear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], ropes: [{ id: 'bk', name: 'Black' }], dflt: { bar: 'cb', rope: 'bk' } }
+    const rows = work(buildPlannedEntry(S, cfg, routine))
+    expect(rows.map(s => [s.bands, s.rig])).toEqual([[['r'], { rope: 'bk' }], [['r'], { rope: 'bk' }]])
+    const none = { ...cfg, rig: { bar: false, rope: false } }
+    const again = stateWith(none, [])
+    again.S.workouts = []
+    again.S.bandGear = S.bandGear
+    expect(work(buildPlannedEntry(again.S, none, again.routine)).map(s => [s.bands, 'rig' in s])).toEqual([[['r'], false], [['r'], false]])
   })
   it('a gear-only slot seeds its gear with no bands', () => {
     const cfg = { id: BAND_EX, mode: 'reps', sets: 1, reps: 8, weight: 0, rig: { bar: 'cb', dbl: true } }

@@ -300,7 +300,8 @@ describe('a slot\'s doubling and gear (band setups PR 6)', () => {
     const res = await createRoutineTool.handler(params, { env, fetchImpl })
     expect(res.saved).toBe(true)
     const saved = s.puts[0].state
-    expect(saved.routines[0].ex[0].rig).toEqual({ dbl: true, bar: 'cb' })
+    // "" is None, kept as false so a default does not come back (lib/band-setup.ts cleanSlotRig).
+    expect(saved.routines[0].ex[0].rig).toEqual({ dbl: true, bar: 'cb', plat: false, rope: false })
     _seedStateForTests(saved)
     const r = getRoutine.handler({ routine_id: saved.routines[0].id })
     expect(r.exercises[0].start_setup).toEqual({ bands: ['Red'], doubled: true, bar: 'CyberBar', platform: null, rope: null, spacers: 0, wedges: 0 })
@@ -321,5 +322,30 @@ describe('a slot\'s doubling and gear (band setups PR 6)', () => {
     const r = getRoutine.handler({ routine_id: 'r1' })
     expect(r.exercises[0].start_setup).toEqual({ bands: [], doubled: false, bar: 'bar', platform: null, rope: null, spacers: 2, wedges: 0 })
     expect(r.exercises[1].start_setup).toBeUndefined()
+  })
+
+  // Codex (band setups PR 5 + 6): clearing a default bar through the MCP wrote rig: {}, which a
+  // session reads as "use the defaults", so the bar and its load came back.
+  test('"" clears a default bar for good: saved as None, read back and seeded without it', async () => {
+    const { _seedStateForTests } = await import('../src/state.js')
+    const { getRoutine, previewSession } = await import('../src/tools.js')
+    const gear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [{ id: 'cp', name: 'CyberPlate' }], ropes: [], dflt: { bar: 'cb', plat: 'cp' } }
+    const start = { ...doc(), bandGear: gear, routines: [{ id: 'r1', name: 'Home', ex: [
+      { id: '0784', mode: 'reps', sets: 2, reps: 12, weight: 0, bands: ['b-red'], rig: { bar: 'cb', dbl: true } },
+      { id: '0784', mode: 'reps', sets: 2, reps: 12, weight: 0, bands: ['b-red'] },
+    ] }] }
+    // A slot that names no gear starts with the defaults, and says so.
+    _seedStateForTests(start)
+    expect(getRoutine.handler({ routine_id: 'r1' }).exercises[1].start_setup).toMatchObject({ bar: 'CyberBar', platform: 'CyberPlate' })
+    const { s, env, fetchImpl } = stubFetch(start)
+    const res = await updateRoutineTool.handler({ routine_id: 'r1', exercises: [{ exercise: '0784', bar: '' }, { exercise: '0784', platform: '' }] }, { env, fetchImpl })
+    expect(res.saved).toBe(true)
+    const saved = s.puts[0].state
+    expect(saved.routines[0].ex.map(x => x.rig)).toEqual([{ dbl: true, bar: false }, { plat: false }])
+    _seedStateForTests(saved)
+    const r = getRoutine.handler({ routine_id: 'r1' })
+    expect(r.exercises.map(x => [x.start_setup.bar, x.start_setup.platform])).toEqual([[null, 'CyberPlate'], ['CyberBar', null]])
+    const p = previewSession.handler({ routine_id: 'r1' })
+    expect(p.exercises.map(x => [x.opening_sets[0].setup.bar, x.opening_sets[0].setup.platform])).toEqual([[null, 'CyberPlate'], ['CyberBar', null]])
   })
 })

@@ -59,8 +59,8 @@ import './views/Community.css'
 import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
 import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist, bandRangeText } from './lib/bands.js'
-import { bandGearOf } from './lib/band-gear.ts'
-import { rigGearOf, withRigGear, cleanSlotRig } from './lib/band-setup.ts'
+import { bandGearOf, slotSetup } from './lib/band-gear.ts'
+import { rigGearOf, withSlotGear, cleanSlotRig } from './lib/band-setup.ts'
 import { GearFields, gearSheet } from './components/BandGear.jsx'
 import { BandChips } from './components/Bands.jsx'
 import { Button, Slider, Switch, Segmented, SelectRow, Row, TextField, NumberField, MultiSelectRow, Check, openSelectSheet } from './components/ui.jsx'
@@ -3399,8 +3399,10 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
             })}
             options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
         </fieldset>
-        <GearFields value={rigGearOf({ rig: c.rig })} gear={bandGearOf(live)} onOpenGear={() => gearSheet()}
-          onChange={patch => setC(x => ({ ...x, rig: withRigGear({ rig: x.rig || {} }, patch).rig || {} }))} />
+        {/* The gear each set starts with (lib/band-gear.ts slotSetup): the slot's own, else the
+            profile's default; None is saved as false, so the default does not come back. */}
+        <GearFields value={rigGearOf(slotSetup({ bands: c.bands, rig: c.rig }, bandGearOf(live)))} gear={bandGearOf(live)} onOpenGear={() => gearSheet()}
+          onChange={patch => setC(x => ({ ...x, rig: withSlotGear(x.rig, patch) }))} />
       </div>}
       {/* Off keeps the list as `pyramidDraft`, so a stray tap does not lose it before Save
           (save writes neither field unless the toggle is on). */}

@@ -9,7 +9,7 @@
 // by id in rig.bar, rig.plat and rig.rope (lib/band-setup.ts rigGearOf). There is no catalogue in
 // code: presets copy entries in (lib/band-gear-presets.ts, the fork's).
 import { setBandsOf, setBandRange, LB_PER_KG } from './bands.js'
-import { rigGearOf, rigOf } from './band-setup.ts'
+import { rigGearOf, rigOf, cleanSlotRig, hasSetup } from './band-setup.ts'
 import type { SetRow } from '../types/model.ts'
 
 export const GEAR_LIST_MAX = 24
@@ -88,6 +88,29 @@ export function withGearDefaults<T extends SetRow>(set: T, gear: BandGear): T {
   if (!d.bar && !d.plat && !d.rope) return set
   const rig = { ...(rigOf(set) || {}), ...(d.bar ? { bar: d.bar } : {}), ...(d.plat ? { plat: d.plat } : {}), ...(d.rope ? { rope: d.rope } : {}) }
   return { ...set, rig }
+}
+
+/**
+ * The setup a plan slot starts each set with (band setups PR 6), as a set: its bands, its doubling,
+ * and per bar, platform and rope the slot's own (an id), none (`false`, None picked), or, when it
+ * names neither, the profile's default, which comes with planned bands only, as a set's first band
+ * brings it (the spec: each picker starts "from `bandGear.dflt`"). Spacers and wedges as the slot
+ * has them. Null when that is no setup. Seeding, the slot editor and the MCP's get_routine read
+ * this one rule.
+ */
+export function slotSetup(slot: { bands?: unknown; rig?: unknown } | null | undefined, gear: BandGear): SetRow | null {
+  const bands: string[] = setBandsOf({ bands: slot?.bands })
+  const own = cleanSlotRig(slot?.rig, bands.length > 0) || {}
+  const rig: Record<string, unknown> = {}
+  if (own.dbl === true) rig.dbl = true
+  for (const k of ['bar', 'plat', 'rope'] as const) {
+    const id = typeof own[k] === 'string' ? own[k] : own[k] === false ? undefined : bands.length ? gear.dflt[k] : undefined
+    if (id) rig[k] = id
+  }
+  if (own.sp) rig.sp = own.sp
+  if (own.wd) rig.wd = own.wd
+  const out = { ...(bands.length ? { bands } : {}), ...(Object.keys(rig).length ? { rig } : {}) } as SetRow
+  return hasSetup(out) ? out : null
 }
 
 /** `gear` with a preset's entries it lacks (by id) and its unset defaults. Never overwrites. */

@@ -78,11 +78,33 @@ describe('a plan slot\'s doubling and gear (band setups PR 6)', () => {
     expect(mergeSlotEdit(slot, saved)).not.toHaveProperty('rig')
   })
 
-  it('None on the only gear and Singled save no rig', () => {
+  // Codex (band setups PR 5 + 6): None was saved as no rig, which a session reads as "use the
+  // defaults", so a default bar cleared here came back. None is saved as false.
+  it('None on the only gear saves None (false), and Singled no doubling', () => {
     const v = open({ sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['r'], rig: { dbl: true, bar: 'cb' } })
     act(() => button(v.host, 'Singled').click())
     choose(v.host, 'Bar', 'None')
     v.save()
-    expect(v.onSave.mock.calls[0][0]).not.toHaveProperty('rig')
+    expect(v.onSave.mock.calls[0][0].rig).toEqual({ bar: false })
+  })
+
+  it('shows the default gear a slot that names none starts with, and None keeps it away', () => {
+    const dflt = { ...GEAR, dflt: { bar: 'cb' } }
+    const v = open({ sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['r'] }, { bandGear: dflt })
+    expect(rowTitled(v.host, 'Bar').querySelector('.lrow-v').textContent).toBe('CyberBar')
+    choose(v.host, 'Bar', 'None')
+    expect(rowTitled(v.host, 'Bar').querySelector('.lrow-v').textContent).toBe('None')
+    v.save()
+    expect(v.onSave.mock.calls[0][0].rig).toEqual({ bar: false })
+  })
+
+  it('a slot\'s own None reads None over a default; spacers alone keep the default bar', () => {
+    const dflt = { ...GEAR, dflt: { bar: 'cb' } }
+    const v = open({ sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['r'], rig: { bar: false } }, { bandGear: dflt })
+    expect(rowTitled(v.host, 'Bar').querySelector('.lrow-v').textContent).toBe('None')
+    const w = open({ sets: 3, reps: 12, mode: 'reps', weight: 0, bands: ['r'], rig: { sp: 2 } }, { bandGear: dflt })
+    expect(rowTitled(w.host, 'Bar').querySelector('.lrow-v').textContent).toBe('CyberBar')
+    w.save()
+    expect(w.onSave.mock.calls[0][0].rig).toEqual({ sp: 2 })
   })
 })

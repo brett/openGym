@@ -39,8 +39,8 @@ import { cleanRepHold } from '../../frontend/src/lib/rep-hold.ts'
 import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
 import { bandsOf, setBandsOf, rangedBandsOf, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
-import { setBandCounts, isDoubled, bandKitOf, rigGearOf, cleanSlotRig } from '../../frontend/src/lib/band-setup.ts'
-import { bandGearOf, setSetupRange, EMPTY_GEAR } from '../../frontend/src/lib/band-gear.ts'
+import { setBandCounts, isDoubled, bandKitOf, rigGearOf } from '../../frontend/src/lib/band-setup.ts'
+import { bandGearOf, setSetupRange, EMPTY_GEAR, slotSetup } from '../../frontend/src/lib/band-gear.ts'
 import { hasSetup, recordedForce, setupKey, setupLabel } from '../../frontend/src/lib/band-fingerprint.ts'
 import { savedEntryMarks } from '../../frontend/src/lib/set-records.js'
 import { lastAtSetup } from '../../frontend/src/lib/setup-last.js'
@@ -116,13 +116,17 @@ export function gearView(s, gear) {
   return { bar: name('bars', g.bar, 'bar'), platform: name('platforms', g.plat, 'platform'), rope: name('ropes', g.rope, 'rope'), spacers: g.sp, wedges: g.wd }
 }
 
-/** A plan slot's starting setup for get_routine: null when it has no bands and no rig ({} is none). */
+/**
+ * A plan slot's starting setup for get_routine, as a session starts it (frontend lib/band-gear.ts
+ * slotSetup): the slot's own gear, None for one set to None, else the profile's default. Null when
+ * that is no setup.
+ */
 function startSetupOf(cfg, S) {
-  const ids = setBandsOf({ bands: cfg.bands })
-  const rig = cleanSlotRig(cfg.rig, ids.length > 0)
-  if (!ids.length && !rig) return null
+  const gear = bandGearOf(S)
+  const setup = slotSetup(cfg, gear)
+  if (!setup) return null
   const names = new Map(bandsOf(S).map(b => [b.id, b.name]))
-  return { bands: ids.map(id => names.get(id) || 'band'), doubled: rig?.dbl === true, ...gearView({ rig }, bandGearOf(S)) }
+  return { bands: setBandsOf(setup).map(id => names.get(id) || 'band'), doubled: setup.rig?.dbl === true, ...gearView(setup, gear) }
 }
 
 /**

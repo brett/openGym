@@ -133,8 +133,8 @@ export interface RoutineSlot {
   /** The bands each set starts with (lib/bands.js setBandsOf). */
   bands?: string[]
   /** How each set starts beyond its bands (band setups PR 6, lib/band-setup.ts cleanSlotRig):
-   *  doubled (only with bands) and the gear, by id. No counts. {} is none. */
-  rig?: { dbl?: true; bar?: string; plat?: string; rope?: string; sp?: number; wd?: number; [key: string]: unknown }
+   *  doubled (only with bands) and the gear: an id, false for None, missing for the profile's default (lib/band-gear.ts slotSetup). No counts. */
+  rig?: { dbl?: true; bar?: string | false; plat?: string | false; rope?: string | false; sp?: number; wd?: number; [key: string]: unknown }
   [key: string]: unknown
 }
 

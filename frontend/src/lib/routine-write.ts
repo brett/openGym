@@ -22,7 +22,7 @@ import { tidyFolder, cleanFolder, foldersOf, FOLDER_MAX } from './routine-folder
 import { cleanOwnRow, MAX_OWN_WARMUPS, OWN_PCT_MIN, OWN_PCT_MAX, OWN_REPS_MAX } from './warmup-ramp.js'
 import { bandsOf, usesBands, setBandsOf, MAX_SET_BANDS } from './bands.js'
 import { findGear, bandGearOf } from './band-gear.ts'
-import { withRigGear, withDoubled, cleanSlotRig, SP_WD_MAX } from './band-setup.ts'
+import { withSlotGear, withDoubled, cleanSlotRig, SP_WD_MAX } from './band-setup.ts'
 import { isTmPolicy } from './training-max.ts'
 import { isBackoff, backoffPctOf, BACKOFF_PCT_MIN, BACKOFF_PCT_MAX } from './backoff.js'
 import { failureFieldsOf } from './failure-selection.ts'
@@ -189,7 +189,8 @@ export function weekdaysOf(list: unknown): Weekdays {
 // A slot's starting rig (band setups PR 6), or none. A slot that had one keeps the key as {}
 // rather than losing it: a routine written through the MCP is not stamped, and the server puts back
 // a key the stored slot has and the sent one lacks (EMPTY_META below says why). Every reader
-// (lib/band-setup.ts cleanSlotRig) takes {} as no rig.
+// (lib/band-gear.ts slotSetup) takes {} as a rig that names nothing: the profile's default gear.
+// None is never {}: it is `false` on its key (lib/band-setup.ts cleanSlotRig).
 function setSlotRig(slot: PlanSlot, rig: PlanSlot['rig'] | null): void {
   if (rig) slot.rig = rig
   else if (slot.rig) slot.rig = {}
@@ -357,7 +358,9 @@ function slotOf(S: RoutineProfile, ex: RoutineExerciseInput | null | undefined, 
     const bandsNow = setBandsOf({ bands: slot.bands })
     if (ex?.doubled === true && !bandsNow.length) fail('doubled', { problem: 'doubled needs the bands it doubles' })
     if (ok) {
-      let row: SetRow = withRigGear({ bands: bandsNow, rig: slot.rig || {} } as SetRow, patch)
+      // A bar, platform or rope given as "" is None, kept as false so the profile's default does
+      // not come back when a session starts (lib/band-setup.ts withSlotGear, band-gear.ts slotSetup).
+      let row: SetRow = { bands: bandsNow, rig: withSlotGear(slot.rig, patch) } as SetRow
       if (ex?.doubled != null) row = withDoubled(row, ex.doubled === true)
       setSlotRig(slot, cleanSlotRig(row.rig, bandsNow.length > 0))
     }
