@@ -10,12 +10,14 @@ import Workout from './Workout.jsx'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { editCompletedSession, saveWorkoutEdit } from '../lib/session-edit.js'
-import { savedEntryMarks } from '../lib/set-records.js'
+import { savedEntryMarks, savedWorkoutMarks } from '../lib/set-records.js'
 import { setKnownBands } from '../lib/bands.js'
+import { bindUI } from '../components/ui.jsx'
 
 vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+bindUI(useUI) // SelectRow opens its options as a sheet of the ui store (App.jsx binds it at boot).
 const clone = v => JSON.parse(JSON.stringify(v))
 const ROW = '1003'
 const BANDS = [{ id: 'r', name: 'Red', color: '#eb5757', kg: 10 }, { id: 'y', name: 'Yellow', color: '#f2c94c', kg: 5 }]
@@ -114,5 +116,88 @@ describe('editing a past workout\'s band sets', () => {
     S.active.entries[0].assisted = true
     saveWorkoutEdit(S)
     expect(S.workouts.find(w => w.id === 'b').entries[0].assisted).toBe(true)
+  })
+})
+
+// Band setups PR 6 (Brett, 2026-12-30: "you should also be able to edit the equipment used"): the
+// bar, platform and rope pickers and the spacers and wedges work on a past workout's done sets,
+// copy down there as a band tap does, and Save keeps them.
+const GEAR = {
+  bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }, { id: 'x3', name: 'X3 Bar', kg: 1.8 }],
+  platforms: [{ id: 'cp', name: 'CyberPlate' }],
+  ropes: [{ id: 'bk', name: 'Black' }],
+  dflt: { bar: 'cb', plat: 'cp', rope: 'bk' },
+}
+const rowTitled = (host, title) => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
+function choose(host, rowTitle, option) {
+  act(() => rowTitled(host, rowTitle).click())
+  const pick = mount(<Sheet id={useUI.getState().sheets.at(-1).id} />)
+  act(() => rowTitled(pick, option).click())
+}
+const button = (host, text) => [...host.querySelectorAll('button')].find(b => b.textContent === text)
+// a, b and c as above without a bar; b (Red, Red, Yellow, or the given sets) is opened in the editor.
+function gearState(bSets = [band(10, ['r']), band(10, ['r']), band(9, ['y'])]) {
+  const S = clone(DEF)
+  Object.assign(S, { unit: 'kg', workoutView: 'list', bands: BANDS, bandGear: GEAR })
+  S.workouts = [
+    wk('a', '2026-10-01', [band(9, ['r']), band(8, ['r'])]),
+    wk('b', '2026-10-05', bSets),
+    wk('c', '2026-10-09', [band(14, ['r']), band(13, ['r'])]),
+  ]
+  editCompletedSession(S, 'b')
+  return S
+}
+const editSets = () => useStore.getState().S.active.entries[0].sets
+const saved = id => useStore.getState().S.workouts.find(w => w.id === id)
+
+describe('gear on a past workout (band setups PR 6, Brett 2026-12-30)', () => {
+  it('picks a bar on a done set, copies it down to the done sets with the same old setup, and Save keeps it', () => {
+    const S0 = gearState()
+    const before = clone(S0.workouts.filter(w => w.id !== 'b'))
+    const host = render(S0)
+    choose(openSheet(host, 0), 'Bar', 'CyberBar')
+    // Set 2 had set 1's old setup and follows although it is done (PR 5's editor rule); set 3
+    // (Yellow) differed and keeps its own.
+    expect(editSets().map(s => s.rig?.bar)).toEqual(['cb', 'cb', undefined])
+    expect(editSets().every(s => s.done)).toBe(true)
+    choose(openSheet(host, 2), 'Rope', 'Black')
+    expect(editSets().map(s => s.rig?.rope)).toEqual([undefined, undefined, 'bk'])
+    act(() => { useStore.getState().saveHistoryEdit() })
+    expect(useStore.getState().S.active).toBe(null)
+    expect(saved('b').entries[0].sets).toMatchObject([
+      { bands: ['r'], rig: { bar: 'cb' }, done: true },
+      { bands: ['r'], rig: { bar: 'cb' }, done: true },
+      { bands: ['y'], rig: { rope: 'bk' }, done: true },
+    ])
+    expect(useStore.getState().S.workouts.filter(w => w.id !== 'b')).toEqual(before)
+  })
+
+  it('the bar reaches the saved workout\'s records: set 1 is a new setup against the first workout', () => {
+    const host = render(gearState())
+    choose(openSheet(host, 0), 'Bar', 'CyberBar')
+    act(() => { useStore.getState().saveHistoryEdit() })
+    const S = useStore.getState().S
+    // Without the bar, b's Red 10 is a reps record over a's Red 9 at the same setup; with the bar
+    // it is a setup a never had.
+    expect(savedWorkoutMarks(S, saved('b'), { bands: BANDS, unit: 'kg' })[0][0]).toContain('setup')
+  })
+
+  it('spacers and wedges on a done set, and a first band on a done set without bands brings the defaults', () => {
+    const host = render(gearState([{ w: 0, r: 10, done: true }]))
+    const sheet = openSheet(host, 0)
+    tap(sheet, 'Red')
+    expect(editSets()[0].rig).toEqual({ bar: 'cb', plat: 'cp', rope: 'bk' })
+    act(() => button(sheet, 'More').click())
+    act(() => sheet.querySelector('[aria-label="Increase Spacers"]').click())
+    expect(editSets()[0].rig.sp).toBe(1)
+    act(() => { useStore.getState().saveHistoryEdit() })
+    expect(saved('b').entries[0].sets[0]).toMatchObject({ bands: ['r'], done: true, rig: { bar: 'cb', plat: 'cp', rope: 'bk', sp: 1 } })
+  })
+
+  it('a gear-only edit is a change Save writes', () => {
+    const S = gearState()
+    S.active.entries[0].sets[1] = { ...S.active.entries[0].sets[1], rig: { wd: 2 } }
+    saveWorkoutEdit(S)
+    expect(S.workouts.find(w => w.id === 'b').entries[0].sets[1].rig).toEqual({ wd: 2 })
   })
 })

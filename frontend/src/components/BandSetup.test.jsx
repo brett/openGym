@@ -10,6 +10,7 @@ import { useUI } from '../store/useUI.js'
 import { SetupChip, setupSheet } from './BandSetup.jsx'
 import Workout from '../views/Workout.jsx'
 import { BandChips } from './Bands.jsx'
+import { bindUI } from './ui.jsx'
 import { _setLangState } from '../lib/i18n-core.ts'
 import ru from '../locales/ru.js'
 import { readFileSync } from 'node:fs'
@@ -18,6 +19,7 @@ import { resolve } from 'node:path'
 vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn(), unlock: vi.fn(), restOver: vi.fn() }))
 vi.mock('../lib/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }))
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
+bindUI(useUI) // SelectRow opens its options as a sheet of the ui store (App.jsx binds it at boot).
 
 const clone = v => JSON.parse(JSON.stringify(v))
 const BAND_ROW = '1003'
@@ -577,5 +579,118 @@ describe('copy-down (band setups PR 4)', () => {
       activeWith([R(['r']), R(['r'])])
       expect(follow(openSheet(0))).toBe('Также подход 2')
     })
+  })
+})
+
+// Band setups PR 6: a set's bar, platform and rope, and spacers and wedges under More.
+const GEAR = {
+  bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }, { id: 'x3', name: 'X3 Bar', kg: 1.8 }],
+  platforms: [{ id: 'cp', name: 'CyberPlate' }],
+  ropes: [{ id: 'bk', name: 'Black' }],
+  dflt: { bar: 'cb', plat: 'cp', rope: 'bk' },
+}
+const rowTitled = (host, title) => [...host.querySelectorAll('.lrow')].find(r => r.querySelector('.lrow-t')?.textContent === title)
+function choose(host, rowTitle, option) {
+  act(() => rowTitled(host, rowTitle).click())
+  const pick = mount(<Sheet id={useUI.getState().sheets.at(-1).id} />)
+  act(() => rowTitled(pick, option).click())
+}
+const plus = (host, label) => host.querySelector(`[aria-label="Increase ${label}"]`)
+
+describe('gear in the band sheet (band setups PR 6)', () => {
+  it('picks a bar and a platform, None takes one away, and the range adds the bar', () => {
+    activeWith([{ w: 0, r: 10, bands: ['hg'] }], { bands: BANDS.map(b => (b.id === 'hg' ? { ...b, kg: 54.5 } : b)), bandGear: GEAR })
+    const host = openSheet(0)
+    choose(host, 'Bar', 'X3 Bar')
+    choose(host, 'Platform', 'CyberPlate')
+    expect(liveSets()[0].rig).toEqual({ bar: 'x3', plat: 'cp' })
+    expect(host.querySelector('.setup-range-read').textContent).toBe('38–75 kg')
+    choose(host, 'Platform', 'None')
+    expect(liveSets()[0].rig).toEqual({ bar: 'x3' })
+  })
+
+  it('spacers and wedges are under More, 0 to 20', () => {
+    activeWith([{ w: 0, r: 10, bands: ['hg'] }], { bandGear: GEAR })
+    const host = openSheet(0)
+    expect(host.textContent).not.toContain('Spacers')
+    act(() => button(host, 'More').click())
+    act(() => plus(host, 'Spacers').click())
+    act(() => plus(host, 'Wedges').click())
+    act(() => plus(host, 'Wedges').click())
+    expect(liveSets()[0].rig).toEqual({ sp: 1, wd: 2 })
+    for (let k = 0; k < 25; k++) act(() => plus(host, 'Wedges').click())
+    expect(liveSets()[0].rig.wd).toBe(20)
+  })
+
+  it('More starts open on a set with spacers or wedges', () => {
+    activeWith([{ w: 0, r: 10, bands: ['hg'], rig: { wd: 3 } }], { bandGear: GEAR })
+    const host = openSheet(0)
+    expect(host.querySelector('[aria-label="Wedges"]')).toBeTruthy()
+    expect(button(host, 'More').getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('a first band brings the defaults; a set with gear or bands already does not', () => {
+    activeWith([
+      { w: 0, r: 10 },
+      { w: 0, r: 10, rig: { bar: 'x3' } },
+      { w: 0, r: 10, bands: ['r'] },
+    ], { bandGear: GEAR, setupCopyDown: false })
+    tap(openSheet(0), 'Red')
+    expect(liveSets()[0].rig).toEqual({ bar: 'cb', plat: 'cp', rope: 'bk' })
+    tap(openSheet(1), 'Red')
+    expect(liveSets()[1].rig).toEqual({ bar: 'x3' })
+    tap(openSheet(2), 'Yellow')
+    expect(liveSets()[2].rig).toBeUndefined()
+  })
+
+  it('a first band from a ladder step brings the defaults too', () => {
+    const bands = [{ id: 'o', name: 'Orange', color: '#f2994a', kg: 3.5 }, { id: 'y', name: 'Yellow', color: '#f2c94c', kg: 7 }]
+    const bandSpecs = { o: { lo: 2, hi: 5, mid: 3.5 }, y: { lo: 5, hi: 9, mid: 7 } }
+    activeWith([{ w: 0, r: 10 }], { bands, bandSpecs, bandGear: GEAR, setupCopyDown: false })
+    const host = openSheet(0)
+    act(() => host.querySelector('.setup-step-heavier').click())
+    expect(liveSets()[0].bands?.length).toBeGreaterThan(0)
+    expect(liveSets()[0].rig).toMatchObject({ bar: 'cb', plat: 'cp', rope: 'bk' })
+  })
+
+  it('taking the last band off keeps the gear', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'], rig: { dbl: true, bar: 'cb' } }], { bandGear: GEAR })
+    tap(openSheet(0), 'Red')
+    expect(liveSets()[0]).toEqual({ w: 0, r: 10, rig: { bar: 'cb' } })
+  })
+
+  it('a bar picked copies down to the later open sets that had the same setup', () => {
+    activeWith([
+      { w: 0, r: 10, bands: ['r'] },
+      { w: 0, r: 10, bands: ['r'] },
+      { w: 0, r: 10, bands: ['y'] },
+    ], { bandGear: GEAR })
+    choose(openSheet(0), 'Bar', 'CyberBar')
+    expect(liveSets().map(s => s.rig?.bar)).toEqual(['cb', 'cb', undefined])
+  })
+
+  it('a warm-up shows the pickers too, and its gear is its own', () => {
+    activeWith([
+      { w: 0, r: 10, bands: ['r'], warmup: true },
+      { w: 0, r: 10, bands: ['r'] },
+    ], { bandGear: GEAR })
+    choose(openSheet(0), 'Rope', 'Black')
+    expect(liveSets().map(s => s.rig?.rope)).toEqual(['bk', undefined])
+  })
+
+  it('without any gear the pickers are not shown, but spacers and wedges are under More', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'] }])
+    const host = openSheet(0)
+    expect(rowTitled(host, 'Bar')).toBeUndefined()
+    act(() => button(host, 'More').click())
+    expect(host.querySelector('[aria-label="Spacers"]')).toBeTruthy()
+  })
+
+  it('a bar deleted from an emptied list can still be cleared with None', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r'], rig: { bar: 'gone', rope: 'bk' } }], { bandGear: { ropes: [{ id: 'bk', name: 'Black' }] } })
+    const host = openSheet(0)
+    expect(rowTitled(host, 'Bar').querySelector('.lrow-v').textContent).toBe('Bar')
+    choose(host, 'Bar', 'None')
+    expect(liveSets()[0].rig).toEqual({ rope: 'bk' })
   })
 })

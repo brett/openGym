@@ -12,13 +12,13 @@ import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
 import { t, tn, dateLocale } from '../lib/i18n.js'
 import { bandsOf, setBandsOf, bandRingStyle, withBandRanges, bandRangeText } from '../lib/bands.js'
-import { bandGearOf, setSetupRange, EMPTY_GEAR } from '../lib/band-gear.ts'
+import { bandGearOf, setSetupRange, EMPTY_GEAR, withGearDefaults } from '../lib/band-gear.ts'
 import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
   setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
   remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
-  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone, hasSetup, rigGearOf,
+  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone, hasSetup, rigGearOf, withRigGear,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -26,6 +26,7 @@ import { lastAtSetup, lastAtSetupText } from '../lib/setup-last.js'
 import { Button, Segmented } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { bandsSheet } from './Bands.jsx'
+import { GearFields } from './BandGear.jsx'
 
 // The names beside the pills stay within this many characters, so the chip stays one line on a
 // phone: the full names ("Red + Yellow"), else short ones without the kit's prefix and loop size
@@ -173,13 +174,17 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   const tapBand = id => {
     if (!canAddBand(set, id)) { setRefused(true); return }
     setRefused(false)
-    mutate(row => tapSetBand(row, id))
+    mutate(row => firstBand(row, tapSetBand(row, id)))
   }
   // The mid-force ladder (band setups PR 3): an empty setup climbs in the kit of the tab shown.
   const ranged = withBandRanges(S.bands, S.bandSpecs)
   const gear = bandGearOf(S)
+  // A set's first band brings the profile's default bar, platform and rope (bandGear.dflt), unless
+  // the set names gear already (band setups PR 6). Never on a set that had bands, and only here:
+  // Apply and the copy-down followers take the source set's gear as it is.
+  const firstBand = (row, next) => (!setBandsOf(row).length && setBandsOf(next).length ? withGearDefaults(next, gear) : next)
   const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
-  const stepTo = entry => { setRefused(false); mutate(row => withLadderEntry(row, entry)) }
+  const stepTo = entry => { setRefused(false); mutate(row => firstBand(row, withLadderEntry(row, entry))) }
   const entrySet = entry => ({ bands: entry.ids, ...(isDoubled(set) ? { rig: { dbl: true } } : {}) })
   // Off with a reason the lifter can act on: the band to set a range for, or a band since deleted.
   // A kit with no values at all has no stepper and no note: it goes by list order.
@@ -197,8 +202,8 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     <h3>{title}</h3>
     {/* The set's range, else its bands by name (band setups PR 1), between the ladder's lighter
         and heavier steps (PR 3). A step puts that entry's bands on, one of each, doubling kept. The
-        bar, platform and rope pickers go below it (PR 6). The readout adds the bar's weight; the
-        ladder's steps name the bands' own range, as the ladder orders them. */}
+        readout's range includes the set's bar (PR 6); the ladder's steps name the bands' own
+        range, as the ladder orders them. */}
     {(bands.length > 0 || hasSetup(set)) && <div className="setup-range-slot" data-slot="range">
       <div className="setup-range-row">
         {ladder.valued && <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
@@ -228,6 +233,10 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
       <Segmented className="setup-dbl-switch" value={isDoubled(set) ? 'dbl' : 'single'} onChange={v => mutate(row => withDoubled(row, v === 'dbl'))}
         options={[{ value: 'single', label: t('Singled') }, { value: 'dbl', label: t('Doubled') }]} />
     </fieldset>
+    {/* Bar, platform and rope, then spacers and wedges under More (band setups PR 6). A change is
+        one mutate, so it copies down like a band tap, live and in a past workout being edited
+        (mutate passes { done: editingDone(s) }, PR 5). */}
+    <GearFields value={rigGearOf(set)} gear={gear} onChange={patch => mutate(row => withRigGear(row, patch))} />
     {followText && <div className="muted small setup-follow" role="status">{followText}</div>}
     <div className="setup-actions">
       {/* A warm-up's bands are its own: never copied onto the work sets. Without bands there is
