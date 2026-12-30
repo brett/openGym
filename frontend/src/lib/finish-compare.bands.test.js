@@ -15,7 +15,7 @@ const S = {
     { id: 'b-red', name: 'Red', color: '#eb5757', kg: 10 },
     { id: 'b-blue', name: 'Blue', color: '#2f80ed', kg: 20 },
   ],
-  bandGear: { bars: [{ id: 'light', name: 'Light bar', kg: 2 }, { id: 'heavy', name: 'Heavy bar', kg: 10 }] },
+  bandGear: { bars: [{ id: 'light', name: 'Light bar', kg: 2 }, { id: 'heavy', name: 'Heavy bar', kg: 10 }, { id: 'three', name: 'Three', kg: 3 }] },
   routines: [],
 }
 const ROW = 'custom-band-row' // not in the catalogue: a plain resisted band exercise
@@ -43,6 +43,13 @@ describe('the finish summary agrees with the live set arrow on a band set', () =
   test('a heavier bar for fewer reps is up on both (10 kg band + 2 kg bar × 10, then + 10 kg bar × 8)', () => {
     const r = both(ROW, set(0, 10, ['b-red'], { rig: { bar: 'light' } }), set(0, 8, ['b-red'], { rig: { bar: 'heavy' } }))
     expect(r).toEqual({ live: 1, finish: 1 })
+  })
+  test('a heavier bar for far fewer reps is down on both: the estimated 1RM decides, as live (12 kg × 10, then 13 kg × 5)', () => {
+    const r = both(ROW, set(0, 10, ['b-red'], { rig: { bar: 'light' } }), set(0, 5, ['b-red'], { rig: { bar: 'three' } }))
+    expect(r).toEqual({ live: -1, finish: -1 })
+  })
+  test('the same setup for more reps is up on both', () => {
+    expect(both(ROW, set(0, 8, ['b-red'], { rig: { bar: 'light' } }), set(0, 10, ['b-red'], { rig: { bar: 'light' } }))).toEqual({ live: 1, finish: 1 })
   })
   test('doubled is the heavier setup', () => {
     const r = both(ROW, set(0, 10, ['b-red']), set(0, 8, ['b-red'], { rig: { dbl: true } }))

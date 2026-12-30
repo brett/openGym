@@ -6,7 +6,8 @@ import { isWarmupRow, isFailureSet, dropsOf } from './workout-model.ts'
 import { buildPlannedEntry } from './session-start.js'
 import { workoutAt, modeOf, burstRepsOf } from './history.ts'
 import { setBandsOf, effectiveAssist, rangedBandsOf } from './bands.js'
-import { withSetupLoads, sameAssistance, lastEntryAs } from './set-trend.js'
+import { withSetupLoads, sameAssistance, lastEntryAs, setTrend } from './set-trend.js'
+import { formulaOf } from './onerm.ts'
 import { bandGearOf } from './band-gear.ts'
 import { profileUnit } from './ex-unit.js'
 
@@ -44,16 +45,11 @@ export function holdTrendOf(today, last) {
 
 const top = sets => sets.reduce((m, s) => Math.max(m, s.w), 0)
 const reps = sets => sets.reduce((n, s) => n + s.r, 0)
-// The least help of a session: on bands that help, the lightest set is the best one.
-const least = sets => sets.reduce((m, s) => Math.min(m, s.w), Infinity)
 
-/**
- * -1, 0 or 1: today against last time, by the heaviest set first, then by total reps. With
- * `assisted` the weights are help: the set with the least is the best one, and less is up.
- */
-export function trendOf(today, last, assisted = false) {
+/** -1, 0 or 1: today against last time, by the heaviest set first, then by total reps. */
+export function trendOf(today, last) {
   if (!last?.length) return null
-  const dw = assisted ? least(last) - least(today) : top(today) - top(last)
+  const dw = top(today) - top(last)
   if (Math.abs(dw) > 1e-9) return dw > 0 ? 1 : -1
   const dr = reps(today) - reps(last)
   return dr ? Math.sign(dr) : 0
@@ -62,8 +58,10 @@ export function trendOf(today, last, assisted = false) {
 /**
  * The arrow of a lift, read the way the live set arrow reads its sets (set-trend.js): none across
  * a change of assistance (sameAssistance), and band sets by their setup's load on top of their
- * weight (withSetupLoads: bands, doubling, the bar, a recorded force), where more band is less on
- * bands that help (effectiveAssist). Without a known load the sets are read as they always were.
+ * weight (withSetupLoads: bands, doubling, the bar, a recorded force). A band lift's session is
+ * its reference set, the heaviest load (on bands that help, effectiveAssist, the least), held
+ * against last time's with the live rule (setTrend: the estimated 1RM settles heavier for fewer
+ * reps), then by total reps. Without a known load the sets are read as they always were.
  */
 function liftTrend(st, entry, lastEntry, today, last) {
   if (!last?.length) return null
@@ -72,8 +70,15 @@ function liftTrend(st, entry, lastEntry, today, last) {
   const r = withSetupLoads(doneWork(entry), doneWork(lastEntry), entry, lastEn,
     { unit: profileUnit(st), bands: rangedBandsOf(st), gear: bandGearOf(st) })
   if (!r.loaded) return trendOf(today, last)
+  const assisted = effectiveAssist(entry)
   const plain = sets => sets.map(s => ({ w: Number(s.w) || 0, r: Math.round(Number(s.r)) }))
-  return trendOf(plain(r.cur), plain(r.prev), effectiveAssist(entry))
+  const a = plain(r.cur), b = plain(r.prev)
+  const better = (x, y) => (assisted ? x.w < y.w : x.w > y.w) || (x.w === y.w && x.r > y.r)
+  const ref = sets => sets.reduce((m, s) => (!m || better(s, m) ? s : m), null)
+  const tr = setTrend(ref(a), ref(b), { assisted, formula: formulaOf(st) })
+  if (tr?.dir) return tr.dir
+  const dr = reps(a) - reps(b)
+  return dr ? Math.sign(dr) : 0
 }
 
 /**
