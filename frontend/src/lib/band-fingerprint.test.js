@@ -24,6 +24,9 @@ describe('setupKey', () => {
     // Band ids are already [\w.-] (bands.js setBandsOf drops any other); gear ids are stored as given.
     expect(setupKey({ bands: ['r'], rig: { bar: 'a|b', plat: 'c,d', rope: 'x%7Cy' } }, E)).toBe('1|b:rx1|S|a%7Cb|c%2Cd|x%257Cy')
     expect(setupKey({ bands: ['a|b', 'r'] }, E)).toBe('1|b:rx1|S|-|-|-')
+    // A gear id that is itself a dash is not the dash for no gear.
+    expect(setupKey({ bands: ['r'], rig: { bar: '-' } }, E)).toBe('1|b:rx1|S|%2D|-|-')
+    expect(setupKey({ bands: ['r'], rig: { bar: '%2D' } }, E)).toBe('1|b:rx1|S|%252D|-|-')
   })
   it('A follows the entry, an explicit false included', () => {
     expect(setupKey({ bands: ['r'] }, { id: BAND_PULLUP })).toBe('1|b:rx1|S|-|-|-|A')

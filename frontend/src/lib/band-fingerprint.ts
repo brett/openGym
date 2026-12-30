@@ -14,6 +14,9 @@ type Rig = Record<string, unknown>
 const rig = (set: unknown): Rig => (rigOf(set) || {}) as Rig
 const gear = (r: Rig, k: string): string => (typeof r[k] === 'string' ? (r[k] as string).trim() : '')
 const small = (v: unknown): number => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 20 ? n : 0 }
+// A gear id in the key, escaped so `|` or `,` cannot forge another key, and a gear id that is
+// itself "-" cannot read as no gear (encodeURIComponent keeps hyphens).
+const gearPart = (id: string): string => (id ? (id === '-' ? '%2D' : encodeURIComponent(id)) : '-')
 const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
 
 /** Whether a set has a setup at all: bands, or gear. A `rig` with only `dbl` or `n` is none. */
@@ -31,7 +34,7 @@ export function setupKey(set: unknown, entry: unknown, { side = null, weight = t
   if (!hasSetup(set)) return null
   const r = rig(set)
   const bands = [...setBandCounts(set)].sort(byId).map(c => `${encodeURIComponent(c.id)}x${c.count}`).join(',')
-  const parts = [FP_VERSION, 'b:' + bands, isDoubled(set) ? 'D' : 'S', ...GEAR.map(k => (gear(r, k) ? encodeURIComponent(gear(r, k)) : '-'))]
+  const parts = [FP_VERSION, 'b:' + bands, isDoubled(set) ? 'D' : 'S', ...GEAR.map(k => gearPart(gear(r, k)))]
   if (small(r.sp)) parts.push('sp' + small(r.sp))
   if (small(r.wd)) parts.push('wd' + small(r.wd))
   if (effectiveAssist(entry)) parts.push('A')
