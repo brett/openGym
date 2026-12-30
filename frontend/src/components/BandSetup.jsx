@@ -19,6 +19,7 @@ import {
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
+import { lastAtSetup, lastAtSetupText } from '../lib/setup-last.js'
 import { Button, Segmented } from './ui.jsx'
 import Icon from './Icon.jsx'
 import { bandsSheet } from './Bands.jsx'
@@ -77,6 +78,16 @@ export function SetupChip({ set, onOpen, label, disabled = false, className = ''
       <Icon name="chevronRight" />
     </button>
   </div>
+}
+
+/**
+ * Under a band set's chip (band setups PR 5): what was done last time at this setup and set number
+ * (lib/setup-last.js). `entry` and `H` are the STORED entry and history (sessionHistory), never the
+ * exView ones, so the keys are the ones the sets were logged with; the line shows reps and a label.
+ */
+export function SetupLastLine({ entry, i, H }) {
+  const text = lastAtSetupText(lastAtSetup(H, entry, i))
+  return text ? <div className="setup-last small dim nocap">{t('Last time: {0}', text)}</div> : null
 }
 
 /** One band's tile: a tap picks the band, a second tap takes it off. */

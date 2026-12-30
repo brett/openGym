@@ -4716,6 +4716,9 @@ button.wl-summary{width:100%;padding:0 0 10px;text-align:start;border-radius:var
    doubled, a tall pill per band in its colour (2× before it for a count), the names when short. */
 .setupchip-row{display:flex;margin:2px 0 8px 32px}
 .focus-bands.setupchip-row{margin:10px 0 2px}
+/* Last time at this setup (band setups PR 5): muted, tucked under the chip it belongs to. */
+.setup-last{margin:-4px 0 8px 32px}
+.focus-bands.setupchip-row+.setup-last{margin:0 0 2px}
 .chip.setupchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap;padding:5px 10px}
 .chip.setupchip .icn{font-size:var(--fs-caption);color:var(--label-3)}
 .chip.setupchip-add{color:var(--acc-ink)}

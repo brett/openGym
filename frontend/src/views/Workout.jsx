@@ -100,7 +100,7 @@ import { tempoSheet, tempoGuideSheet, repHoldGuideSheet, TempoTag, RepHoldTag } 
 import { repHoldOf } from '../lib/rep-hold.ts'
 import { tempoOf, normalizeTempo, guideReps } from '../lib/tempo.js'
 import { usesBands, rangedBandsOf, anyLoadIn, effectiveAssist } from '../lib/bands.js'
-import { SetupChip, setupSheet } from '../components/BandSetup.jsx'
+import { SetupChip, SetupLastLine, setupSheet } from '../components/BandSetup.jsx'
 import { isoDir } from '../lib/bidi.js'
 
 // How long after a key starts a hold the same key is not yet its "Done" (#133). A USB button
@@ -369,6 +369,8 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // The history the rows were built from: before the session's day when it is logged into the
   // past (sessionHistory), so "last time", the best set and the Best chip are not from later on.
   const H = sessionHistory(S)
+  // The same history as STORED (no exView), for what reads setup keys: last time per setup.
+  const storedH = sessionHistory(sessionGymView(live))
   // The routine's own last session of this exercise (or any, for a routine that has none), the
   // same one the rows and the progression line were built from (#216).
   const last = lastEntryFor(H, entry.id, entry.rid)
@@ -1202,6 +1204,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
           {/* Per-side sets too (TestFlight 11-08): one band choice for the pair, both sides use it. */}
           {!pairTail && bandsHere && <SetupChip set={s} label={t('Bands for set {0}', setNumOf(s, i))}
             onOpen={() => setupSheet({ entryIdx, setIdx: i, title: t('Set {0} · Bands', setNumOf(s, i)) })} />}
+          {/* What was done last time at this setup and set number (lib/setup-last.js), from the stored
+              entry and the history before this session, not the exView ones. */}
+          {!pairTail && bandsHere && !isWarmupRow(s) && <SetupLastLine entry={live.active.entries[entryIdx]} i={i} H={storedH} />}
           {/* The trophy a set earned, and how close the next one is (lib/set-records.js), under its plates. */}
           {!pairTail && recordLine(i)}
           {/* The set's own note (lib/set-notes.js): a quiet line under the row, a tap edits it. */}

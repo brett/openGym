@@ -92,3 +92,10 @@ describe('record marks for band sets', () => {
     expect(container.querySelector('.setrec-new')?.textContent).toBe('New setup · 9 reps')
   })
 })
+
+describe('last time per setup on the list', () => {
+  it('under each band set: its own setup and set number, else last session\'s set with its setup', () => {
+    mount([{ w: 0, r: 0, done: false, bands: ['r'] }, { w: 0, r: 0, done: false, bands: ['y'] }])
+    expect([...container.querySelectorAll('.setup-last')].map(x => x.textContent)).toEqual(['Last time: 10', 'Last time: 9 · Red'])
+  })
+})

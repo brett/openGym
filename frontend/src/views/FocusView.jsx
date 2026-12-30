@@ -25,9 +25,10 @@ import { usesBar } from '../lib/bar.ts'
 import { plateText } from '../lib/plate-text.js'
 import { ownedWeightsFor, stepOwned } from '../lib/dumbbells.ts'
 import { sessionGymView } from '../lib/gym-inventory.ts'
+import { sessionHistory } from '../lib/backfill.js'
 import { exView } from '../lib/ex-unit.js'
 import Icon from '../components/Icon.jsx'
-import { SetupChip, setupSheet } from '../components/BandSetup.jsx'
+import { SetupChip, SetupLastLine, setupSheet } from '../components/BandSetup.jsx'
 import { usesBands, anyLoadIn } from '../lib/bands.js'
 import Glyph from '../components/Glyph.jsx'
 import { Button, Stepper } from '../components/ui.jsx'
@@ -143,7 +144,9 @@ export default function FocusView({
   const speedUnit = speedUnitOf(S)
   const entry = S.active.entries[entryIdx]
   const ex = exOr(entry.id)
-  const last = lastEntryFor(S, entry.id)
+  // Last time from before this session (sessionHistory) and the entry's routine first, as the list
+  // reads it: a past session, or a saved workout open in the editor, never shows itself or later.
+  const last = lastEntryFor(sessionHistory(S), entry.id, entry.rid)
   const pinnedNote = pinnedNoteFor(S, entry.id)
   const guidance = progressionGuidance(entry.plan)
   // Exercise operations use indexes, so their local-only epoch discards stale pointers instead
@@ -451,6 +454,7 @@ export default function FocusView({
         {/* The bands this set is done with, as on the list (TestFlight 11-08: missing here). */}
         {bandsHere && <SetupChip className="focus-bands" set={set} disabled={locked} label={t('Bands for set {0}', setIdx + 1)}
           onOpen={() => { if (!locked) setupSheet({ entryIdx, setIdx, title: t('Set {0} · Bands', setIdx + 1) }) }} />}
+        {bandsHere && set && !isWarmupRow(set) && <SetupLastLine entry={live.active.entries[entryIdx]} i={setIdx} H={sessionHistory(sessionGymView(live))} />}
         {mode === 'reps' && effortField && (warmupEffortOn(S) || !isWarmupRow(set)) && <button className={'effcell focus-effort' + (effortValue == null ? ' is-empty' : '')}
           style={effortTint ? { color: effortTint, borderColor: effortTint, background: `color-mix(in srgb, ${effortTint} 20%, var(--surface-2))` } : undefined}
           aria-label={t(EFFORT[effort].hd)} disabled={readOnly} onClick={openEffort}>{effortValue == null ? t(EFFORT[effort].hd) : fmtNum(effortValue)}</button>}

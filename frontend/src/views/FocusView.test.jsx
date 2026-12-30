@@ -275,6 +275,40 @@ describe('Focus workout view', () => {
     expect(container.textContent).toContain('0 sets')
     expect([...container.querySelectorAll('button')].some(b => b.textContent.trim() === 'Add set')).toBe(true)
   })
+
+  // Band setups PR 5: "Last time" reads the history before the session (sessionHistory), so a
+  // past workout open in the editor never shows itself or a later one as last time.
+  it('editing a past workout, "Last time" is never that workout or a later one', () => {
+    const S = clone(DEF)
+    S.workoutView = 'focus'
+    const saved = (id, d, start, w) => ({
+      id, d, start, end: start + 1000, routineIds: [], name: 'Legs', prs: [],
+      entries: [{ id: SQUAT, target: { sets: 1, reps: 5 }, sets: [{ w, r: 5, done: true }] }],
+    })
+    S.workouts = [saved('old', '2026-09-01', Date.parse('2026-09-01T10:00:00'), 100), saved('new', '2026-09-20', Date.parse('2026-09-20T10:00:00'), 120)]
+    editCompletedSession(S, 'old')
+    useStore.setState({ S, user: null })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    act(() => root.render(<MemoryRouter><Workout /></MemoryRouter>))
+    expect(container.querySelector('[data-testid="focus-set"]')).toBeTruthy()
+    expect(container.textContent).not.toContain('20 Sep')
+    expect(container.querySelector('.focus-last')).toBeNull()
+  })
+
+  // Band setups PR 5: under a band set's chip, the reps last done at the same setup and set number.
+  it('shows last time at this setup under the band chip', () => {
+    const S = clone(DEF)
+    S.workouts = [{
+      id: 'w1', d: '2026-09-01', start: Date.parse('2026-09-01T10:00:00'), end: 1, routineIds: [], name: 'Legs', prs: [],
+      entries: [{ id: SQUAT, target: { sets: 1, reps: 10 }, sets: [{ w: 0, r: 8, lp: 2, done: true, bands: ['b-red'] }] }],
+    }]
+    mount({ id: SQUAT, target: { sets: 1, reps: 10 }, sets: [{ w: 0, r: 10, done: false, bands: ['b-red'] }] }, {
+      workouts: S.workouts, bands: [{ id: 'b-red', name: 'Red', color: '#eb5757' }], bandEx: { [SQUAT]: true },
+    })
+    expect(container.querySelector('.setup-last').textContent).toBe('Last time: 8 +2')
+  })
 })
 
 // The speed stepper follows the profile's speed unit like the set row does (lib/speed.js): shown,
