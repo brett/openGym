@@ -155,6 +155,9 @@ export function buildCompletedWorkout(active: FinishActive, { end = Date.now(), 
       // What the routine asked for when the session was built (session-start.js), next to the
       // target the prescription moved — how the next session tells an edited plan (#275).
       ...(entry.planned ? { planned: entry.planned } : {}),
+      // Whether the bands help (bands.js effectiveAssist), when the entry says so itself: an
+      // imported or MCP-written switch would otherwise be lost at finish or on an edit's save.
+      ...(typeof entry.assisted === 'boolean' ? { assisted: entry.assisted } : {}),
       // The superset the exercise was done in, so the history can show the pairing. Without it
       // the workout forgot at finish what it had been all session.
       ...(entry.sg ? { sg: entry.sg } : {}),

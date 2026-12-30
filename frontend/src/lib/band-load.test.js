@@ -2,7 +2,7 @@
 // band on it has a resistance; a band without one leaves the set exactly as it always was. Bands
 // on an assisted exercise help. Records are not touched by this (lib/bands.js bandRank as before).
 import { describe, expect, test } from 'vitest'
-import { setBandLoad, bandLoadUnknown, bandsHelp } from './bands.js'
+import { setBandLoad, bandLoadUnknown, bandsHelp, effectiveAssist } from './bands.js'
 import { setTrendsFor, trendGlyph, trendLabel } from './set-trend.js'
 import { workoutVolume, sessionVolume, lifetimeVolume, bandCountOf } from './history.ts'
 
@@ -130,5 +130,64 @@ describe('volume with bands', () => {
     const w = session([{ id: BENCH, target: { mode: 'reps' }, sets: [set(60, 5), set(60, 5, null, { phase: 'warmup', warmup: true })] }])
     expect(sessionVolume(w, profile([w]))).toBe(300)
     expect(workoutVolume(w)).toBe(300)
+  })
+})
+
+// Band setups PR 5: one rule for whether the bands help. An explicit switch on the entry or its
+// plan wins in both directions; without one, the exercise decides as bandsHelp did.
+describe('effectiveAssist', () => {
+  test('an explicit switch on the entry, then on its plan, wins both ways', () => {
+    expect(effectiveAssist({ id: PULLUP, assisted: true })).toBe(true)
+    expect(effectiveAssist({ id: PULLUP, target: { assisted: true } })).toBe(true)
+    expect(effectiveAssist({ id: BAND_PULLUP, target: { assisted: false } })).toBe(false)
+    expect(effectiveAssist({ id: ASSISTED_PULLUP, assisted: false, target: { assisted: true } })).toBe(false)
+  })
+  test('without one, a machine or a name with "assisted", as before', () => {
+    expect(effectiveAssist(ASSISTED_PULLUP)).toBe(true)
+    expect(effectiveAssist({ id: BAND_PULLUP, target: {} })).toBe(true)
+    expect(effectiveAssist(PULLUP)).toBe(false)
+    expect(effectiveAssist({ id: ROW, target: {} })).toBe(false)
+    expect(effectiveAssist(null)).toBe(false)
+  })
+  test('bandsHelp is the same rule', () => {
+    expect(bandsHelp({ id: BAND_PULLUP, target: { assisted: false } })).toBe(false)
+    expect(bandsHelp).toBe(effectiveAssist)
+  })
+})
+
+describe('volume with an explicit assist switch and body weight counted', () => {
+  const wk = entry => ({ entries: [entry] })
+  const opts = { bodyweight: 80, bands: { list: BANDS, unit: 'kg' } }
+  test('a plain pull-up logged as assisted takes the bands off', () => {
+    const plain = workoutVolume(wk({ id: PULLUP, target: { mode: 'reps' }, sets: [set(0, 5, ['b-red'])] }), opts)
+    const helped = workoutVolume(wk({ id: PULLUP, assisted: true, target: { mode: 'reps' }, sets: [set(0, 5, ['b-red'])] }), opts)
+    // The share of 80 kg less red's 10 kg, five reps, against the share plus 10 kg.
+    expect(plain - helped).toBeCloseTo(2 * 10 * 5, 6)
+  })
+  test('a plain pull-up logged as assisted takes the logged weight off too', () => {
+    const plain = workoutVolume(wk({ id: PULLUP, target: { mode: 'reps' }, sets: [set(10, 5, ['b-red'])] }), opts)
+    const helped = workoutVolume(wk({ id: PULLUP, assisted: true, target: { mode: 'reps' }, sets: [set(10, 5, ['b-red'])] }), opts)
+    // (share + 10 + 10) × 5 against (share - 10 - 10) × 5.
+    expect(plain - helped).toBeCloseTo(2 * 20 * 5, 6)
+  })
+  test('an assistance machine logged as not assisted adds its weight and bands', () => {
+    const machine = workoutVolume(wk({ id: ASSISTED_PULLUP, target: { mode: 'reps' }, sets: [set(20, 5, ['b-red'])] }), opts)
+    const loaded = workoutVolume(wk({ id: ASSISTED_PULLUP, assisted: false, target: { mode: 'reps' }, sets: [set(20, 5, ['b-red'])] }), opts)
+    // As help: (share - 20 - 10) × 5. As load: (share + 20 + 10) × 5. The difference is 2 × 30 × 5.
+    expect(loaded - machine).toBeCloseTo(2 * 30 * 5, 6)
+  })
+  test('without body weight, a plain pull-up logged as assisted counts its bands for nothing', () => {
+    const noBw = { bands: { list: BANDS, unit: 'kg' } }
+    expect(workoutVolume(wk({ id: PULLUP, target: { mode: 'reps' }, sets: [set(0, 5, ['b-red'])] }), noBw)).toBeCloseTo(50, 6)
+    expect(workoutVolume(wk({ id: PULLUP, assisted: true, target: { mode: 'reps' }, sets: [set(0, 5, ['b-red'])] }), noBw)).toBe(0)
+  })
+})
+
+describe('set trends with an explicit assist switch', () => {
+  test('a band pull-up logged as not assisted reads a heavier band as up', () => {
+    const cur = [set(0, 8, ['b-blue'])]
+    const prev = [set(0, 8, ['b-red'])]
+    expect(setTrendsFor({ id: BAND_PULLUP, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: -1 })
+    expect(setTrendsFor({ id: BAND_PULLUP, assisted: false, target: { mode: 'reps' }, sets: cur }, { sets: prev, target: { mode: 'reps' } }, { bands: BANDS })[0]).toMatchObject({ dir: 1 })
   })
 })

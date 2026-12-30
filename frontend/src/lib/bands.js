@@ -389,17 +389,29 @@ export function withoutBandSpec(specs, id) {
 }
 
 /**
- * Whether the bands help on this exercise instead of resisting: an assistance machine (the bands
- * then add to the machine's help), or an exercise named "assisted", like the catalogue's band
- * assisted pull-up, which is not a machine but where the band clearly takes weight off. `ex` is
- * an entry, a slot or an id, as isAssisted reads it. Bands carry no type of their own: a band
- * pulls the same either way, it is the exercise that says which way it works.
+ * Whether the bands help on this entry instead of resisting (band setups PR 5): an explicit
+ * `assisted` on the entry or its plan (`target.assisted`) wins, true or false; without one a custom
+ * exercise's own `assisted`; without that an assistance machine (the bands then add to the
+ * machine's help), or an exercise named "assisted", like the catalogue's band assisted pull-up,
+ * which is not a machine but where the band clearly takes weight off. `ex` is an entry, a slot or
+ * an id. Bands carry no type of their own: a band pulls the same either way, it is the entry that
+ * says which way it works. Volume, set trends, records and the setup fingerprint all read this one
+ * rule.
  */
-export function bandsHelp(ex) {
+export function effectiveAssist(ex) {
+  if (!ex) return false
+  if (typeof ex === 'object') {
+    if (typeof ex.assisted === 'boolean') return ex.assisted
+    if (typeof ex.target?.assisted === 'boolean') return ex.target.assisted
+  }
+  const id = typeof ex === 'string' ? ex : ex.id
+  const known = id != null ? EXIDX[id] : null
+  if (typeof known?.assisted === 'boolean') return known.assisted
   if (isAssisted(ex)) return true
-  const id = typeof ex === 'string' ? ex : ex?.id
-  return /\bassist(ed)?\b/i.test(String(EXIDX[id]?.n || ''))
+  return /\bassist(ed)?\b/i.test(String((known || (typeof ex === 'object' ? ex : null))?.n || ''))
 }
+/** The older name of effectiveAssist. */
+export const bandsHelp = effectiveAssist
 
 /** Whether a set names bands but at least one has no value, so its band load is unknown. */
 export const bandLoadUnknown = (set, list = known) => setBandsOf(set).length > 0 && setBandRange(set, list) == null

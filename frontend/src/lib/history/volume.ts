@@ -4,7 +4,7 @@ import { isoOf } from '../format.ts'
 import { modeForSet, isWarmupRow, completedVolumeOf, isSideSet } from '../workout-model.ts'
 import { volumeFactor } from '../dumbbells.ts'
 import { bodyLoadOf, bodyweightFor, countsBodyweight } from '../bw-load.js'
-import { setBandLoad, rangedBandsOf, bandsHelp } from '../bands.js'
+import { setBandLoad, rangedBandsOf, effectiveAssist } from '../bands.js'
 import type { Entry, ISODate, State, Workout } from '../../types/model.ts'
 import type { MaybeRow } from '../../types/training.ts'
 
@@ -33,21 +33,24 @@ export function workoutVolume(w: WorkoutLike, { warmups = false, bodyweight = 0,
   // `bands` (.cognative on Discord) counts a reps set's resistance bands when every one of them has
   // a range or a resistance set (lib/bands.js setBandLoad: the midpoint of the set's range, counts
   // and doubling included): their load rides on every rep, once, never per
-  // bell. On an assisted exercise (bands.js bandsHelp: a machine, or a band assisted pull-up) the
-  // bands help: with body weight counted they come off it, without it they count for nothing
-  // (help is not lifted). A band with
+  // bell. When they help (bands.js effectiveAssist: the entry's own `assisted` or its plan's, true
+  // or false, else a machine or a band assisted pull-up) the logged weight and the bands come off
+  // the body weight when it is counted, and without it the bands count for nothing (help is not
+  // lifted); a machine logged as not assisted adds them instead. A band with
   // no resistance leaves the set as it always was. The saved `vol` never passes it, like body weight.
   ;(Array.isArray(w?.entries) ? w.entries : []).forEach(e => {
     const f = volumeFactor(e)
     const body = bodyweight > 0 ? bodyLoadOf(e?.id) : null
     const own = body ? bodyweight * (body.share as number) : 0
-    const helped = body ? !!body.assisted : !!bands && bandsHelp(e)
+    // The entry's own switch wins over the catalogue's (band setups PR 5, effectiveAssist).
+    const assist = effectiveAssist(e)
+    const helped = !!bands && assist
     ;(Array.isArray(e?.sets) ? e.sets : []).forEach(s => {
       if (!warmups && isWarmupRow(s)) return
       const reps = modeForSet(s, e.target) === 'reps'
       const band = bands && reps ? Number(setBandLoad(s, bands.unit, bands.list)) || 0 : 0
       if (body && reps) {
-        v += body.assisted
+        v += assist
           ? completedVolumeOf(withLoad(s, x => Math.max(0, own - x - band)), { partials })
           : completedVolumeOf(s, { partials }) * f + completedVolumeOf(withLoad(s, () => own + band), { partials })
       } else {

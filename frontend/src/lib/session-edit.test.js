@@ -27,6 +27,17 @@ describe('saved workout editing', () => {
     expect(reloaded.routines).toEqual(routines)
   })
 
+  // Band setups PR 5: an entry's own assisted switch (bands.js effectiveAssist) is data, imported
+  // or written over MCP; an edit and save keep it.
+  it('keeps an entry\'s explicit assisted switch through an edit and save', () => {
+    const state = fixture()
+    state.workouts[0].entries = [{ ...entry(0, '0652'), assisted: true }, { ...entry(20, '0017'), assisted: false }]
+    editCompletedSession(state, 'workout')
+    state.active.entries[0].sets[0].r = 6
+    const saved = saveWorkoutEdit(state)
+    expect(saved.entries.map(e => e.assisted)).toEqual([true, false])
+  })
+
   it('saves added exercises and sets without persisting a live prescription', () => {
     const state = fixture()
     editCompletedSession(state, 'workout')

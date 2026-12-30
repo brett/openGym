@@ -17,9 +17,9 @@
 //    help is more. A set with no load goes by reps, a hold by its seconds, cardio by its minutes
 //    and then its speed. A per-side set compares its summary (the heavier side, both sides' reps).
 //  - Bands count (.cognative on Discord): when every band on both sets has a resistance, a set's
-//    load is its added weight plus its bands, so a heavier band for fewer reps can be up. On an
-//    assisted exercise (a machine, or one named so like the band assisted pull-up, bands.js
-//    bandsHelp) the bands are help, so more band is less. A band with
+//    load is its added weight plus its bands, so a heavier band for fewer reps can be up. When the
+//    bands help (bands.js effectiveAssist: the entry's or its plan's own `assisted`, else a
+//    machine, or one named so like the band assisted pull-up) more band is less. A band with
 //    no resistance set leaves both sets as they always were: nothing is guessed.
 //
 // Nothing is stored: it is worked out from the log whenever a row is drawn.
@@ -31,7 +31,7 @@ import { estimate1RM } from './onerm.ts'
 import { t, tn } from './i18n-core.ts'
 import { fmtNum } from './format.ts'
 import { fmtSec } from './history.ts'
-import { setBandLoad, bandLoadUnknown, bandsHelp, knownBands } from './bands.js'
+import { setBandLoad, bandLoadUnknown, effectiveAssist, knownBands } from './bands.js'
 
 const EPS = 1e-6
 const num = v => Number(v) || 0
@@ -101,7 +101,7 @@ export function setTrendsFor(entry, last, { formula, mode, assisted, unit = 'kg'
   if (lastMode !== m) return rows.map(() => null)
   const helped = assisted ?? isAssisted(entry)
   // Bands that help (an assisted machine, a band assisted pull-up) count as help: more is less.
-  const bandHelp = assisted ?? bandsHelp(entry)
+  const bandHelp = assisted ?? effectiveAssist(entry)
   let n = -1
   return rows.map(s => {
     if (!s || isWarmupRow(s)) return null

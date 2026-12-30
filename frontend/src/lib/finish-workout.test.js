@@ -19,6 +19,21 @@ describe('completed workout boundary', () => {
     })
   })
 
+  it('keeps an explicit assisted switch on the entry, and writes none without one (band setups PR 5)', () => {
+    const active = {
+      id: 'a', d: '2026-12-30', start: 1000,
+      entries: [
+        { id: '0652', assisted: true, sets: [{ done: true, w: 0, r: 5 }] },
+        { id: '0017', assisted: false, sets: [{ done: true, w: 20, r: 5 }] },
+        { id: '0025', assisted: 'yes', sets: [{ done: true, w: 60, r: 5 }] },
+      ],
+    }
+    const [on, off, none] = buildCompletedWorkout(active, { end: 2000 }).entries
+    expect(on.assisted).toBe(true)
+    expect(off.assisted).toBe(false)
+    expect('assisted' in none).toBe(false)
+  })
+
   // A swapped entry carries what its slot was (active-exercise-swap.js) into the saved workout, so
   // the "didn't get to" offer (leftovers.js) can tell a replaced exercise from a skipped one.
   it('keeps what a swapped exercise replaced, and writes nothing for an unswapped one', () => {
