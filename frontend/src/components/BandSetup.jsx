@@ -199,7 +199,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
         and heavier steps (PR 3). A step puts that entry's bands on, one of each, doubling kept. The
         bar, platform and rope pickers go below it (PR 6). The readout adds the bar's weight; the
         ladder's steps name the bands' own range, as the ladder orders them. */}
-    {bands.length > 0 && <div className="setup-range-slot" data-slot="range">
+    {(bands.length > 0 || hasSetup(set)) && <div className="setup-range-slot" data-slot="range">
       <div className="setup-range-row">
         {ladder.valued && <button type="button" className="setup-step setup-step-lighter" disabled={!ladder.lighter} aria-label={stepLabel(t('Lighter'), ladder.lighter)}
           onClick={() => ladder.lighter && stepTo(ladder.lighter)}><Icon name="chevronLeft" /></button>}

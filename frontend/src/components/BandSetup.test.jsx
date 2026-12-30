@@ -380,6 +380,11 @@ describe('the set\'s range', () => {
     expect(document.querySelectorAll('.setup-range-read')[1].textContent).toBe('CyberBar')
   })
 
+  it('a profile with no bands still reads a bar-only set\'s load (Codex r1)', () => {
+    activeWith([{ w: 0, r: 10, rig: { bar: 'cb' } }], { bands: [], bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }] } })
+    expect(openSheet(0).querySelector('.setup-range-read').textContent).toBe('5 kg')
+  })
+
   it('the sheet reads the range and follows each tap', () => {
     activeWith([{ w: 0, r: 10, bands: ['w'] }], { unit: 'lb', bands: H, bandSpecs: HS })
     const host = openSheet(0)
