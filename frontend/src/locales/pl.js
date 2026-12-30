@@ -6198,6 +6198,8 @@ export default {
   "Rope": "Lina",
   "Spacers": "Dystanse",
   "Wedges": "Kliny",
+  "Recorded force {0}": "Zapisana siła {0}",
+  "Recorded force {0}, for an earlier setup": "Zapisana siła {0}, dla wcześniejszego ustawienia",
   "Bars, platforms and ropes": "Gryfy, platformy i liny",
   "Bars": "Gryfy",
   "Platforms": "Platformy",

@@ -135,7 +135,8 @@ function startSetupOf(cfg, S) {
  * (rangedBandsOf); `gear` the profile's stored bandGear (bandGearOf(S)), never knownGear().
  * `recorded` (band setups PR 5) is a force the set carries from elsewhere (HarambeFit), only when
  * it has one; `earlier_setup` when that force was recorded for another setup than the set's own
- * now (lib/band-fingerprint.ts recordedForce, judged on `entry`'s assistance). Null for a set
+ * now (lib/band-fingerprint.ts recordedForce `earlier`, judged on `entry`'s assistance; a force
+ * without `fp`, which an import could not bind, names no setup and has none). Null for a set
  * with no setup (no bands, no gear), not doubled and with no recorded force.
  */
 export function setupView(s, ranged, unit = 'kg', entry = null, gear = EMPTY_GEAR) {
@@ -148,7 +149,7 @@ export function setupView(s, ranged, unit = 'kg', entry = null, gear = EMPTY_GEA
     doubled: isDoubled(s),
     ...gearView(s, gear),
     range: rangeView(setSetupRange(s, ranged, gear), unit),
-    ...(f ? { recorded: { ...rangeView([f.lo, f.hi], unit), source: f.src, ...(f.current ? {} : { earlier_setup: true }) } } : {}),
+    ...(f ? { recorded: { ...rangeView([f.lo, f.hi], unit), source: f.src, ...(f.earlier ? { earlier_setup: true } : {}) } } : {}),
   }
 }
 

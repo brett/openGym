@@ -267,3 +267,32 @@ describe('workout detail: one options row instead of a column of buttons', () =>
     useStore.setState(s => ({ S: { ...s.S, modules: {} } }))
   })
 })
+
+// Band setups spec, "force": a recorded force (HarambeFit's) is shown in the set's details, and
+// once the setup is edited it shows as recorded for an earlier setup. A force without `fp` (an
+// import that could not bind it) is shown only. In the profile's unit, whole units like the chip.
+describe('workout detail: a set\'s recorded force', () => {
+  const ROW = '1003' // band squat row: bands resist
+  const fpOf = bands => `1|b:${bands.map(b => b + 'x1').join(',')}|S|-|-|-`
+  it('shows each set\'s recorded force, and says when it was for an earlier setup', () => {
+    useStore.setState(s => ({ S: { ...s.S, unit: 'lb', bands: [{ id: 'r', name: 'Red', kg: 10 }, { id: 'g', name: 'Green', kg: 20 }] } }))
+    const force = (bands, extra = {}) => ({ lo: 56.7, hi: 104.33, src: 'harambefit', fp: fpOf(bands), ...extra })
+    workoutDetailSheet(workout([{ id: ROW, target: { mode: 'reps' }, sets: [
+      done(0, 5, { phase: 'warmup', bands: ['r'] }),
+      done(0, 8, { bands: ['r'], force: force(['r']) }),
+      done(0, 8, { bands: ['g'], force: force(['r']) }),
+      done(0, 8, { bands: ['g'] }),
+      done(0, 8, { bands: ['g'], force: { lo: 56.7, hi: 104.33, src: 'harambefit' } }),
+    ] }]))
+    const lines = [...mountTopSheet().querySelectorAll('.setforce-hist')].map(el => el.textContent)
+    expect(lines).toEqual([
+      'Set 1: Recorded force 125–230 lb',
+      'Set 2: Recorded force 125–230 lb, for an earlier setup',
+      'Set 4: Recorded force 125–230 lb',
+    ])
+  })
+  it('shows nothing for sets without one', () => {
+    workoutDetailSheet(workout([{ id: lifts[0], target: { mode: 'reps' }, sets: [done(100, 8)] }]))
+    expect(mountTopSheet().querySelector('.setforce-hist')).toBeNull()
+  })
+})

@@ -6198,6 +6198,8 @@ export default {
   "Rope": "İp",
   "Spacers": "Aralayıcılar",
   "Wedges": "Takozlar",
+  "Recorded force {0}": "Kaydedilen kuvvet {0}",
+  "Recorded force {0}, for an earlier setup": "Kaydedilen kuvvet {0}, önceki bir düzen için",
   "Bars, platforms and ropes": "Barlar, platformlar ve ipler",
   "Bars": "Barlar",
   "Platforms": "Platformlar",

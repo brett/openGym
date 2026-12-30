@@ -6195,6 +6195,8 @@ export default {
   "Rope": "Трос",
   "Spacers": "Проставки",
   "Wedges": "Клини",
+  "Recorded force {0}": "Записана сила {0}",
+  "Recorded force {0}, for an earlier setup": "Записана сила {0}, для попереднього налаштування",
   "Bars, platforms and ropes": "Грифи, платформи й троси",
   "Bars": "Грифи",
   "Platforms": "Платформи",

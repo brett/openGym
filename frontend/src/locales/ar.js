@@ -6253,6 +6253,8 @@ export default {
   "Rope": "حبل",
   "Spacers": "فواصل",
   "Wedges": "أسافين",
+  "Recorded force {0}": "القوة المسجلة {0}",
+  "Recorded force {0}, for an earlier setup": "القوة المسجلة {0}، لإعداد سابق",
   "Bars, platforms and ropes": "البارات والمنصات والحبال",
   "Bars": "البارات",
   "Platforms": "المنصات",

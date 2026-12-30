@@ -60,16 +60,21 @@ export function setupLabel(set: unknown, list: Band[] = knownBands(), gear: Band
   return [setupText(set, list), name('bars', g.bar), name('platforms', g.plat), name('ropes', g.rope), count('Spacers', g.sp), count('Wedges', g.wd)].filter(Boolean).join(' · ')
 }
 
-/** A set's recorded force, kg, and whether it belongs to the set's setup as it is now. */
-export function recordedForce(set: unknown, entry: unknown): { lo: number; hi: number; src: string | null; gen?: unknown; current: boolean } | null {
+/**
+ * A set's recorded force, kg: `current` while it belongs to the set's setup as it is now,
+ * `earlier` when its `fp` names another setup (the setup was edited since). A force without `fp`
+ * (an import that could not bind it) is neither: shown only, never a load.
+ */
+export function recordedForce(set: unknown, entry: unknown): { lo: number; hi: number; src: string | null; gen?: unknown; current: boolean; earlier: boolean } | null {
   const f = (set as { force?: unknown } | null)?.force
   if (!f || typeof f !== 'object' || Array.isArray(f)) return null
   const o = f as Record<string, unknown>
   const lo = Number(o.lo), hi = Number(o.hi)
   if (!(lo > 0) || !(hi >= lo) || !Number.isFinite(hi)) return null
   const src = o.src === 'harambefit' || o.src === 'geometry' ? o.src : null
-  const current = typeof o.fp === 'string' && o.fp === setupKey(set, entry, { weight: false })
-  return { lo, hi, src, ...(o.gen != null ? { gen: o.gen } : {}), current }
+  const bound = typeof o.fp === 'string'
+  const current = bound && o.fp === setupKey(set, entry, { weight: false })
+  return { lo, hi, src, ...(o.gen != null ? { gen: o.gen } : {}), current, earlier: bound && !current }
 }
 
 /**

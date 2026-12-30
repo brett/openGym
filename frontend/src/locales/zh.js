@@ -6198,6 +6198,8 @@ export default {
   "Rope": "绳",
   "Spacers": "垫片",
   "Wedges": "楔块",
+  "Recorded force {0}": "记录的力量 {0}",
+  "Recorded force {0}, for an earlier setup": "记录的力量 {0}，属于之前的设置",
   "Bars, platforms and ropes": "杆、底板和绳",
   "Bars": "杆",
   "Platforms": "底板",

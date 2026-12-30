@@ -6138,6 +6138,8 @@ export default {
   "Rope": "Reb",
   "Spacers": "Afstandsstykker",
   "Wedges": "Kiler",
+  "Recorded force {0}": "Registreret kraft {0}",
+  "Recorded force {0}, for an earlier setup": "Registreret kraft {0}, for en tidligere opsætning",
   "Bars, platforms and ropes": "Stænger, platforme og reb",
   "Bars": "Stænger",
   "Platforms": "Platforme",

@@ -6245,6 +6245,8 @@ export default {
   "Rope": "Rep",
   "Spacers": "Distanser",
   "Wedges": "Kilar",
+  "Recorded force {0}": "Sparad kraft {0}",
+  "Recorded force {0}, for an earlier setup": "Sparad kraft {0}, för en tidigare uppsättning",
   "Bars, platforms and ropes": "Stänger, plattformar och rep",
   "Bars": "Stänger",
   "Platforms": "Plattformar",

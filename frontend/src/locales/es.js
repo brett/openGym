@@ -6198,6 +6198,8 @@ export default {
   "Rope": "Cuerda",
   "Spacers": "Separadores",
   "Wedges": "Cuñas",
+  "Recorded force {0}": "Fuerza registrada {0}",
+  "Recorded force {0}, for an earlier setup": "Fuerza registrada {0}, de una configuración anterior",
   "Bars, platforms and ropes": "Barras, plataformas y cuerdas",
   "Bars": "Barras",
   "Platforms": "Plataformas",

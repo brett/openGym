@@ -6208,6 +6208,8 @@ export default {
   "Rope": "Corda",
   "Spacers": "Distanziali",
   "Wedges": "Cunei",
+  "Recorded force {0}": "Forza registrata {0}",
+  "Recorded force {0}, for an earlier setup": "Forza registrata {0}, per una configurazione precedente",
   "Bars, platforms and ropes": "Bilancieri, pedane e corde",
   "Bars": "Bilancieri",
   "Platforms": "Pedane",

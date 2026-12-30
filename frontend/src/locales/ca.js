@@ -6227,6 +6227,8 @@ export default {
   "Rope": "Corda",
   "Spacers": "Separadors",
   "Wedges": "Falques",
+  "Recorded force {0}": "Força registrada {0}",
+  "Recorded force {0}, for an earlier setup": "Força registrada {0}, d’una configuració anterior",
   "Bars, platforms and ropes": "Barres, plataformes i cordes",
   "Bars": "Barres",
   "Platforms": "Plataformes",

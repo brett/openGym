@@ -6198,6 +6198,8 @@ export default {
   "Rope": "रस्सी",
   "Spacers": "स्पेसर",
   "Wedges": "वेज",
+  "Recorded force {0}": "दर्ज फ़ोर्स {0}",
+  "Recorded force {0}, for an earlier setup": "दर्ज फ़ोर्स {0}, पिछले सेटअप के लिए",
   "Bars, platforms and ropes": "बार, प्लेटफ़ॉर्म और रस्सियाँ",
   "Bars": "बार",
   "Platforms": "प्लेटफ़ॉर्म",

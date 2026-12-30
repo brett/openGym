@@ -6218,6 +6218,8 @@ export default {
   "Rope": "Seil",
   "Spacers": "Abstandshalter",
   "Wedges": "Keile",
+  "Recorded force {0}": "Gespeicherte Kraft {0}",
+  "Recorded force {0}, for an earlier setup": "Gespeicherte Kraft {0}, für ein früheres Setup",
   "Bars, platforms and ropes": "Stangen, Plattformen und Seile",
   "Bars": "Stangen",
   "Platforms": "Plattformen",

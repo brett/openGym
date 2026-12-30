@@ -6105,6 +6105,8 @@ export default {
   "Rope": "Köysi",
   "Spacers": "Välikkeet",
   "Wedges": "Kiilat",
+  "Recorded force {0}": "Tallennettu voima {0}",
+  "Recorded force {0}, for an earlier setup": "Tallennettu voima {0}, aiemmalle asetelmalle",
   "Bars, platforms and ropes": "Tangot, alustat ja köydet",
   "Bars": "Tangot",
   "Platforms": "Alustat",

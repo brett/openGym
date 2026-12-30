@@ -6277,6 +6277,8 @@ export default {
   "Rope": "দড়ি",
   "Spacers": "স্পেসার",
   "Wedges": "ওয়েজ",
+  "Recorded force {0}": "রেকর্ড করা ফোর্স {0}",
+  "Recorded force {0}, for an earlier setup": "রেকর্ড করা ফোর্স {0}, আগের সেটআপের জন্য",
   "Bars, platforms and ropes": "বার, প্ল্যাটফর্ম ও দড়ি",
   "Bars": "বারগুলো",
   "Platforms": "প্ল্যাটফর্মগুলো",

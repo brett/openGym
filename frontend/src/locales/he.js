@@ -6105,6 +6105,8 @@ export default {
   "Rope": "חבל",
   "Spacers": "מרווחים",
   "Wedges": "טריזים",
+  "Recorded force {0}": "כוח רשום {0}",
+  "Recorded force {0}, for an earlier setup": "כוח רשום {0}, להגדרה קודמת",
   "Bars, platforms and ropes": "מוטות, פלטפורמות וחבלים",
   "Bars": "מוטות",
   "Platforms": "פלטפורמות",

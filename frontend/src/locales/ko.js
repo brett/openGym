@@ -6198,6 +6198,8 @@ export default {
   "Rope": "로프",
   "Spacers": "스페이서",
   "Wedges": "웨지",
+  "Recorded force {0}": "기록된 힘 {0}",
+  "Recorded force {0}, for an earlier setup": "기록된 힘 {0}, 이전 설정의 값",
   "Bars, platforms and ropes": "바, 플랫폼, 로프",
   "Bars": "바",
   "Platforms": "플랫폼",

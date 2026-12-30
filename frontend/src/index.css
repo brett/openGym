@@ -2202,6 +2202,7 @@ button.whdr-gym{color:var(--acc-ink);cursor:pointer}
 @keyframes fade-only{from{opacity:0}to{opacity:1}}
 .setnote-hist{margin-top:3px;display:flex;gap:4px;align-items:baseline}
 .setnote-hist .icn{flex:none;font-size:var(--fs-caption2);color:var(--gold-ink);transform:translateY(1px)}
+.setforce-hist{margin-top:3px}
 /* No +/- buttons: the number field takes the whole cell and is the tap target. */
 .stp.plain{grid-template-columns:1fr}
 .stp.plain .val{width:100%}

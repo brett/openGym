@@ -6209,6 +6209,8 @@ export default {
   "Rope": "เชือก",
   "Spacers": "ตัวเว้นระยะ",
   "Wedges": "ลิ่ม",
+  "Recorded force {0}": "แรงที่บันทึกไว้ {0}",
+  "Recorded force {0}, for an earlier setup": "แรงที่บันทึกไว้ {0} ของการตั้งค่าก่อนหน้า",
   "Bars, platforms and ropes": "บาร์ แพลตฟอร์ม และเชือก",
   "Bars": "บาร์",
   "Platforms": "แพลตฟอร์ม",

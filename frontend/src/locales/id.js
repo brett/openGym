@@ -6163,6 +6163,8 @@ export default {
   "Rope": "Tali",
   "Spacers": "Pengganjal jarak",
   "Wedges": "Baji",
+  "Recorded force {0}": "Gaya tercatat {0}",
+  "Recorded force {0}, for an earlier setup": "Gaya tercatat {0}, untuk pengaturan sebelumnya",
   "Bars, platforms and ropes": "Batang, platform, dan tali",
   "Bars": "Batang",
   "Platforms": "Platform",

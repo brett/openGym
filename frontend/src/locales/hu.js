@@ -6201,6 +6201,8 @@ export default {
   "Rope": "Kötél",
   "Spacers": "Távtartók",
   "Wedges": "Ékek",
+  "Recorded force {0}": "Rögzített erő {0}",
+  "Recorded force {0}, for an earlier setup": "Rögzített erő {0}, egy korábbi beállításhoz",
   "Bars, platforms and ropes": "Rudak, platformok és kötelek",
   "Bars": "Rudak",
   "Platforms": "Platformok",

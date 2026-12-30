@@ -316,6 +316,15 @@ describe('band setups PR 5 through MCP', () => {
     expect(sets[2].setup.recorded).toEqual({ low: 20, high: 40, unit: 'kg', source: 'harambefit', earlier_setup: true })
   })
 
+  // A force without fp (a CSV import that could not bind it) names no setup: shown only, as the
+  // app's set details show it, never as one for an earlier setup.
+  test('a recorded force without fp is not for an earlier setup', () => {
+    const S = S0()
+    S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, bands: ['g'], force: { lo: 20, hi: 40, src: 'harambefit' } })
+    _seedStateForTests(S)
+    expect(byName.get_workout({ workout_id: 'w1' }).entries[0].sets.at(-1).setup.recorded).toEqual({ low: 20, high: 40, unit: 'kg', source: 'harambefit' })
+  })
+
   test('a set left without bands keeps its recorded force in setup', () => {
     const S = S0()
     S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, force: { lo: 20, hi: 40, src: 'harambefit', fp: '1|b:gx1|S|-|-|-' } })

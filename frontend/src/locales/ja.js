@@ -6130,6 +6130,8 @@ export default {
   "Rope": "ロープ",
   "Spacers": "スペーサー",
   "Wedges": "ウェッジ",
+  "Recorded force {0}": "記録された力 {0}",
+  "Recorded force {0}, for an earlier setup": "記録された力 {0}（以前の設定のもの）",
   "Bars, platforms and ropes": "バー・プラットフォーム・ロープ",
   "Bars": "バー",
   "Platforms": "プラットフォーム",

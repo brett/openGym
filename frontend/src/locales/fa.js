@@ -6164,6 +6164,8 @@ export default {
   "Rope": "طناب",
   "Spacers": "فاصله‌انداز",
   "Wedges": "گوه",
+  "Recorded force {0}": "نیروی ثبت‌شده {0}",
+  "Recorded force {0}, for an earlier setup": "نیروی ثبت‌شده {0}، برای چیدمان قبلی",
   "Bars, platforms and ropes": "میله‌ها، پلتفرم‌ها و طناب‌ها",
   "Bars": "میله‌ها",
   "Platforms": "پلتفرم‌ها",

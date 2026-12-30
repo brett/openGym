@@ -6191,6 +6191,8 @@ export default {
   "Rope": "繩",
   "Spacers": "墊片",
   "Wedges": "楔塊",
+  "Recorded force {0}": "記錄的力量 {0}",
+  "Recorded force {0}, for an earlier setup": "記錄的力量 {0}，屬於先前的設定",
   "Bars, platforms and ropes": "槓、底板和繩",
   "Bars": "槓",
   "Platforms": "底板",

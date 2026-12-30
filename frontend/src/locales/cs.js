@@ -6164,6 +6164,8 @@ export default {
   "Rope": "Lano",
   "Spacers": "Distanční vložky",
   "Wedges": "Klíny",
+  "Recorded force {0}": "Uložená síla {0}",
+  "Recorded force {0}, for an earlier setup": "Uložená síla {0}, pro dřívější nastavení",
   "Bars, platforms and ropes": "Osy, plošiny a lana",
   "Bars": "Osy",
   "Platforms": "Plošiny",

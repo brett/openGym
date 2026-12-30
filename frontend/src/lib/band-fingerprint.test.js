@@ -82,6 +82,13 @@ describe('recordedForce and setupLoad', () => {
     expect(recordedForce({ ...s, force: { lo: 1, hi: 2, src: 'harambefit' } }, E).current).toBe(false)
     expect(recordedForce({ ...s, force: { lo: 'x' } }, E)).toBe(null)
   })
+  // Earlier is a force whose fp names another setup; one without fp names none, so it is neither.
+  it('is for an earlier setup only when its fp names another setup', () => {
+    const s = at({ w: 0, r: 8, bands: ['m'] })
+    expect(recordedForce(s, E).earlier).toBe(false)
+    expect(recordedForce({ ...s, bands: ['m', 'r'] }, E).earlier).toBe(true)
+    expect(recordedForce({ ...s, force: { lo: 1, hi: 2, src: 'harambefit' } }, E)).toMatchObject({ current: false, earlier: false })
+  })
   it('the derived load first, then a current force\'s midpoint, never a stale one', () => {
     expect(setupLoad({ bands: ['r'] }, E, 'kg', B)).toBe(10)
     const s = at({ w: 0, r: 8, bands: ['m'] })

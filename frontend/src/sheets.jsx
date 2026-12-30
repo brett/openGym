@@ -58,7 +58,7 @@ import CommunityBits from './components/CommunityBits.jsx'
 import './views/Community.css'
 import { SeasonDeco } from './components/Seasonal.jsx'
 import { useNfcSupported, nfcExerciseSheet } from './components/Nfc.jsx'
-import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist } from './lib/bands.js'
+import { usesBands, withBandEx, setBandsOf, toggleSetBand, bandText, rangedBandsOf, effectiveAssist, bandRangeText } from './lib/bands.js'
 import { bandGearOf } from './lib/band-gear.ts'
 import { rigGearOf, withRigGear, cleanSlotRig } from './lib/band-setup.ts'
 import { GearFields, gearSheet } from './components/BandGear.jsx'
@@ -107,7 +107,7 @@ import { vitalsReadable } from './lib/health-caps.ts'
 import { speedUnitOf, toSpeed, fromSpeed } from './lib/speed.js'
 import { clampIncline, inclineFits, INCLINE_MAX, INCLINE_STEP, clampLevel, levelFits, LEVEL_MAX } from './lib/incline.js'
 import { savedEntryMarks, savedWorkoutMarks, repRecordTable, setupRecordTable, liveRecordsOn } from './lib/set-records.js'
-import { hasSetup } from './lib/band-fingerprint.ts'
+import { hasSetup, recordedForce } from './lib/band-fingerprint.ts'
 import { RecordBadge } from './components/SetRecord.jsx'
 import { sessionPrs, prOptionsOf, buildCompletedWorkout, sessionEnd, deviceZone } from './lib/finish-workout.ts'
 import { reopenRecord, saveReopen, readReopen, canReopen, applyReopen } from './lib/forgotten-workout.js'
@@ -4122,11 +4122,21 @@ function WorkoutDetail({ w, close, again }) {
       <span className="wd-set">{(sideOfHold(s) ? t(sideOfHold(s)) + ' ' : '') + setLabel(e.id, s, e.target, speedUnitOf(st)) + hrLabel(s)}{trends[j] && <span className={'settrend inline ' + (trends[j].dir > 0 ? 'up' : trends[j].dir < 0 ? 'down' : 'same')} role="img" aria-label={trendLabel(trends[j], unit)} title={trendLabel(trends[j], unit)}>{trendGlyph(trends[j])}</span>}{recs[j]?.length > 0 && <RecordBadge kinds={recs[j]} assisted={hasSetup(e.sets[j]) ? effectiveAssist(e) : isAssisted(e.id)} setup={hasSetup(e.sets[j])} />}{setNoteOf(s) && <Icon name="note" className="setnote-mark" role="img" aria-hidden="false" aria-label={t('Note: {0}', setNoteOf(s))} />}{setTagOf(s) && <span className="settag" role="img" style={{ '--tag': setTagOf(s).color }} aria-label={t('Colour tag: {0}', setTagName(setTagOf(s).id))}>{setTagOf(s).shape}</span>}</span>
     </Fragment>)
   }
-  // Every set's note of an entry, numbered the way the workout numbers its rows (warm-ups apart).
-  const setNotesOf = e => (e.sets || []).map((s, i) => ({ i, s })).filter(x => setNoteOf(x.s) && hasCompletedWork(x.s)).map(({ i, s }) => {
+  // A row's name, numbered the way the workout numbers its rows (warm-ups apart).
+  const rowName = (e, i) => {
+    const s = e.sets[i]
     const warm = isWarmupRow(s)
     const n = e.sets.slice(0, i + 1).filter(x => isWarmupRow(x) === warm).length
-    return { i, label: warm ? t('Warm-up') + ' ' + n : t('Set {0}', s.side ? Math.ceil(n / 2) : n), note: setNoteOf(s) }
+    return warm ? t('Warm-up') + ' ' + n : t('Set {0}', s.side ? Math.ceil(n / 2) : n)
+  }
+  // Every set's note of an entry.
+  const setNotesOf = e => (e.sets || []).map((s, i) => ({ i, s })).filter(x => setNoteOf(x.s) && hasCompletedWork(x.s)).map(({ i, s }) => ({ i, label: rowName(e, i), note: setNoteOf(s) }))
+  // Every set's recorded force (band setups spec, `force`: HarambeFit's, shown in the set's
+  // details), judged on the STORED entry as the fingerprint is: once the set's setup was edited it
+  // reads as recorded for an earlier setup. In the profile's unit, whole units like the chip.
+  const setForcesOf = e => (e.sets || []).map((s, i) => ({ i, s, f: hasCompletedWork(s) ? recordedForce(s, e) : null })).filter(x => x.f).map(({ i, f }) => {
+    const range = bandRangeText([f.lo, f.hi], st.unit === 'lb' ? 'lb' : 'kg', fmtNum)
+    return { i, label: rowName(e, i), text: f.earlier ? t('Recorded force {0}, for an earlier setup', range) : t('Recorded force {0}', range) }
   })
   const entryRow = (e, i) => {
     const ex = EXIDX[e.id]
@@ -4144,7 +4154,8 @@ function WorkoutDetail({ w, close, again }) {
           {e.notePin && <Icon name="pin" style={{ fontSize: 'var(--fs-caption)', marginInlineEnd: 4, verticalAlign: '-1px', color: 'var(--gold-ink)' }} />}{e.note}
         </span>}
         {/* Each set's own note (lib/set-notes.js), under the sets: "Set 2: grip slipped". */}
-        {setNotesOf(e).map(n => <span key={n.i} className="small dim setnote-hist"><Icon name="note" />{n.label}: {n.note}</span>)}</button>
+        {setNotesOf(e).map(n => <span key={n.i} className="small dim setnote-hist"><Icon name="note" />{n.label}: {n.note}</span>)}
+        {setForcesOf(e).map(n => <span key={n.i} className="small dim setforce-hist">{n.label}: {n.text}</span>)}</button>
       <Icon name="chevronRight" className="chev" style={{ alignSelf: 'center' }} />
     </div>
   }

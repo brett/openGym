@@ -6194,6 +6194,8 @@ export default {
   "Rope": "Virvė",
   "Spacers": "Tarpikliai",
   "Wedges": "Pleištai",
+  "Recorded force {0}": "Įrašyta jėga {0}",
+  "Recorded force {0}, for an earlier setup": "Įrašyta jėga {0}, ankstesniam nustatymui",
   "Bars, platforms and ropes": "Grifai, platformos ir virvės",
   "Bars": "Grifai",
   "Platforms": "Platformos",

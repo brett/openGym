@@ -6164,6 +6164,8 @@ export default {
   "Rope": "Dây thừng",
   "Spacers": "Miếng đệm",
   "Wedges": "Nêm",
+  "Recorded force {0}": "Lực đã ghi {0}",
+  "Recorded force {0}, for an earlier setup": "Lực đã ghi {0}, cho thiết lập trước đó",
   "Bars, platforms and ropes": "Thanh đòn, bệ và dây thừng",
   "Bars": "Thanh đòn",
   "Platforms": "Bệ",
