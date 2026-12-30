@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { exerciseHistory, HISTORY_SESSIONS, bestSetFor } from './exercise-history.js'
 import { EXDB } from './exercises-data.js'
 import { estimate1RM, e1rmSeries } from './onerm.ts'
-import { lastEntryFor } from './history.ts'
+import { lastEntryFor, sessionVolume } from './history.ts'
 import { nextPrescription } from './progression.ts'
 
 const DAY = 86400000
@@ -235,5 +235,50 @@ describe('bestSetFor', () => {
     expect(bestSetFor(S, id, 'reps').set).toMatchObject({ w: 20, r: 8 })
     expect(bestSetFor({ workouts: [] }, 'bench', 'reps')).toBeNull()
     expect(bestSetFor({}, 'bench')).toBeNull()
+  })
+})
+
+// Band setups PR 6: a session's volume in History is the one the workout total shows (history/volume.ts
+// sessionVolume), so a set's bands and bar count in it, from the profile's own bands and gear.
+describe('exerciseHistory volume with a band setup', () => {
+  const ROW = 'custom-band-row'
+  const BANDS = [{ id: 'r', name: 'Red', kg: 10 }, { id: 'y', name: 'Yellow', kg: 5 }]
+  const one = (sets, extra = {}) => ({ id: 'w0', d: iso(0), start: T0, entries: [{ id: ROW, target: { mode: 'reps' }, sets, ...extra }] })
+  const profile = (w, extra = {}) => ({ unit: 'kg', bands: BANDS, bandGear: { bars: [{ id: 'bar', name: 'Bar', kg: 5 }] }, workouts: [w], bodyweight: [], ...extra })
+  const shown = (w, S, id = ROW) => {
+    const v = exerciseHistory(S, id).sessions[0].volume
+    expect(v).toBe(sessionVolume(w, S))
+    return v
+  }
+
+  it.each([
+    ['a bar under added weight', [{ w: 10, r: 10, done: true, rig: { bar: 'bar' } }], 150],
+    ['bands', [{ w: 10, r: 10, done: true, bands: ['r', 'y'] }], 250],
+    ['doubled bands', [{ w: 0, r: 10, done: true, bands: ['y'], rig: { dbl: true } }], 100],
+    ['bands, a bar and spacers', [{ w: 0, r: 10, done: true, bands: ['r'], rig: { bar: 'bar', sp: 2 } }], 150],
+    ['a deleted bar (load unknown)', [{ w: 10, r: 10, done: true, bands: ['r'], rig: { bar: 'gone' } }], 100],
+    ['a plain set', [{ w: 60, r: 5, done: true }, { w: 60, r: 5, done: true }], 600],
+  ])('counts %s as the workout total does', (_, sets, want) => {
+    const w = one(sets)
+    expect(shown(w, profile(w))).toBe(want)
+  })
+
+  it('reads the state\'s bands and gear, not the ones last seen by the app', () => {
+    const w = one([{ w: 10, r: 10, done: true, bands: ['r'], rig: { bar: 'bar' } }])
+    expect(shown(w, profile(w, { bands: [], bandGear: {} }))).toBe(100)
+    expect(shown(w, profile(w, { bandGear: { bars: [{ id: 'bar', name: 'Bar', kg: 20 }] } }))).toBe(400)
+  })
+
+  it('counts warm-ups, partials and body weight as the workout total does', () => {
+    const sets = [{ w: 0, r: 10, done: true, bands: ['r'], phase: 'warmup' }, { w: 0, r: 8, done: true, bands: ['r'], partials: 2 }]
+    const w = one(sets)
+    expect(shown(w, profile(w, { volumeWarmups: true, partials: 'fold' }))).toBe(sessionVolume(w, profile(w, { volumeWarmups: true, partials: 'fold' })))
+    expect(shown(w, profile(w))).toBe(80)
+    // A pull-up at 80 kg helped by a band: the band's 10 kg comes off the body, as the total has it.
+    const pullup = { id: 'w0', d: iso(0), start: T0, bw: 80, entries: [{ id: '0652', assisted: true, target: { mode: 'reps' }, sets: [{ w: 0, r: 5, done: true, bands: ['r'] }] }] }
+    const S = profile(pullup, { volumeBodyweight: true })
+    const v = shown(pullup, S, '0652')
+    expect(v).toBeGreaterThan(0)
+    expect(v).toBeLessThan(80 * 5)
   })
 })

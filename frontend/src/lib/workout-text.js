@@ -2,7 +2,7 @@
 // ideas'): something to paste into a chat, a coach's spreadsheet or a notes app. The sets are the
 // same labels the history shows, so a drop-set or a rest-pause set reads the same in both.
 // i18n-core rather than i18n, like history.js: nothing here needs the React half.
-import { setLabel, sessionSections, workoutVolume } from './history.ts'
+import { setLabel, sessionSections, workoutVolume, sessionVolume } from './history.ts'
 import { EXIDX } from './exercises.ts'
 import { hasCompletedWork, isWarmupRow } from './workout-model.ts'
 import { fmtDate, fmtNum, fmtVol, durPart, capWords } from './format.ts'
@@ -19,9 +19,12 @@ import { viewEntry, exUnitOf } from './ex-unit.js'
 export function workoutText(w, { unit, nameOf, speedUnit, warmups = false, state = null, partials = false }) {
   const facts = [
     ...durPart((w.end || 0) - (w.start || 0)),
-    // `warmups`: the profile counts warm-ups in volume (#719); the set list below stays work sets.
-    // `partials`: it counts lengthened partials too (half a rep each, PARTIAL_REP_WEIGHT).
-    fmtVol(Array.isArray(w.entries) && (warmups || partials) ? workoutVolume(w, { warmups, partials }) : (w.vol ?? workoutVolume(w)), unit),
+    // With the profile, the volume the detail sheet shows (history.ts sessionVolume): warm-ups,
+    // partials and body weight as it counts them, and a set's bands and bar (band setups PR 6).
+    // Without one, `warmups` (#719) and `partials` (half a rep each) say what to count; the set
+    // list below stays work sets either way.
+    fmtVol(state ? sessionVolume(w, state)
+      : Array.isArray(w.entries) && (warmups || partials) ? workoutVolume(w, { warmups, partials }) : (w.vol ?? workoutVolume(w)), unit),
     ...(w.bw ? [t('Body weight') + ' ' + fmtNum(w.bw) + ' ' + unit] : []),
   ]
   const blocks = [[[w.name, fmtDate(w.d, true, true)].filter(Boolean).join(' · '), facts.join(' · ')].join('\n')]

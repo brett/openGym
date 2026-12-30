@@ -1,8 +1,8 @@
-import { metricEntriesForExercise, metricRowsForEntry, bestWeightForEntry, completedRepsOf, modeOf, workoutAt, countsWarmups, countsPartials } from './history.ts'
-import { completedVolumeOf, isWarmupRow } from './workout-model.ts'
+import { metricEntriesForExercise, metricRowsForEntry, bestWeightForEntry, completedRepsOf, modeOf, workoutAt, sessionVolume } from './history.ts'
+import { isWarmupRow } from './workout-model.ts'
 import { bestSetOf } from './onerm.ts'
 import { beatsWeight } from './exercises.ts'
-import { currentDbLoad, historyAs, volumeFactor, workoutAs } from './dumbbells.ts'
+import { currentDbLoad, historyAs, workoutAs } from './dumbbells.ts'
 
 // One exercise's past, read back for the history sheet (issue #43): a chart series and the
 // last few sessions, derived in a single pass over the log so the sheet can memoise the
@@ -24,9 +24,11 @@ import { currentDbLoad, historyAs, volumeFactor, workoutAs } from './dumbbells.t
 export const HISTORY_SESSIONS = 10
 
 // Volume of the exercise in one session: main set plus its drops/bursts, reps mode only —
-// there is no honest tonnage for a hold or a run.
-// A dumbbell entry logged per bell counts both bells (lib/dumbbells.js volumeFactor).
-const entryVolume = (rows, en, partials = false) => rows.reduce((v, s) => v + completedVolumeOf(s, { partials }), 0) * volumeFactor(en)
+// there is no honest tonnage for a hold or a run. It is the workout total's own count
+// (history/volume.ts sessionVolume) over this exercise's entries alone, so the two agree: per
+// bell, warm-ups and partials as the profile counts them, body weight, and a set's bands and bar
+// from the profile's bands and gear (band setups PR 6).
+const entryVolume = (S, w, items) => sessionVolume({ ...w, entries: items.map(({ entry, rows }) => ({ ...entry, sets: [...(entry.sets || []).filter(isWarmupRow), ...rows] })) }, S)
 
 export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
   // Dumbbell weights are read in the exercise's current meaning (lib/dumbbells.js), so the curve,
@@ -44,16 +46,13 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     const sameMode = entries.filter(item => item.mode === mode)
     const rows = sameMode.flatMap(item => item.rows)
     const en = { ...sameMode.at(-1).entry, sets: rows }
-    // Its done warm-ups, only ever added to the session's volume and only when the profile
-    // counts them (#719): the sets, the best and the curve stay work sets.
-    const warm = countsWarmups(S) ? sameMode.flatMap(item => (item.entry.sets || []).filter(isWarmupRow)) : []
     // Where the rows came from, for the record marks (lib/set-records.js): History looks them up
     // on the STORED workout by entry index and row index and never computes them from these
     // converted rows. `historyAs` and `exView` map entries one to one and keep their order, and
     // `rows` are the view entries' own row objects.
     const idx = sameMode.map(item => w.entries.indexOf(item.entry))
     const view = sameMode.map(item => item.entry)
-    if (rows.length) logged.push({ w, en, mode, rows, warm, idx, view })
+    if (rows.length) logged.push({ w, en, mode, rows, items: sameMode, idx, view })
   })
   logged.sort((a, b) => workoutAt(a.w) - workoutAt(b.w))
 
@@ -73,7 +72,7 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
 
   let best = 0, prId = null
   const sessions = [], points = [], e1rmPoints = []
-  logged.forEach(({ w, en, mode: m, rows, warm, idx, view }) => {
+  logged.forEach(({ w, en, mode: m, rows, items, idx, view }) => {
     const same = m === mode
     const value = same ? valueOf({ en, rows }) : null
     const e1rm = m === 'reps' ? (bestSetOf(en)?.est ?? null) : null
@@ -85,7 +84,9 @@ export function exerciseHistory(S, exId, { limit = HISTORY_SESSIONS } = {}) {
     if (e1rm != null) e1rmPoints.push({ t, d: w.d, y: e1rm })
     sessions.push({
       id: w.id, d: w.d, t, mode: m, target: en.target || null, sets: rows, value, e1rm, w, idx, view,
-      volume: m === 'reps' ? entryVolume(warm.length ? [...warm, ...rows] : rows, en, countsPartials(S)) : null,
+      // Its done warm-ups go only into this, and only when the profile counts them (#719): the
+      // sets, the best and the curve stay work sets.
+      volume: m === 'reps' ? entryVolume(S, w, items) : null,
     })
   })
   // The "first reached" rule only holds for records above zero: a bodyweight session with

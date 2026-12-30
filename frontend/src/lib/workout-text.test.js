@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { workoutText } from './workout-text.js'
 import { fmtDate } from './format.ts'
+import { sessionVolume } from './history.ts'
 import { EXIDX } from './exercises.ts'
 import { EXERCISE_NAME_LANGS, _setLangState, exerciseNameFor } from './i18n-core.ts'
 
@@ -153,5 +154,18 @@ describe('workoutText exercise names per language', () => {
     }
     _setLangState('en', {}, null, null)
     expect(nameLine()).toBe('Barbell Bench Press')
+  })
+})
+
+// Band setups PR 6: with the profile at hand the copied volume is the one the detail sheet shows
+// above it (history.ts sessionVolume): a set's bands and bar count, from the profile's own gear.
+describe('workoutText volume with a band setup', () => {
+  it('counts the bands and the bar as the session volume does', () => {
+    const state = { unit: 'kg', bands: [{ id: 'r', name: 'Red', kg: 10 }], bandGear: { bars: [{ id: 'bar', name: 'Bar', kg: 5 }] } }
+    const w = { d: '2026-12-01', vol: 100, entries: [{ id: 'custom-band-row', target: { mode: 'reps' }, sets: [{ w: 10, r: 10, done: true, bands: ['r'], rig: { bar: 'bar' } }] }] }
+    expect(sessionVolume(w, state)).toBe(250)
+    expect(workoutText(w, { unit: 'kg', nameOf: () => 'Row', state }).split('\n')[1]).toBe('250 kg')
+    // Without a state it is the count it always was.
+    expect(workoutText(w, { unit: 'kg', nameOf: () => 'Row' }).split('\n')[1]).toBe('100 kg')
   })
 })
