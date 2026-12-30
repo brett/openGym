@@ -427,3 +427,33 @@ describe('gear in the records (band setups PR 6)', () => {
     expect(setupRecordTable(S, ROW, { bands: B }).map(x => x.label)).toEqual(['Red · Light'])
   })
 })
+
+// The badge rebuild over a long band history (whole-branch Codex round 2): every judged band set
+// used to scan every earlier one and copy the baseline, 675 ms for 1,000 workouts and 2,165 ms for
+// 2,000. A running aggregate per exercise and assistance keeps it one pass. The bound is generous
+// (the linear pass takes about 95 ms here, the quadratic one took 460); the ratio catches a quadratic pass on a fast machine.
+describe('the badge rebuild stays linear in the history', () => {
+  const PULL = BAND_PULLUP
+  const long = n => Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(2020, 0, 1) + i * 86400000).toISOString().slice(0, 10)
+    const sets = ex => Array.from({ length: 3 }, (_, k) => ({ w: ((i + k) % 3) * 5, r: 5 + ((i * 7 + k) % 8), done: true, bands: [['r', 'y', 'u'][(i + k) % 3]], ...((i + k) % 4 === 0 ? { rig: { dbl: true } } : {}) }))
+    return { id: 'w' + i, d, start: Date.parse(d + 'T10:00:00Z'), entries: [{ id: ROW, target: { mode: 'reps' }, sets: sets(ROW) }, { id: PULL, target: { mode: 'reps' }, sets: sets(PULL) }], prs: [ROW, PULL] }
+  })
+  const timed = n => {
+    const ws = long(n)
+    const opts = { state: S0(ws), bands: B, unit: 'kg', formula: 'epley' }
+    let best = Infinity
+    for (let k = 0; k < 3; k++) {
+      const t0 = performance.now()
+      rebuildPrHistory(ws, [ROW, PULL], null, opts)
+      best = Math.min(best, performance.now() - t0)
+    }
+    return best
+  }
+  it('2,000 workouts of six band sets each', () => {
+    const small = timed(500), big = timed(2000)
+    expect(big).toBeLessThan(250)
+    // Four times the history: about four times the time when linear, sixteen when quadratic.
+    expect(big / Math.max(small, 1)).toBeLessThan(6.5)
+  }, 60000)
+})

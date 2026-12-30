@@ -95,7 +95,8 @@ const unitOf = H => (H?.unit === 'lb' ? 'lb' : 'kg')
  * them; `setups` the best record reps per setup key and `bandPts` every set with a setup as
  * `{ key, assist, w, band, r, rr }` (`band` in `unit`, null when unknown). `weight` and `e1rm`
  * come from the same readers as the finish summary (bestWeightFor, best1RM), so a live trophy and
- * the summary agree. `H` is the STORED state: keys come from the stored rows, loads are read as `as`,
+ * the summary agree. `reps` and `bandAgg` are running aggregates of `points` and `bandPts` (see
+ * repsAgg), which the judging reads instead of the lists. `H` is the STORED state: keys come from the stored rows, loads are read as `as`,
  * and a setup's bar is weighed from `H.bandGear` (band setups PR 6), never from knownGear().
  */
 export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, bands = knownBands(), unit = unitOf(H) } = {}) {
@@ -120,7 +121,8 @@ export function recordBaseline(H, exId, { as = 'as', formula = DEFAULT_FORMULA, 
 // are bestWeightFor's and best1RM's answers per workout, combined the way they combine them
 // (betterWeight across entries, the biggest estimate across workouts).
 function baselineAcc(exId, as, formula, unit, bands, gear = EMPTY_GEAR, gearSrc = undefined) {
-  return { exId, as, formula, unit, list: bands, gear, gearSrc, assisted: isAssisted(exId), weight: 0, e1rm: 0, volume: 0, points: [], bandPts: [], setups: new Map() }
+  const assisted = isAssisted(exId)
+  return { exId, as, formula, unit, list: bands, gear, gearSrc, assisted, weight: 0, e1rm: 0, volume: 0, points: [], bandPts: [], setups: new Map(), reps: repsAgg(), bandAgg: bandAggs() }
 }
 function baselineAdd(acc, w) {
   const { exId, as, unit, list: bands, gear } = acc
@@ -133,9 +135,11 @@ function baselineAdd(acc, w) {
         const pt = bandPoint(x, en, unit, bands, gear)
         acc.bandPts.push(pt)
         acc.setups.set(pt.key, Math.max(acc.setups.get(pt.key) ?? 0, pt.rr))
+        bandAggAdd(acc.bandAgg, pt)
       } else {
         const pt = pointOf(x.s)
         acc.points.push(pt)
+        repsAggAdd(acc.reps, acc.assisted, pt)
         if (pt.w * pt.r > acc.volume) acc.volume = pt.w * pt.r
       }
     }
@@ -152,9 +156,9 @@ function baselineAdd(acc, w) {
 // The baseline as markEntry reads it. It shares the accumulator's lists, which is safe because
 // markEntry never writes them and a running accumulator is only added to after a judgement.
 function baselineOf(acc) {
-  const { exId, assisted, unit, list, gear, gearSrc, points, setups, bandPts } = acc
+  const { exId, assisted, unit, list, gear, gearSrc, points, setups, bandPts, reps, bandAgg } = acc
   return {
-    exId, assisted, unit, list, gear, gearSrc,
+    exId, assisted, unit, list, gear, gearSrc, reps, bandAgg,
     any: points.length > 0 || bandPts.length > 0,
     weight: acc.weight,
     e1rm: assisted ? 0 : acc.e1rm,
@@ -164,16 +168,73 @@ function baselineOf(acc) {
 }
 
 const emptyBaseline = (exId, unit = 'kg', list = knownBands(), gear = EMPTY_GEAR) => ({
-  exId, assisted: isAssisted(exId), unit, list, gear, any: false, weight: 0, e1rm: 0, volume: 0, points: [], setups: new Map(), bandPts: [],
+  exId, assisted: isAssisted(exId), unit, list, gear, any: false, weight: 0, e1rm: 0, volume: 0, points: [], setups: new Map(), bandPts: [], reps: repsAgg(), bandAgg: bandAggs(),
 })
+
+// Running aggregates, so a judged set reads the history in time proportional to what it can
+// beat, not to the length of the history (whole-branch Codex round 2: the badge rebuild was
+// quadratic). Each is exactly what the scan over the full lists it replaces would find:
+//  - reps: per class (loaded, body only) the points no other point dominates (as hard a load or
+//    harder, as many record reps or more). The most reps at a load or harder is always on it.
+//  - bandAgg: per assistance (A helped, R resisted) over the setup points with a known load: how
+//    many, the heaviest load (band + added weight), the biggest set (load × reps), and the points
+//    no other dominates for an assisted record (as much added weight or more on as little band or
+//    less), which is where an earlier set at least as hard is found if there is one.
+// They grow only in baselineAdd; a set folded in during one session goes on the baseline's `local`
+// overlay (fold, foldBand), so a judged set never copies the history.
+const repsAgg = () => ({ loaded: [], body: [] })
+const bandAggs = () => ({ A: bandAgg(), R: bandAgg() })
+const bandAgg = () => ({ n: 0, load: -Infinity, vol: 0, front: [] })
+// Whether point a is at least as hard as point b and as good: a dominates b.
+const repsDominates = (assisted, a, b) => (assisted ? a.w <= b.w : a.w >= b.w) && a.rr >= b.rr
+const assistDominates = (a, b) => a.w >= b.w && a.band <= b.band
+function frontAdd(front, pt, dominates) {
+  if (front.some(q => dominates(q, pt))) return
+  for (let i = front.length - 1; i >= 0; i--) if (dominates(pt, front[i])) front.splice(i, 1)
+  front.push(pt)
+}
+function repsAggAdd(agg, assisted, p) {
+  frontAdd(p.w > 0 ? agg.loaded : agg.body, { w: p.w, rr: p.rr ?? p.r }, (a, b) => repsDominates(assisted, a, b))
+}
+function bandAggAdd(aggs, pt) {
+  if (pt.band == null) return
+  const agg = aggs[pt.assist ? 'A' : 'R']
+  const load = pt.band + pt.w
+  agg.n++
+  if (load > agg.load) agg.load = load
+  if (load * pt.r > agg.vol) agg.vol = load * pt.r
+  frontAdd(agg.front, { w: pt.w, band: pt.band }, assistDominates)
+}
+// A baseline built without the aggregates (none is, today) reads its lists the old way.
+function repsAggOf(base) {
+  if (base.reps) return base.reps
+  const agg = repsAgg()
+  for (const p of base.points || []) repsAggAdd(agg, base.assisted, p)
+  return agg
+}
+function bandAggOf(base) {
+  if (base.bandAgg) return base.bandAgg
+  const aggs = bandAggs()
+  for (const p of base.bandPts || []) bandAggAdd(aggs, p)
+  return aggs
+}
+// The sets folded in since the shared baseline (one session's worth), as fold and foldBand add them.
+const NO_LOCAL = { points: [], pts: [], setups: new Map() }
+const localOf = base => base?.local || NO_LOCAL
 
 // At this load or a harder one: heavier, or on an assistance machine less help.
 const atOrHarder = (assisted, pw, w) => (assisted ? pw <= w + EPS : pw >= w - EPS)
 
 /** The most reps the baseline holds at `w` or a harder load, or null when nothing was done there. */
 export function repsRecordAt(base, w) {
+  if (!base) return null
   let best = null
-  for (const p of base?.points || []) {
+  const x = num(w)
+  for (const p of repsAggOf(base)[x > 0 ? 'loaded' : 'body']) {
+    if (!atOrHarder(base.assisted, p.w, x)) continue
+    if (best == null || p.rr > best) best = p.rr
+  }
+  for (const p of localOf(base).points) {
     if (!atOrHarder(base.assisted, p.w, num(w))) continue
     // A loaded set never stands for a bodyweight one and back: 0 kg means "body only".
     if ((p.w > 0) !== (num(w) > 0)) continue
@@ -237,7 +298,7 @@ function fold(base, set, formula) {
     weight: better ? w : base.weight,
     e1rm: est != null && est > base.e1rm ? est : base.e1rm,
     volume: !base.assisted && w * r > base.volume ? w * r : base.volume,
-    points: [...base.points, { w, r, rr: recordReps(set, r) }],
+    local: { ...localOf(base), points: [...localOf(base).points, { w, r, rr: recordReps(set, r) }] },
   }
 }
 
@@ -246,17 +307,25 @@ function fold(base, set, formula) {
 // and the same assistance; never e1rm.
 function setupKindsOf(pt, base) {
   const kinds = new Set()
-  if (base.setups.has(pt.key)) { if (pt.rr > base.setups.get(pt.key)) kinds.add('reps') } else kinds.add('setup')
+  const local = localOf(base)
+  const had = base.setups.has(pt.key) || local.setups.has(pt.key)
+  const best = Math.max(base.setups.get(pt.key) ?? -Infinity, local.setups.get(pt.key) ?? -Infinity)
+  if (had) { if (pt.rr > best) kinds.add('reps') } else kinds.add('setup')
   if (pt.band != null) {
-    const peers = base.bandPts.filter(p => p.assist === pt.assist && p.band != null)
-    if (peers.length && pt.assist) {
+    // The earlier sets with a known load and the same assistance: the history's running
+    // aggregate, and the sets folded in since.
+    const agg = bandAggOf(base)[pt.assist ? 'A' : 'R']
+    const more = local.pts.filter(p => p.assist === pt.assist && p.band != null)
+    const peers = agg.n + more.length
+    if (peers && pt.assist) {
       // Bands help: a record when no earlier set was as hard (as much weight or more, on as
       // little band or less).
-      if (!peers.some(p => p.w >= pt.w - EPS && p.band <= pt.band + EPS)) kinds.add('weight')
-    } else if (peers.length) {
+      const asHard = p => p.w >= pt.w - EPS && p.band <= pt.band + EPS
+      if (!agg.front.some(asHard) && !more.some(asHard)) kinds.add('weight')
+    } else if (peers) {
       const load = pt.band + pt.w
-      if (load > Math.max(...peers.map(p => p.band + p.w)) + EPS) kinds.add('weight')
-      if (load * pt.r > Math.max(0, ...peers.map(p => (p.band + p.w) * p.r)) + EPS) kinds.add('volume')
+      if (load > Math.max(agg.load, ...more.map(p => p.band + p.w)) + EPS) kinds.add('weight')
+      if (load * pt.r > Math.max(agg.vol, ...more.map(p => (p.band + p.w) * p.r)) + EPS) kinds.add('volume')
     }
   }
   return MARK_KINDS.filter(k => kinds.has(k))
@@ -266,10 +335,11 @@ function setupKindsOf(pt, base) {
 // estimate on the plain weight and e1rm baselines, as bestWeightFor and best1RM count band sets'
 // history. Its reps and volume stay out of the plain points.
 function foldBand(base, pt, s, formula) {
-  const setups = new Map(base.setups)
+  const local = localOf(base)
+  const setups = new Map(local.setups)
   setups.set(pt.key, Math.max(setups.get(pt.key) ?? 0, pt.rr))
-  const plain = fold({ ...base, points: [] }, s, formula)
-  return { ...base, weight: plain.weight, e1rm: plain.e1rm, setups, bandPts: [...base.bandPts, pt] }
+  const plain = fold(base, s, formula)
+  return { ...base, weight: plain.weight, e1rm: plain.e1rm, local: { ...local, setups, pts: [...local.pts, pt] } }
 }
 
 /**
