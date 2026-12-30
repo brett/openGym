@@ -35,11 +35,26 @@ describe('get_workout and preview_session say the setup', () => {
     const w = byName.get_workout({ workout_id: 'w1' })
     const sets = w.entries[0].sets
     // Red 10 × 2 + Yellow 5, doubled: 50 kg (band setups PR 1's range, from kg alone here).
-    expect(sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, range: { low: 50, high: 50, unit: 'kg' } })
+    expect(sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: { low: 50, high: 50, unit: 'kg' } })
     // A band since deleted reads "band", as the app says it; a count for a band not on the set is
     // ignored. Its range is unknown.
-    expect(sets[1].setup).toEqual({ bands: [{ name: 'band', count: 1 }], doubled: false, range: null })
+    expect(sets[1].setup).toEqual({ bands: [{ name: 'band', count: 1 }], doubled: false, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: null })
     expect('setup' in sets[2]).toBe(false)
+  })
+
+  test('gear by name, the bar in the range, a gear-only set has a setup (band setups PR 6)', () => {
+    const S = base()
+    S.bandGear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }], platforms: [], ropes: [{ id: 'bk', name: 'Black' }] }
+    S.workouts[0].entries[0].sets = [
+      { w: 0, r: 10, done: true, bands: ['r'], rig: { bar: 'cb', rope: 'bk', wd: 2 } },
+      { w: 0, r: 10, done: true, rig: { bar: 'cb' } },
+      { w: 0, r: 10, done: true, bands: ['r'], rig: { bar: 'gone' } },
+    ]
+    _seedStateForTests(S)
+    const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
+    expect(sets[0].setup).toMatchObject({ bar: 'CyberBar', platform: null, rope: 'Black', spacers: 0, wedges: 2, range: { low: 15, high: 15, unit: 'kg' } })
+    expect(sets[1].setup).toMatchObject({ bands: [], doubled: false, bar: 'CyberBar', range: { low: 5, high: 5, unit: 'kg' } })
+    expect(sets[2].setup).toMatchObject({ bar: 'bar', range: null })
   })
 
   test('preview_session gives the opening rows the plan\'s bands as a setup', () => {
@@ -51,8 +66,8 @@ describe('get_workout and preview_session say the setup', () => {
     _seedStateForTests(S)
     const r = byName.preview_session({})
     expect(r.exercises[0].opening_sets.map(s => s.setup)).toEqual([
-      { bands: [{ name: 'Green', count: 1 }], doubled: false, range: null },
-      { bands: [{ name: 'Green', count: 1 }], doubled: false, range: null },
+      { bands: [{ name: 'Green', count: 1 }], doubled: false, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: null },
+      { bands: [{ name: 'Green', count: 1 }], doubled: false, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: null },
     ])
   })
   test('preview_session seeds last session\'s whole setup, each band once (band setups PR 4)', () => {
@@ -68,8 +83,8 @@ describe('get_workout and preview_session say the setup', () => {
     _seedStateForTests(S)
     const r = byName.preview_session({})
     expect(r.exercises[0].opening_sets.map(s => s.setup)).toEqual([
-      { bands: [{ name: 'Yellow', count: 1 }], doubled: true, range: { low: 10, high: 10, unit: 'kg' } },
-      { bands: [{ name: 'Red', count: 1 }], doubled: false, range: { low: 10, high: 10, unit: 'kg' } },
+      { bands: [{ name: 'Yellow', count: 1 }], doubled: true, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: { low: 10, high: 10, unit: 'kg' } },
+      { bands: [{ name: 'Red', count: 1 }], doubled: false, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: { low: 10, high: 10, unit: 'kg' } },
     ])
   })
 })
@@ -115,6 +130,26 @@ describe('ranges', () => {
     expect(r.bars).toEqual([])
     expect(r.platforms).toEqual([])
     expect(r.ropes).toEqual([])
+    expect(r.defaults).toEqual({ bar: null, platform: null, rope: null })
+  })
+
+  test('get_band_gear lists bars, platforms, ropes and defaults (band setups PR 6)', () => {
+    const S = doc('lb')
+    S.bandGear = {
+      bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99, len: 35.25, attach: 'slings' }, { id: 'x3', name: 'X3 Bar', kg: 1.814, len: 21.5, attach: 'hooks', drop: 2.5 }],
+      platforms: [{ id: 'cp', name: 'CyberPlate (Main)', span: 22, thick: 0.9 }], ropes: [{ id: 'bk', name: 'Black', len: 5 }],
+      dflt: { bar: 'cb', rope: 'bk' },
+    }
+    _seedStateForTests(S)
+    const r = byName.get_band_gear({})
+    expect(r.bars).toEqual([
+      { id: 'cb', name: 'CyberBar', weight: 11, length_in: 35.25, attach: 'slings' },
+      { id: 'x3', name: 'X3 Bar', weight: 4, length_in: 21.5, attach: 'hooks', hook_drop_in: 2.5 },
+    ])
+    expect(r.platforms).toEqual([{ id: 'cp', name: 'CyberPlate (Main)', span_in: 22, thickness_in: 0.9 }])
+    expect(r.ropes).toEqual([{ id: 'bk', name: 'Black', length_in: 5 }])
+    expect(r.defaults).toEqual({ bar: 'CyberBar', platform: null, rope: 'Black' })
+    expect(TOOLS.find(t => t.name === 'get_band_gear').description).not.toContain('empty for now')
   })
 
   test('get_band_gear is offered to a token that may see workouts or plans', async () => {
@@ -160,7 +195,7 @@ describe('log_workout takes bands and doubled', () => {
       resolve(s)
     }))
   }
-  const DOC = () => ({ unit: 'kg', bands: BANDS, workouts: [], routines: [], customEx: [], exWeights: {}, _ts: 1 })
+  const DOC = () => ({ unit: 'kg', bands: BANDS, bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 4.99 }], platforms: [], ropes: [], dflt: { bar: 'cb' } }, workouts: [], routines: [], customEx: [], exWeights: {}, _ts: 1 })
   const call = params => logWorkout.handler(params, { env: api.env })
   beforeEach(async () => { _resetWriteWindow(); _seedStateForTests(null); api = await stubApi(DOC()) })
   afterEach(() => api?.server.close())
@@ -177,7 +212,7 @@ describe('log_workout takes bands and doubled', () => {
     expect(saved[1]).toEqual(expect.objectContaining({ r: 8, bands: ['g'] }))
     expect('rig' in saved[1]).toBe(false)
     expect('bands' in saved[2]).toBe(false)
-    expect(r.exercises[0].sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, range: { low: 50, high: 50, unit: 'kg' } })
+    expect(r.exercises[0].sets[0].setup).toEqual({ bands: [{ name: 'Red', count: 2 }, { name: 'Yellow', count: 1 }], doubled: true, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: { low: 50, high: 50, unit: 'kg' } })
     expect('setup' in r.exercises[0].sets[2]).toBe(false)
     // The profile's bands are as they were, and no band spec was written.
     expect(api.puts[0].state.bands).toEqual(BANDS)
@@ -195,6 +230,53 @@ describe('log_workout takes bands and doubled', () => {
     expect(r.problems).toEqual([expect.objectContaining({ field: 'exercises[0].sets[0].bands[1]', input: 'Purple', problem: 'not one of the profile\'s bands' })])
     expect(r.problems[0].candidates.map(c => c.name)).toEqual(['Red', 'Yellow', 'Green'])
     expect(api.puts).toHaveLength(0)
+  })
+
+  test('gear by name goes in the rig; no defaults are guessed (band setups PR 6)', async () => {
+    const r = await call({ exercises: [{ exercise: BAND_ROW, sets: [
+      { reps: 10, bands: ['Red'], bar: 'cyberbar', spacers: 2 },
+      { reps: 8, bands: ['Red'] },
+    ] }] })
+    expect(r.logged).toBe(true)
+    const saved = api.puts[0].state.workouts[0].entries[0].sets
+    expect(saved[0].rig).toEqual({ bar: 'cb', sp: 2 })
+    expect('rig' in saved[1]).toBe(false)
+    expect(r.exercises[0].sets[0].setup).toMatchObject({ bar: 'CyberBar', spacers: 2 })
+    expect(api.puts[0].state.bandGear).toEqual(DOC().bandGear)
+  })
+
+  test('a gear-only set is logged, by id too', async () => {
+    const r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, bar: 'cb', wedges: 1 }] }] })
+    expect(r.logged).toBe(true)
+    const saved = api.puts[0].state.workouts[0].entries[0].sets[0]
+    expect(saved.rig).toEqual({ bar: 'cb', wd: 1 })
+    expect('bands' in saved).toBe(false)
+    expect(r.exercises[0].sets[0].setup).toMatchObject({ bands: [], bar: 'CyberBar', wedges: 1, range: { low: 4.99, high: 4.99, unit: 'kg' } })
+  })
+
+  test('unknown gear and gear the profile has none of are problems; nothing is saved', async () => {
+    let r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, bands: ['Red'], bar: 'Broom' }] }] })
+    expect(r.problems).toEqual([expect.objectContaining({ field: 'exercises[0].sets[0].bar', input: 'Broom', problem: 'not one of the profile\'s bars' })])
+    expect(r.problems[0].candidates).toEqual([{ id: 'cb', name: 'CyberBar' }])
+    r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, rope: 'Black' }] }] })
+    expect(r.problems[0].problem).toMatch(/no ropes yet/)
+    r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ seconds: 30, bar: 'cb' }] }] })
+    expect(r.problems[0].problem).toMatch(/rep sets only/)
+    r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, bands: ['Red'], spacers: 21 }] }] })
+    expect(r.problems[0]).toEqual(expect.objectContaining({ field: 'exercises[0].sets[0].spacers', problem: 'a whole number 0–20' }))
+    expect(api.puts).toHaveLength(0)
+  })
+
+  test('gear on an exercise with bands switched off is refused', async () => {
+    api.doc.bandEx = { [BAND_ROW]: false }
+    const r = await call({ exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, bar: 'cb' }] }] })
+    expect(r.problems[0].problem).toMatch(/switched off/)
+    expect(api.puts).toHaveLength(0)
+  })
+
+  test('the schema names the gear fields', () => {
+    const params = { exercises: [{ exercise: BAND_ROW, sets: [{ reps: 10, bands: ['Red'], bar: 'cb', platform: 'p', rope: 'r', spacers: 1, wedges: 1 }] }] }
+    expect(ignoredFields(logWorkout.schema, params)).toEqual([])
   })
 
   test('limits, doubled without bands and bands on a hold are refused', async () => {
@@ -239,7 +321,7 @@ describe('band setups PR 5 through MCP', () => {
     S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, force: { lo: 20, hi: 40, src: 'harambefit', fp: '1|b:gx1|S|-|-|-' } })
     _seedStateForTests(S)
     const last = byName.get_workout({ workout_id: 'w1' }).entries[0].sets.at(-1)
-    expect(last.setup).toEqual({ bands: [], doubled: false, range: null, recorded: { low: 20, high: 40, unit: 'kg', source: 'harambefit', earlier_setup: true } })
+    expect(last.setup).toEqual({ bands: [], doubled: false, bar: null, platform: null, rope: null, spacers: 0, wedges: 0, range: null, recorded: { low: 20, high: 40, unit: 'kg', source: 'harambefit', earlier_setup: true } })
   })
 
   test('a gear-only set says its setup; a plain set without force has none', () => {
@@ -247,7 +329,7 @@ describe('band setups PR 5 through MCP', () => {
     S.workouts[1].entries[0].sets.push({ w: 0, r: 6, done: true, rig: { bar: 'ez' } }, { w: 0, r: 6, done: true })
     _seedStateForTests(S)
     const sets = byName.get_workout({ workout_id: 'w1' }).entries[0].sets
-    expect(sets.at(-2).setup).toEqual({ bands: [], doubled: false, range: null })
+    expect(sets.at(-2).setup).toEqual({ bands: [], doubled: false, bar: 'bar', platform: null, rope: null, spacers: 0, wedges: 0, range: null })
     expect('setup' in sets.at(-1)).toBe(false)
   })
 
@@ -260,6 +342,15 @@ describe('band setups PR 5 through MCP', () => {
     expect(sets[1].records).toEqual([{ kind: 'weight' }, { kind: 'volume' }, { kind: 'setup', setup: 'Green' }])
     expect(sets[2].records).toEqual([{ kind: 'setup', setup: 'Yellow' }])
     expect(byName.get_workout({ workout_id: 'w0' }).entries[0].sets[0].records).toBeUndefined()
+  })
+
+  test('a record\'s setup label names the gear (band setups PR 6)', () => {
+    const S = S0()
+    S.bandGear = { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }] }
+    S.workouts[1].entries[0].sets.push({ w: 0, r: 5, done: true, bands: ['r'], rig: { bar: 'cb' } })
+    _seedStateForTests(S)
+    const recs = byName.get_workout({ workout_id: 'w1' }).entries[0].sets.at(-1).records
+    expect(recs).toContainEqual({ kind: 'setup', setup: 'Red · CyberBar' })
   })
 
   test('records are held against the workouts before, never a later one', () => {

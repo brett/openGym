@@ -38,9 +38,9 @@ import { MEASUREMENT_FIELDS, MEASUREMENT_KEYS, builtinUnit, normalizeMeasurement
 import { cleanRepHold } from '../../frontend/src/lib/rep-hold.ts'
 import { favIds } from '../../frontend/src/lib/favourites.js'
 import { mergedInto } from '../../frontend/src/lib/exercise-merge.js'
-import { bandsOf, setBandsOf, rangedBandsOf, setBandRange, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
+import { bandsOf, setBandsOf, rangedBandsOf, bandRangeInfo, bandSpecsOf, KG_PER_LB } from '../../frontend/src/lib/bands.js'
 import { setBandCounts, isDoubled, bandKitOf, rigGearOf, cleanSlotRig } from '../../frontend/src/lib/band-setup.ts'
-import { bandGearOf } from '../../frontend/src/lib/band-gear.ts'
+import { bandGearOf, setSetupRange, EMPTY_GEAR } from '../../frontend/src/lib/band-gear.ts'
 import { hasSetup, recordedForce, setupKey, setupLabel } from '../../frontend/src/lib/band-fingerprint.ts'
 import { savedEntryMarks } from '../../frontend/src/lib/set-records.js'
 import { lastAtSetup } from '../../frontend/src/lib/setup-last.js'
@@ -127,15 +127,18 @@ function startSetupOf(cfg, S) {
 
 /**
  * A band set's setup (frontend lib/band-setup.ts): its bands by name with how many of each,
- * whether they were doubled, and its range (frontend lib/bands.js setBandRange, band setups PR 1)
- * in the profile's unit, null when a band's range is unknown. A band since deleted reads "band",
- * as the app says it. `ranged` is the profile's bands with their ranges (rangedBandsOf).
+ * whether they were doubled, its `bar`, `platform` and `rope` by name (null for none, a deleted
+ * one reads "bar", "platform" or "rope"), `spacers` and `wedges` (0 for none, band setups PR 6),
+ * and its range in the profile's unit (frontend lib/band-gear.ts setSetupRange: the bands' range
+ * plus the bar's weight), null when a band's range is unknown or the bar is deleted. A band since
+ * deleted reads "band", as the app says it. `ranged` is the profile's bands with their ranges
+ * (rangedBandsOf); `gear` the profile's stored bandGear (bandGearOf(S)), never knownGear().
  * `recorded` (band setups PR 5) is a force the set carries from elsewhere (HarambeFit), only when
  * it has one; `earlier_setup` when that force was recorded for another setup than the set's own
  * now (lib/band-fingerprint.ts recordedForce, judged on `entry`'s assistance). Null for a set
  * with no setup (no bands, no gear), not doubled and with no recorded force.
  */
-export function setupView(s, ranged, unit = 'kg', entry = null) {
+export function setupView(s, ranged, unit = 'kg', entry = null, gear = EMPTY_GEAR) {
   const f = recordedForce(s, entry)
   if (!hasSetup(s) && !isDoubled(s) && !f) return null
   const counts = setBandCounts(s)
@@ -143,7 +146,8 @@ export function setupView(s, ranged, unit = 'kg', entry = null) {
   return {
     bands: counts.map(c => ({ name: names.get(c.id) || 'band', count: c.count })),
     doubled: isDoubled(s),
-    range: rangeView(setBandRange(s, ranged), unit),
+    ...gearView(s, gear),
+    range: rangeView(setSetupRange(s, ranged, gear), unit),
     ...(f ? { recorded: { ...rangeView([f.lo, f.hi], unit), source: f.src, ...(f.current ? {} : { earlier_setup: true }) } } : {}),
   }
 }
@@ -181,6 +185,8 @@ export function entryView(e, S, speedUnit = speedUnitOf(S), marks = null) {
   const cfg = { ...(e.target || {}), id: e.id }
   const mode = modeOf(cfg)
   const bands = rangedBandsOf(S)
+  const gear = bandGearOf(S)
+  const setup = s => setupView(s, bands, S.unit, e, gear)
   return {
     id: e.id,
     name: ex.n,
@@ -196,11 +202,11 @@ export function entryView(e, S, speedUnit = speedUnitOf(S), marks = null) {
       // A per-side row adds up its two sides' partials (workout-model partialsTotalOf).
       ...(partialsTotalOf(s) ? { lengthened_partials: partialsTotalOf(s) } : {}),
       // The bands it was done with, counts and doubling (band setups).
-      ...(setupView(s, bands, S.unit, e) ? { setup: setupView(s, bands, S.unit, e) } : {}),
+      ...(setup(s) ? { setup: setup(s) } : {}),
       // The records the set set then (band setups PR 5), against the workouts before it and the
       // earlier sets of the exercise that day: weight, reps, e1rm, volume, or setup (the first set
       // at a setup the exercise had not had). A band set's reps and setup records name the setup.
-      ...(marks?.[j]?.length ? { records: marks[j].map(kind => ({ kind, ...((kind === 'reps' || kind === 'setup') && setupKey(s, e) ? { setup: setupLabel(s, bands) } : {}) })) } : {}),
+      ...(marks?.[j]?.length ? { records: marks[j].map(kind => ({ kind, ...((kind === 'reps' || kind === 'setup') && setupKey(s, e) ? { setup: setupLabel(s, bands, gear) } : {}) })) } : {}),
       w: Number(s.w) || 0,
       r: Number(s.r) || 0,
       sec: Number(s.sec) || 0,
@@ -1017,7 +1023,7 @@ export const previewSession = {
             type: s.type || 'straight',
             ...(isFailureSet(s) ? { failure: true } : {}),
             // The bands the set opens with, counts and doubling (band setups).
-            ...(setupView(s, rangedBandsOf(S), S.unit, entry) ? { setup: setupView(s, rangedBandsOf(S), S.unit, entry) } : {}),
+            ...(setupView(s, rangedBandsOf(S), S.unit, entry, bandGearOf(S)) ? { setup: setupView(s, rangedBandsOf(S), S.unit, entry, bandGearOf(S)) } : {}),
             // What was done last time at that setup and set number (band setups PR 5), as the
             // app's "Last time" line under the set says it.
             ...(isWarmupRow(s) ? {} : lastView(lastAtSetup(S, entry, k))),
@@ -1209,8 +1215,9 @@ export const listFavourites = {
 
 /**
  * get_band_gear — the lifter's resistance bands with their rated ranges and kits (band setups
- * PR 1, frontend lib/bands.js). Read only: MCP never writes S.bandSpecs, nor the bands. Bars,
- * platforms and ropes come with band setups PR 6 and are empty lists until then.
+ * PR 1, frontend lib/bands.js), and their bars, platforms and ropes with the defaults (band setups
+ * PR 6, frontend lib/band-gear.ts). Read only: MCP never writes S.bandSpecs, the bands or
+ * S.bandGear. Lengths are inches, as the app stores them.
  */
 export const getBandGear = {
   name: 'get_band_gear',
@@ -1218,7 +1225,7 @@ export const getBandGear = {
     'List the user\'s resistance bands, in the user\'s order (meant lightest first), with each band\'s rated range (`range`: `low` and `high` in the profile\'s unit, the same for a band with a single value, null when none is set) and its `kit` (bands of one kit are used together, null for none).',
     'A set\'s own range (its bands times their counts, doubled times two) is on each band set\'s `setup` in get_workout and preview_session; its midpoint is the load volume counts.',
     '`range_changed_elsewhere: true` means an older app changed the band\'s single value after the range was set, so that value is what counts until the user checks the range in the app.',
-    '`bars`, `platforms` and `ropes` are empty for now. Bands are added and edited in the app only (Settings, Equipment, Resistance bands).',
+    '`bars` (each with its weight in the profile\'s unit, which counts in a set\'s range), `platforms` and `ropes` are the user\'s gear, and `defaults` the bar, platform and rope a set\'s first band brings in the app. Bands and gear are added and edited in the app only (Settings, Equipment).',
   ].join(' '),
   schema: {},
   handler: () => {
@@ -1230,7 +1237,17 @@ export const getBandGear = {
       const info = bandRangeInfo(b, Object.hasOwn(specs, b.id) ? specs[b.id] : null)
       return { id: b.id, name: b.name, kit: bandKitOf(S, b.id) || null, range: rangeView(info.range, unit), ...(info.stale ? { range_changed_elsewhere: true } : {}) }
     })
-    return { unit, bands, bars: [], platforms: [], ropes: [] }
+    const gear = bandGearOf(S)
+    const inUnit = kg => Math.round((unit === 'lb' ? kg / KG_PER_LB : kg) * 100) / 100
+    const num = v => (Number(v) > 0 ? Number(v) : undefined)
+    const name = (kind, id) => (id ? gear[kind].find(e => e.id === id)?.name || null : null)
+    return {
+      unit, bands,
+      bars: gear.bars.map(b => ({ id: b.id, name: b.name, weight: inUnit(b.kg), ...(num(b.len) ? { length_in: num(b.len) } : {}), ...(typeof b.attach === 'string' ? { attach: b.attach } : {}), ...(num(b.drop) ? { hook_drop_in: num(b.drop) } : {}) })),
+      platforms: gear.platforms.map(p => ({ id: p.id, name: p.name, ...(num(p.span) ? { span_in: num(p.span) } : {}), ...(num(p.thick) ? { thickness_in: num(p.thick) } : {}) })),
+      ropes: gear.ropes.map(r => ({ id: r.id, name: r.name, ...(num(r.len) ? { length_in: num(r.len) } : {}) })),
+      defaults: { bar: name('bars', gear.dflt.bar), platform: name('platforms', gear.dflt.plat), rope: name('ropes', gear.dflt.rope) },
+    }
   }
 }
 

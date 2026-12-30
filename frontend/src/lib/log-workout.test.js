@@ -425,6 +425,8 @@ describe('cardio (#942): minutes at a speed, as a cardio set finished on the pho
     expect(p([{ minutes: 20, speed: 8, distance: 3 }])).toMatch(/not both/)
     expect(p([{ minutes: 20, speed: 80 }])).toMatch(/km\/h/)
     expect(p([{ minutes: 20, failure: true }])).toMatch(/failure/)
+    expect(p([{ minutes: 20, bar: 'cb' }])).toMatch(/not bar/)
+    expect(p([{ minutes: 20, spacers: 1 }])).toMatch(/not spacers/)
     expect(p([{ minutes: 20 }], 'bench press')).toMatch(/cardio exercises/)
   })
   it('the session holds its timed minutes, and a length too short for them is a question', () => {
@@ -432,6 +434,14 @@ describe('cardio (#942): minutes at a speed, as a cardio set finished on the pho
     expect(long.workout.end - long.workout.start).toBe(120 * 60000)
     const short = build(profile(), { date: '2026-10-18', durationMin: 30, exercises: [{ exercise: 'treadmill', sets: [{ minutes: 45 }] }] })
     expect(short.problems[0].field).toBe('durationMin')
+  })
+  it('a band description without gear keeps the id it had before band setups PR 6; gear changes it', () => {
+    const S = { unit: 'kg', bands: [{ id: 'r', name: 'Red', kg: 10 }], bandGear: { bars: [{ id: 'cb', name: 'CyberBar', kg: 5 }] }, workouts: [], routines: [], customEx: [], exWeights: {} }
+    const at = sets => buildLoggedWorkout(S, { date: '2026-12-01', exercises: [{ exercise: '1003', sets }] }, { now: Date.parse('2026-12-02T12:00:00') }).workout.id
+    // The literal is what the code before PR 6 made of this description.
+    expect(at([{ reps: 10, bands: ['Red'], doubled: true }, { reps: 8 }])).toBe('mw1siltq5bwt3')
+    expect(at([{ reps: 10, bands: ['Red'], doubled: true, bar: 'cb' }, { reps: 8 }])).not.toBe('mw1siltq5bwt3')
+    expect(at([{ reps: 10, bar: 'cb' }])).not.toBe(at([{ reps: 10, bar: 'cb', spacers: 1 }]))
   })
   it('a lifting description keeps the id it always had', () => {
     expect(build(profile(), curls()).workout.id).toBe(build(profile(), curls()).workout.id)

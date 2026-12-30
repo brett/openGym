@@ -129,7 +129,7 @@ preview writes with `dry_run`, save after the user agrees.
 | list_workouts, get_workout, estimate_1rm, muscle_balance, list_activities, get_recovery | Workouts: See (get_recovery also reads Body weight when it may, to match the app) |
 | search_exercises | Workouts or Plans: See (the library, not your data) |
 | list_favourites | Workouts or Plans: See (the exercises you starred) |
-| get_band_gear | Workouts or Plans: See (your resistance bands, their ranges and kits) |
+| get_band_gear | Workouts or Plans: See (your resistance bands, their ranges and kits, and your bars, platforms and ropes) |
 | get_bodyweight | Body weight: See |
 | get_measurements | Measurements: See |
 | log_workout, log_activity, update_activity | Workouts: Change directly |

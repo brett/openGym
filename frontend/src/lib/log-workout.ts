@@ -25,7 +25,8 @@ import { exerciseMuscleSnapshot, MUSCLES, inMuscleOrder, MUSCLE_MODEL } from './
 import { fromSpeed, speedUnitOf, KMH_PER_MPH } from './speed.js'
 import { clampIncline, inclineFits } from './incline.js'
 import { bandsOf } from './bands.js'
-import { countsFromNames, withBandCounts, withDoubled } from './band-setup.ts'
+import { countsFromNames, withBandCounts, withDoubled, withRigGear, SP_WD_MAX } from './band-setup.ts'
+import { bandGearOf, findGear } from './band-gear.ts'
 import type { Entry, ISODate, SetRow, State, WeightUnit, Workout } from '../types/model.ts'
 
 /** One of the profile's own exercises (S.customEx). */
@@ -46,6 +47,8 @@ export interface LogProfile extends State {
   exWeights?: Record<string, { w?: number; d?: ISODate; [key: string]: unknown }>
   /** The device's save stamp (useStore persist). */
   _ts?: number
+  /** The profile's bars, platforms and ropes (lib/band-gear.ts); read here, never written. */
+  bandGear?: unknown
 }
 
 /** One described set (the MCP tool's schema; anything else is refused here too). */
@@ -67,6 +70,12 @@ export interface LoggedSetInput {
   bands?: unknown
   /** The bands doubled. */
   doubled?: unknown
+  /** The profile's gear by name or id (lib/band-gear.ts); spacers and wedges 0 to 20. */
+  bar?: unknown
+  platform?: unknown
+  rope?: unknown
+  spacers?: unknown
+  wedges?: unknown
   [key: string]: unknown
 }
 
@@ -289,14 +298,52 @@ function rowOf(set: LoggedSetInput, mode: string, toProfile: ProfileUnit): { row
   return { row }
 }
 
+// The gear a described set may name (band setups PR 6), in the order the workout id hashes them.
+const GEAR_FIELDS = ['bar', 'platform', 'rope', 'spacers', 'wedges'] as const
+const gearGiven = (s: LoggedSetInput | null | undefined): boolean => GEAR_FIELDS.some(f => s?.[f] != null)
+const setupGiven = (s: LoggedSetInput | null | undefined): boolean => s?.bands != null || s?.doubled != null || gearGiven(s)
+
 // A described set's band setup as the set stores it (lib/band-setup.ts): `bands` by the profile's
 // names or ids, a name repeated for a count ("Red", "Red" is two reds), `doubled` true when
-// doubled. Null with the problems pushed: a name the profile does not have is a question for the
-// user, never a new band, since this writes a workout and not the profile's bands.
+// doubled, and the bar, platform and rope by the profile's gear names or ids with spacers and
+// wedges (band setups PR 6). Null with the problems pushed: a name the profile does not have is a
+// question for the user, never a new band or gear entry, since this writes a workout and not the
+// profile. No default gear is filled in: what the user did not say is not guessed.
 function setupOf(S: LogProfile, set: LoggedSetInput, mode: string, exId: string, where: string, problems: LogProblem[]): SetRow | null {
   if (mode === 'time') { problems.push({ field: where + '.bands', problem: 'bands are logged on rep sets only' }); return null }
   if ((S as { bandEx?: Record<string, unknown> }).bandEx?.[exId] === false) { problems.push({ field: where + '.bands', problem: 'bands are switched off for this exercise in the app' }); return null }
   if (set.doubled != null && typeof set.doubled !== 'boolean') { problems.push({ field: where + '.doubled', problem: 'true or false' }); return null }
+  let out: SetRow = {} as SetRow
+  if (set.bands != null || set.doubled != null) {
+    const bands = bandSetupOf(S, set, where, problems)
+    if (!bands) return null
+    out = bands
+  }
+  if (!gearGiven(set)) return out
+  const gear = bandGearOf(S)
+  const patch: Partial<Record<'bar' | 'plat' | 'rope', string | null>> & { sp?: number | null; wd?: number | null } = {}
+  let ok = true
+  for (const [f, kind, k, word] of [['bar', 'bars', 'bar', 'bar'], ['platform', 'platforms', 'plat', 'platform'], ['rope', 'ropes', 'rope', 'rope']] as const) {
+    const v = set[f]
+    if (v == null || v === '') continue
+    const g = typeof v === 'string' ? findGear(gear, kind, v) : null
+    if (g) { patch[k] = g.id; continue }
+    ok = false
+    problems.push(gear[kind].length
+      ? { field: `${where}.${f}`, input: v, problem: `not one of the profile's ${word}s`, candidates: gear[kind].map(e => ({ id: e.id, name: e.name })) }
+      : { field: `${where}.${f}`, input: v, problem: `this profile has no ${word}s yet; add them in the app (Settings, Equipment, Bars, platforms and ropes) first` })
+  }
+  for (const [f, k] of [['spacers', 'sp'], ['wedges', 'wd']] as const) {
+    const v = set[f]
+    if (v == null) continue
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > SP_WD_MAX) { ok = false; problems.push({ field: `${where}.${f}`, problem: `a whole number 0–${SP_WD_MAX}` }) }
+    else patch[k] = v
+  }
+  return ok ? withRigGear(out, patch) : null
+}
+
+// The band part of a described set's setup: bands and doubled.
+function bandSetupOf(S: LogProfile, set: LoggedSetInput, where: string, problems: LogProblem[]): SetRow | null {
   const names: unknown[] = set.bands == null ? [] : Array.isArray(set.bands) ? set.bands : [set.bands]
   const list: { id: string; name: string; kg?: number }[] = bandsOf(S)
   const got = countsFromNames(names, list)
@@ -325,7 +372,7 @@ function cardioRows(sets: LoggedSetInput[], at: string, ex: unknown, speedUnit: 
   const distUnit = speedUnit === 'mph' ? 'mi' : 'km'
   sets.forEach((s, j) => {
     const where = `${at}.sets[${j}]`
-    for (const k of ['reps', 'seconds', 'weight', 'rir', 'bands', 'doubled']) if (s?.[k] != null) { problems.push({ field: where, problem: `a cardio set is minutes (and speed or distance), not ${k}` }); return }
+    for (const k of ['reps', 'seconds', 'weight', 'rir', 'bands', 'doubled', ...GEAR_FIELDS]) if (s?.[k] != null) { problems.push({ field: where, problem: `a cardio set is minutes (and speed or distance), not ${k}` }); return }
     if (s?.warmup === true || s?.failure === true) { problems.push({ field: where, problem: 'a cardio set is not a warm-up or taken to failure' }); return }
     if (s?.lengthenedPartials != null) { problems.push({ field: where + '.lengthenedPartials', problem: 'lengthened partials are counted on rep sets only' }); return }
     const min = num(s?.minutes)
@@ -461,7 +508,7 @@ export function buildLoggedWorkout(S: LogProfile, input: LoggedWorkoutInput | nu
       const { row, problem } = rowOf(s, mode, toProfile)
       if (problem) { problems.push({ field: where, problem }); return }
       let out: SetRow = mode === 'time' ? { ...row, sec: Math.round(v!) } : row!
-      if (s?.bands != null || s?.doubled != null) {
+      if (setupGiven(s)) {
         const setup = setupOf(S, s, mode, hit.id!, where, problems)
         if (!setup) return
         out = { ...out, ...setup }
@@ -533,8 +580,9 @@ export function buildLoggedWorkout(S: LogProfile, input: LoggedWorkoutInput | nu
         // Lengthened partials join only when given, the same way: a lifting description without them
         // keeps the id it always had, so a retry across versions still finds its workout.
         if (s.lengthenedPartials != null) row.push(s.lengthenedPartials)
-        // Bands likewise, only when given (band setups).
-        if (s.bands != null || s.doubled != null) row.push(['bands', s.bands ?? null, s.doubled ?? null])
+        // Bands likewise, only when given (band setups), and the gear only when any is given (band
+        // setups PR 6), so a description without gear keeps the id it had before.
+        if (setupGiven(s)) row.push(['bands', s.bands ?? null, s.doubled ?? null, ...(gearGiven(s) ? GEAR_FIELDS.map(f => s[f] ?? null) : [])])
         // Cardio's fields join only when there are any: every lifting description keeps the id it
         // always had, so a retry across versions still finds its workout.
         const cardio = [s.minutes, s.speed, s.distance, s.incline]
