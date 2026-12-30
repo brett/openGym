@@ -80,6 +80,10 @@ describe('the finish summary agrees with the live set arrow on a band set', () =
     const r = both(ROW, set(0, 12, ['b-red']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } }))
     expect(r).toEqual({ live: -1, finish: -1 })
   })
+  test('a load not known on one set leaves the other sets\' arrows standing', () => {
+    const r = many(ROW, [set(0, 10, ['b-red']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } })], [set(0, 8, ['b-blue']), set(0, 10, ['b-red'], { rig: { bar: 'gone' } })])
+    expect(r).toEqual({ live: [1, 0], finish: 1 })
+  })
   test('on bands that help, less band is up on both', () => {
     const r = both(BAND_PULLUP, set(0, 8, ['b-blue']), set(0, 8, ['b-red']))
     expect(r).toEqual({ live: 1, finish: 1 })
