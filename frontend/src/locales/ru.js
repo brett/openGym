@@ -3922,7 +3922,7 @@ export default {
   "Says your next set, “10 seconds” and “Rest is over”, and counts holds down.": "Называет следующий подход, «10 секунд» и «Отдых окончен» и ведёт обратный отсчёт в статике.",
   "Speaking rate": "Скорость речи",
   "Slow": "Медленно",
-  "Normal": "Обычно",
+  "Normal": "Нормально",
   "Fast": "Быстро",
   "Merge into…": "Объединить с…",
   "Merge into “{0}”?": "Объединить с «{0}»?",

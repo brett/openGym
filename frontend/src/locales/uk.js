@@ -3915,7 +3915,7 @@ export default {
   "Says your next set, “10 seconds” and “Rest is over”, and counts holds down.": "Називає наступний підхід, «10 секунд» і «Відпочинок закінчено» та веде зворотний відлік у статиці.",
   "Speaking rate": "Темп мовлення",
   "Slow": "Повільно",
-  "Normal": "Звичайно",
+  "Normal": "Нормально",
   "Fast": "Швидко",
   "Merge into…": "Об’єднати з…",
   "Merge into “{0}”?": "Об’єднати з «{0}»?",
