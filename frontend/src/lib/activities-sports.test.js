@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import {
   SPORTS, SPORT_LABEL, SPORT_ICON, SPORT_LOAD, EFFORT_SCALE, readActivity, activitiesOf, activityStimuli, withActivity, sportOfName, hkSportName,
-  activitiesFromStravaExport, activitiesFromHealthExport,
+  activitiesFromStravaExport, activitiesFromHealthExport, healthActivityId, mergeImportedActivities, mergeHealthActivities,
 } from './activities.js'
+import { hashId } from './weigh-ins.js'
 import { kindOfSport } from './cardio-goals.js'
 import { fatigueOf } from './recovery.ts'
 import { MUSCLES } from './muscles.ts'
@@ -138,7 +139,12 @@ describe('sports: backcountry touring', () => {
     for (const name of ['Backcountry', 'Backcountry snowboarding', 'Backcountry ski', 'Ski touring', 'Skitouring', 'Skimo race', 'Splitboard tour', 'Splitboarding',
       'Ski randonnée', 'Ski randonnee', 'Ski rando', 'Ski de randonnée', 'Randonnée à ski', 'Skitour', 'Skitouren', 'Scialpinismo'])
       expect(sportOfName(name), name).toBe('backcountry')
+    for (const name of ['Backcountry day', 'Backcountry boarding', 'Backcountry riding']) expect(sportOfName(name), name).toBe('backcountry')
     for (const name of ['Hiking', 'Randonnée', 'Wandern', 'Backcountry hike', 'Backcountry hiking']) expect(sportOfName(name), name).toBe('hike')
+    // a backcountry run or ride is still a run or a ride
+    expect(sportOfName('Backcountry trail run')).toBe('run')
+    expect(sportOfName('Backcountry mountain bike')).toBe('ride')
+    expect(sportOfName('Backcountry swim')).toBe('swim')
     expect(sportOfName('Skiing')).toBe('ski')
     expect(sportOfName('Snowboarding')).toBe('snowboard')
   })
@@ -207,6 +213,40 @@ describe('activities: effort', () => {
     const now = at('2027-01-05', 8)
     const S = { activities: { a: { d: '2027-01-04', sport: 'run', min: 45, at: at('2027-01-04', 7) } } }
     expect(activityStimuli(S, now)[0].sets.calves).toBeCloseTo(3 * 45 / 30 * 0.8, 9)
+  })
+})
+
+describe('sports: a session imported again stays one', () => {
+  // Ids from a file hash the sport; one that moved to a sport of its own keeps the id the old
+  // sport gave it, so importing the same file again adds nothing, and a removed one stays removed.
+  const start = Date.parse('2027-01-04T09:00:00+01:00')
+  it('an Apple Health export: snowboarding and wrestling keep the ids skiing and boxing gave them', () => {
+    const xml = type => `<HealthData><Workout workoutActivityType="HKWorkoutActivityType${type}" duration="60" durationUnit="min" sourceName="Watch" startDate="2027-01-04 09:00:00 +0100"/></HealthData>`
+    expect(activitiesFromHealthExport(xml('Snowboarding'))[0].id).toBe('i' + hashId(`${start}|ski|60`))
+    expect(activitiesFromHealthExport(xml('Wrestling'))[0].id).toBe('i' + hashId(`${start}|fight|60`))
+    const list = activitiesFromHealthExport(xml('Snowboarding'))
+    expect(mergeImportedActivities({ activities: { [list[0].id]: { _ts: 5 } } }, list)).toBe(0)
+  })
+  it('a Strava archive: Snowboard and Backcountry Ski keep the ids skiing gave them', () => {
+    const t = Date.UTC(2027, 0, 4, 9)
+    const row = type => activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",Day out,${type},,1,1,1,7200,0`].join('\n')))[0]
+    expect(row('Snowboard')).toMatchObject({ sport: 'snowboard', id: 'i' + hashId(`${t}|ski|120`) })
+    expect(row('Backcountry Ski')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+  })
+  it('a session stored as skiing from one source is the snowboarding another brings', () => {
+    const t = at('2027-01-04', 9)
+    const S = { activities: { h: { d: '2027-01-04', sport: 'ski', min: 240, at: t, src: 'hc', _ts: 1 } } }
+    expect(mergeImportedActivities(S, [{ id: 'iX', d: '2027-01-04', sport: 'snowboard', min: 240, at: t + 60e3, src: 'import' }])).toBe(0)
+    expect(Object.keys(S.activities)).toEqual(['h'])
+  })
+  it('a health record without an id of its own keeps the id its old sport gave it', () => {
+    const t = at('2027-01-04', 9)
+    expect(healthActivityId({ start: t, sport: 'snowboard' }, 'hc')).toBe(healthActivityId({ start: t, sport: 'ski' }, 'hc'))
+    expect(healthActivityId({ start: t, sport: 'grapple' }, 'ah')).toBe(healthActivityId({ start: t, sport: 'fight' }, 'ah'))
+    // and one removed before stays removed
+    const id = healthActivityId({ start: t, sport: 'ski' }, 'hc')
+    const S = { activities: { [id]: { _ts: 5 } } }
+    expect(mergeHealthActivities(S, [{ sport: 'snowboard', start: t, end: t + 3 * 3600e3 }], { src: 'hc', now: at('2027-01-05', 8) })).toEqual([])
   })
 })
 
