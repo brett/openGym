@@ -257,6 +257,7 @@ export default {
   "Rowing": "Soutu",
   "Skiing": "Hiihto",
   "Snowboarding": "Lumilautailu",
+  "Ski touring & splitboarding": "Randonee ja splitboard",
   "Football": "Jalkapallo",
   "Racket sports": "Mailapelit",
   "Ball games": "Pallopelit",

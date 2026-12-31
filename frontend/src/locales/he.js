@@ -257,6 +257,7 @@ export default {
   "Rowing": "חתירה",
   "Skiing": "סקי",
   "Snowboarding": "סנובורד",
+  "Ski touring & splitboarding": "סקי טורינג וספליטבורד",
   "Football": "כדורגל",
   "Racket sports": "ענפי מחבט",
   "Ball games": "משחקי כדור",

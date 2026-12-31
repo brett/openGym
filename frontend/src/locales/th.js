@@ -267,6 +267,7 @@ export default {
   "Rowing": "พายเรือ",
   "Skiing": "สกี",
   "Snowboarding": "สโนว์บอร์ด",
+  "Ski touring & splitboarding": "สกีทัวริงและสปลิตบอร์ด",
   "Football": "ฟุตบอล",
   "Racket sports": "กีฬาแร็กเก็ต",
   "Ball games": "กีฬาลูกบอล",

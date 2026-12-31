@@ -267,6 +267,7 @@ export default {
   "Rowing": "Aviron",
   "Skiing": "Ski",
   "Snowboarding": "Snowboard",
+  "Ski touring & splitboarding": "Ski de randonnée et splitboard",
   "Football": "Football",
   "Racket sports": "Sports de raquette",
   "Ball games": "Sports de ballon",

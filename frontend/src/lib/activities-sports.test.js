@@ -128,6 +128,60 @@ describe('sports: snowboarding', () => {
   })
 })
 
+describe('sports: backcountry touring', () => {
+  it('is one sport for ski touring and splitboarding, kept when read back', () => {
+    expect(SPORTS).toContain('backcountry')
+    expect(SPORT_LABEL.backcountry).toBe('Ski touring & splitboarding')
+    expect(readActivity({ d: '2027-01-04', sport: 'backcountry', min: 240 }).sport).toBe('backcountry')
+  })
+  it('takes touring, skimo, splitboarding and ski randonnée by name; a hike stays a hike', () => {
+    for (const name of ['Backcountry', 'Backcountry snowboarding', 'Backcountry ski', 'Ski touring', 'Skitouring', 'Skimo race', 'Splitboard tour', 'Splitboarding',
+      'Ski randonnée', 'Ski randonnee', 'Ski rando', 'Ski de randonnée', 'Randonnée à ski', 'Skitour', 'Skitouren', 'Scialpinismo'])
+      expect(sportOfName(name), name).toBe('backcountry')
+    for (const name of ['Hiking', 'Randonnée', 'Wandern', 'Backcountry hike', 'Backcountry hiking']) expect(sportOfName(name), name).toBe('hike')
+    expect(sportOfName('Skiing')).toBe('ski')
+    expect(sportOfName('Snowboarding')).toBe('snowboard')
+  })
+  it('Strava Backcountry Ski is touring; Health Connect and Apple Health have no type for it, so their skiing stays skiing', () => {
+    expect(strava('Backcountry Ski')).toBe('backcountry')
+    expect(strava('BackcountrySki')).toBe('backcountry')
+    expect(strava('Alpine Ski')).toBe('ski')
+    expect(strava('Workout', 'Skimo intervals')).toBe('backcountry')
+    expect(hcSport('SKIING')).toBe('ski')
+    expect(hkSportName('HKWorkoutActivityTypeCrossCountrySkiing')).toBe('ski')
+    expect(java).not.toMatch(/"backcountry"/)
+    expect(swift).not.toMatch(/"backcountry"/)
+  })
+  it('counts as skiing for cardio goals, as it did', () => {
+    expect(kindOfSport('backcountry')).toBe('ski')
+  })
+  it('a 4-hour tour is mostly the climb: hips, hamstrings and calves, and more load in all than 4 hours on the lifts', () => {
+    const touring = after('backcountry', 240), riding = after('snowboard', 240)
+    const total = f => Object.values(f).reduce((n, v) => n + v, 0)
+    // Four hours of either reaches the cap of 12 sets on the legs they share, so the totals are
+    // closer than the sets asked: touring asks a third more sets, and reads heavier in all.
+    const asked = sport => Object.values(activityStimuli({ activities: { a: { d: '2027-01-04', sport, min: 240, at: at('2027-01-04', 9) } } }, at('2027-01-04', 21))[0].sets).reduce((n, v) => n + v, 0)
+    expect(asked('backcountry')).toBeGreaterThan(asked('snowboard') * 1.3)
+    expect(total(touring)).toBeGreaterThan(total(riding) * 1.1)
+    for (const m of ['hip-flexors', 'hamstring']) {
+      expect(touring[m], m).toBeGreaterThan(0.3)
+      expect(riding[m], m).toBe(0)
+    }
+    expect(touring.calves).toBeGreaterThan(riding.calves)
+    expect(touring.gluteal).toBeGreaterThan(riding.gluteal)
+    // and the board's own work stays the board's: shins and the trunk's turning
+    expect(riding.tibialis).toBeGreaterThan(touring.tibialis)
+    expect(riding.obliques).toBeGreaterThan(touring.obliques)
+    // in sets, before the cap: touring asks more of its sport per minute than the lifts do
+    expect(SPORT_LOAD.backcountry.sets).toBeGreaterThan(SPORT_LOAD.snowboard.sets)
+  })
+  it('scales by its minutes like every other sport: two hours is half of four, before the cap', () => {
+    const now = at('2027-01-05', 8)
+    const sets = min => activityStimuli({ activities: { a: { d: '2027-01-04', sport: 'backcountry', min, at: at('2027-01-04', 8) } } }, now)[0].sets
+    for (const [m, v] of Object.entries(sets(240))) expect(sets(120)[m], m).toBeCloseTo(v / 2, 9)
+  })
+})
+
 describe('activities: effort', () => {
   it('keeps easy and hard; normal is no field at all, and anything else is dropped', () => {
     const base = { d: '2027-01-04', sport: 'grapple', min: 90 }
@@ -160,6 +214,13 @@ describe('sports: what is already stored stays as it was logged', () => {
   it('a session logged as skiing, before snowboarding was a sport, stays skiing', () => {
     const S = { activities: { a: { d: '2026-12-01', sport: 'ski', min: 240, title: 'Snowboarding', src: 'hc', _ts: 1 } } }
     expect(activitiesOf(S)[0].sport).toBe('ski')
+  })
+  it('a tour logged as skiing or as a hike stays what it was', () => {
+    const S = { activities: {
+      a: { d: '2026-12-01', sport: 'ski', min: 240, title: 'Ski touring', src: 'import', _ts: 1 },
+      b: { d: '2026-12-02', sport: 'hike', min: 300, title: 'Ski randonnée', src: 'import', _ts: 1 },
+    } }
+    expect(activitiesOf(S).map(a => a.sport)).toEqual(['hike', 'ski'])
   })
   it('a class logged as boxing and martial arts is not moved by its title', () => {
     const S = { activities: { a: { d: '2026-12-01', sport: 'fight', min: 90, title: 'BJJ', src: 'manual', _ts: 1 } } }

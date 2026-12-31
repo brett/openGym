@@ -5905,6 +5905,7 @@ export default {
   "Rowing": "Rem",
   "Skiing": "Esquí",
   "Snowboarding": "Surf de neu",
+  "Ski touring & splitboarding": "Esquí de muntanya i splitboard",
   "Football": "Futbol",
   "Racket sports": "Esports de raqueta",
   "Ball games": "Esports de pilota",

@@ -302,13 +302,25 @@ describe('the newer sports through the tools', () => {
 
   test('the sport enum is the app\'s, and its description says what each newer sport is', () => {
     const desc = logActivity.schema.sport.description
-    for (const sport of ['grapple', 'snowboard']) {
+    for (const sport of ['grapple', 'snowboard', 'backcountry']) {
       expect(z.object(logActivity.schema).safeParse({ sport, minutes: 60 }).success, sport).toBe(true)
       expect(z.object(updateActivity.schema).safeParse({ activity_id: 'a1', sport }).success, sport).toBe(true)
       expect(desc, sport).toContain(sport)
     }
     expect(desc).toMatch(/grapple is BJJ, judo, wrestling/)
     expect(desc).toMatch(/snowboard is lift-served snowboarding/)
+    expect(desc).toMatch(/backcountry is ski touring and splitboarding/)
+  })
+
+  test('get_recovery: a 4-hour tour leaves the hips and hamstrings tired, which 4 hours on the lifts does not', () => {
+    const S = sport => ({ unit: 'kg', workouts: [], activities: { a: { d: '2026-12-07', sport, min: 240, at: at('2026-12-07', 9), src: 'manual', _ts: 1 } } })
+    const tired = sport => Object.fromEntries(read(S(sport), () => getRecovery.handler({})).muscles.map(m => [m.muscle, m.fatigue]))
+    const touring = tired('backcountry'), riding = tired('snowboard')
+    expect(touring['hip-flexors']).toBeGreaterThan(0)
+    expect(touring.hamstring).toBeGreaterThan(0)
+    expect(riding['hip-flexors']).toBeUndefined()
+    expect(riding.hamstring).toBeUndefined()
+    expect(riding.tibialis).toBeGreaterThan(touring.tibialis || 0)
   })
 
   test('a grappling class is logged, listed with its name, and tires the forearms in get_recovery', async () => {

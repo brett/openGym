@@ -267,6 +267,7 @@ export default {
   "Rowing": "Evezés",
   "Skiing": "Síelés",
   "Snowboarding": "Snowboardozás",
+  "Ski touring & splitboarding": "Túrasí és splitboard",
   "Football": "Foci",
   "Racket sports": "Ütős sportok",
   "Ball games": "Labdajátékok",

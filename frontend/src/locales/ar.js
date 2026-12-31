@@ -267,6 +267,7 @@ export default {
   "Rowing": "التجديف",
   "Skiing": "التزلج",
   "Snowboarding": "التزلج على اللوح",
+  "Ski touring & splitboarding": "تزلج الجبال والسبليتبورد",
   "Football": "كرة القدم",
   "Racket sports": "رياضات المضرب",
   "Ball games": "ألعاب الكرة",

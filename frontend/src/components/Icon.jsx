@@ -80,6 +80,8 @@ const P = {
   boxing: <><path d="M7.6 8.6A4.6 4.6 0 0 1 12.2 4h1.6a5.4 5.4 0 0 1 5.4 5.4v2.4a3 3 0 0 1-3 3H7.6Z" /><path d="M7.6 14.8v2.3a2.6 2.6 0 0 0 2.6 2.6h5.2a2.6 2.6 0 0 0 2.6-2.6v-2.3" /><path d="M7.6 9.8H6.3a1.8 1.8 0 0 0 0 3.6h1.3" /></>,
   // Snowboarding (lib/activities.js): the board across the diagonal, with its two bindings.
   snowboard: <><path d="M6.6 19.8 19.8 6.6a1.7 1.7 0 0 0-2.4-2.4L4.2 17.4a1.7 1.7 0 0 0 2.4 2.4Z" /><path d="m8.2 12.6 3.2 3.2M12.6 8.2l3.2 3.2" /></>,
+  // Ski touring and splitboarding (lib/activities.js): a mountain with the skin track zigzagging up it.
+  mountain: <><path d="M3.4 19.4 10.2 6l4 7.4 1.9-2.6 4.5 8.6Z" /><path d="m7.6 17.2 3.4-1.6-2-1.6 2.6-1.4" /></>,
   // Grappling (lib/activities.js): a belt tied at the knot, as in BJJ and judo.
   belt: <><path d="M3.4 9.4h6.4M14.2 9.4h6.4M3.4 12.8h6.4M14.2 12.8h6.4" /><rect x="9.8" y="8.2" width="4.4" height="5.8" rx="1.3" /><path d="m10.8 14-2 6.2M13.2 14l2 6.2" /></>,
   stretch: <><circle cx="14.4" cy="5.4" r="1.9" /><path d="M14.4 8.2c-3 1.4-5 4-5.8 7.4" /><path d="M8.6 15.6 6.2 20M8.6 15.6l4.6 4.4" /><path d="M12.6 9.6 18 12" /></>,

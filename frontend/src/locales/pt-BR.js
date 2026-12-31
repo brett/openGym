@@ -4640,6 +4640,7 @@ export const PT_BR_OVERRIDES = {
   // --- Activities: grappling, snowboarding and backcountry touring, and how hard a session was ---
   "Grappling": "Grappling",
   "Snowboarding": "Snowboard",
+  "Ski touring & splitboarding": "Esqui de travessia e splitboard",
   "How hard was it?": "Quão puxado foi?",
   "Easier than usual": "Mais leve que o normal",
   "As usual": "Como sempre",

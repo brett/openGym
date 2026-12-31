@@ -267,6 +267,7 @@ export default {
   "Rowing": "Dayung",
   "Skiing": "Ski",
   "Snowboarding": "Snowboarding",
+  "Ski touring & splitboarding": "Ski touring dan splitboard",
   "Football": "Sepak bola",
   "Racket sports": "Olahraga raket",
   "Ball games": "Permainan bola",

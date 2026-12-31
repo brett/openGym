@@ -267,6 +267,7 @@ export default {
   "Rowing": "Irklavimas",
   "Skiing": "Slidinėjimas",
   "Snowboarding": "Snieglentė",
+  "Ski touring & splitboarding": "Kalnų turistinis slidinėjimas ir splitbordas",
   "Football": "Futbolas",
   "Racket sports": "Raketės sportas",
   "Ball games": "Kamuolio žaidimai",

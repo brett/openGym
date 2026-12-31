@@ -267,6 +267,7 @@ export default {
   "Rowing": "Wioślarstwo",
   "Skiing": "Narciarstwo",
   "Snowboarding": "Snowboard",
+  "Ski touring & splitboarding": "Skitury i splitboard",
   "Football": "Piłka nożna",
   "Racket sports": "Sporty rakietowe",
   "Ball games": "Gry z piłką",

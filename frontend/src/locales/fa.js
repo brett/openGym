@@ -267,6 +267,7 @@ export default {
   "Rowing": "قایقرانی",
   "Skiing": "اسکی",
   "Snowboarding": "اسنوبرد",
+  "Ski touring & splitboarding": "اسکی کوهستان و اسپلیت‌برد",
   "Football": "فوتبال",
   "Racket sports": "ورزش‌های راکتی",
   "Ball games": "بازی‌های توپی",

@@ -267,6 +267,7 @@ export default {
   "Rowing": "조정",
   "Skiing": "스키",
   "Snowboarding": "스노보드",
+  "Ski touring & splitboarding": "스키 투어링과 스플릿보드",
   "Football": "축구",
   "Racket sports": "라켓 스포츠",
   "Ball games": "구기 종목",

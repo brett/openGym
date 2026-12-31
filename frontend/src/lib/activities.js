@@ -28,14 +28,14 @@
 import { NOTE_MAX } from './history.ts'
 import { hashId } from './weigh-ins.js'
 
-export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'snowboard', 'football', 'racket', 'ball', 'climb', 'fight', 'grapple', 'yoga', 'dance', 'other']
+export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'snowboard', 'backcountry', 'football', 'racket', 'ball', 'climb', 'fight', 'grapple', 'yoga', 'dance', 'other']
 export const SPORT_LABEL = {
-  run: 'Run', ride: 'Ride', swim: 'Swim', hike: 'Hike', row: 'Rowing', ski: 'Skiing', snowboard: 'Snowboarding', football: 'Football',
+  run: 'Run', ride: 'Ride', swim: 'Swim', hike: 'Hike', row: 'Rowing', ski: 'Skiing', snowboard: 'Snowboarding', backcountry: 'Ski touring & splitboarding', football: 'Football',
   racket: 'Racket sports', ball: 'Ball games', climb: 'Climbing', fight: 'Boxing & martial arts', grapple: 'Grappling', yoga: 'Yoga & pilates',
   dance: 'Dance', other: 'Other sport',
 }
 export const SPORT_ICON = {
-  run: 'figureRun', ride: 'bike', swim: 'swim', hike: 'tree', row: 'arm', ski: 'snowflake', snowboard: 'snowboard', football: 'target',
+  run: 'figureRun', ride: 'bike', swim: 'swim', hike: 'tree', row: 'arm', ski: 'snowflake', snowboard: 'snowboard', backcountry: 'mountain', football: 'target',
   racket: 'bolt', ball: 'trophy', climb: 'pullup', fight: 'boxing', grapple: 'belt', yoga: 'stretch', dance: 'sparkles', other: 'flag',
 }
 // The durations the sheet offers in one tap, in minutes.
@@ -61,6 +61,10 @@ export const SPORT_LOAD = {
   // Lift-served, like skiing: the legs hold the edge, calves and shins switch toe edge and heel
   // edge, and the trunk turns the board.
   snowboard: { sets: 2.5, muscles: { quadriceps: 0.8, gluteal: 0.5, calves: 0.4, tibialis: 0.4, obliques: 0.4, abs: 0.3 } },
+  // Ski touring and splitboarding: most of the time is the skin up, a long climb on skis that works
+  // the hips, hamstrings and calves like an uphill hike in heavy boots, then a descent on the quads
+  // and glutes. Heavier per minute than the lifts, so a long tour does not read as a day of riding.
+  backcountry: { sets: 3, muscles: { gluteal: 0.7, quadriceps: 0.6, 'hip-flexors': 0.6, hamstring: 0.5, calves: 0.5, abs: 0.2 } },
   football: { sets: 3, muscles: { quadriceps: 0.7, hamstring: 0.7, calves: 0.6, gluteal: 0.5, adductors: 0.5, 'hip-flexors': 0.4 } },
   racket: { sets: 2, muscles: { calves: 0.5, quadriceps: 0.5, forearm: 0.5, 'front-delts': 0.3, obliques: 0.3, adductors: 0.3 } },
   ball: { sets: 2.5, muscles: { quadriceps: 0.6, calves: 0.6, gluteal: 0.4, hamstring: 0.4, 'front-delts': 0.2 } },
@@ -281,7 +285,11 @@ const NAME_SPORT = [
   [/\b(boxing|kickboxing|muay thai|mma|karate|taekwondo|martial arts|boxen|kampfsport)\b/, 'fight'],
   [/\b(yoga|pilates)\b/, 'yoga'],
   [/\b(dance|dancing|zumba|salsa|tanzen|danse|dan[cç]a)\b/, 'dance'],
+  // Touring before the hike rule, which takes a plain "randonnée" (a hike in French)
+  [/\b(ski ?touring|skimo|splitboard|splitboarding|ski ?rando|ski ?randonn[ée]e|ski de rando|ski de randonn[ée]e|randonn[ée]e [àa] ski|skitour|skitouren|scialpinismo)\b/, 'backcountry'],
   [/\b(hike|hiking|wandern|trekking|randonn[ée]e|senderismo)\b/, 'hike'],
+  // After it, so a "backcountry hike" stays a hike
+  [/\bbackcountry\b/, 'backcountry'],
   [/\b(snowboard|snowboarding|snowboarden)\b/, 'snowboard'],
   [/\b(ski|skiing|skifahren|langlauf|cross.?country ski)\b/, 'ski'],
   [/\b(swim|swimming|schwimmen|natation|nata[cç][aã]o|nuoto)\b/, 'swim'],
@@ -365,7 +373,7 @@ const STRAVA_SPORT = {
   run: 'run', trailrun: 'run', ride: 'ride', mountainbikeride: 'ride', gravelride: 'ride', ebikeride: 'ride',
   emountainbikeride: 'ride', handcycle: 'ride', velomobile: 'ride', swim: 'swim', surf: 'swim', surfing: 'swim',
   windsurf: 'swim', kitesurf: 'swim', hike: 'hike', rowing: 'row', kayaking: 'row', canoeing: 'row',
-  standuppaddling: 'row', sail: 'row', alpineski: 'ski', backcountryski: 'ski', nordicski: 'ski', rollerski: 'ski',
+  standuppaddling: 'row', sail: 'row', alpineski: 'ski', backcountryski: 'backcountry', nordicski: 'ski', rollerski: 'ski',
   snowboard: 'snowboard', snowshoe: 'ski', iceskate: 'ski', inlineskate: 'ski', soccer: 'football', football: 'football',
   tennis: 'racket', badminton: 'racket', squash: 'racket', tabletennis: 'racket', pickleball: 'racket',
   racquetball: 'racket', padel: 'racket', basketball: 'ball', volleyball: 'ball', rugby: 'ball', hockey: 'ball',

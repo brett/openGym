@@ -267,6 +267,7 @@ export default {
   "Rowing": "Гребля",
   "Skiing": "Лыжи",
   "Snowboarding": "Сноуборд",
+  "Ski touring & splitboarding": "Ски-тур и сплитборд",
   "Football": "Футбол",
   "Racket sports": "Ракеточные виды",
   "Ball games": "Игры с мячом",

@@ -267,6 +267,7 @@ export default {
   "Rowing": "রোয়িং",
   "Skiing": "স্কিইং",
   "Snowboarding": "স্নোবোর্ডিং",
+  "Ski touring & splitboarding": "স্কি ট্যুরিং ও স্প্লিটবোর্ডিং",
   "Football": "ফুটবল",
   "Racket sports": "র‍্যাকেট খেলা",
   "Ball games": "বলের খেলা",

@@ -267,6 +267,7 @@ export default {
   "Rowing": "Chèo thuyền",
   "Skiing": "Trượt tuyết",
   "Snowboarding": "Trượt ván tuyết",
+  "Ski touring & splitboarding": "Trượt tuyết leo núi và splitboard",
   "Football": "Bóng đá",
   "Racket sports": "Môn dùng vợt",
   "Ball games": "Môn bóng",

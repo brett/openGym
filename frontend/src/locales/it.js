@@ -269,6 +269,7 @@ export default {
   "Rowing": "Canottaggio",
   "Skiing": "Sci",
   "Snowboarding": "Snowboard",
+  "Ski touring & splitboarding": "Scialpinismo e splitboard",
   "Football": "Calcio",
   "Racket sports": "Sport di racchetta",
   "Ball games": "Sport con la palla",
