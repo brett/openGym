@@ -116,7 +116,11 @@ export function SetupLastLine({ entry, i, H }) {
   return text ? <div className="setup-last small dim nocap">{t('Last time: {0}', text)}</div> : null
 }
 
-/** One band's tile: a tap picks the band, a second tap takes it off. */
+/**
+ * One band's tile: a tap picks the band, a second tap takes it off. There is no long press, so no
+ * onContextMenu either: the old one only kept the platform's menu from cutting into the hold that
+ * took a band away (c7aca2643), and a hold or right-click now does what it does on any button.
+ */
 function BandTile({ band, picked, canAdd, onTap }) {
   return <div className={'setup-tile' + (picked ? ' on' : '') + (!canAdd ? ' full' : '')}>
     <button type="button" className="setup-tile-main" aria-label={band.name} aria-pressed={picked} onClick={onTap}>
