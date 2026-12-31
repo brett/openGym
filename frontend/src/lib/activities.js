@@ -86,9 +86,14 @@ export const SPORT_LOAD = {
 // by its name in French ("ski randonnée").
 const ID_SPORT = { grapple: 'fight', snowboard: 'ski', backcountry: 'ski' }
 const idSport = sport => ID_SPORT[sport] || sport
-// The sports one session may be stored under, for the same-session check across sources: its own,
-// as idSport files it, and for a tour both of the sports it used to be.
-const sessionKeys = sport => (sport === 'backcountry' ? ['ski', 'hike'] : [idSport(sport)])
+// The sports one session may be filed under, for the same-session check across sources: its own;
+// for one of these sports, the one it had by type and the one the old rules read in its title
+// (a "Skimo trail run" was a run), so it still meets the copy another source brought as that.
+const sessionKeys = a => {
+  if (!Object.hasOwn(ID_SPORT, a.sport)) return [a.sport]
+  const old = nameSport(a.title, OLD_NAME_SPORT)
+  return old && old !== ID_SPORT[a.sport] ? [ID_SPORT[a.sport], old] : [ID_SPORT[a.sport]]
+}
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -254,12 +259,12 @@ export function activityFromHealth(rec, S, src, now = Date.now()) {
 const SAME_START_MS = 5 * 60e3
 function startsBySport(map) {
   const by = {}
-  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) for (const k of sessionKeys(a.sport)) (by[k] ||= []).push(a.at) }
+  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) for (const k of sessionKeys(a)) (by[k] ||= []).push(a.at) }
   return by
 }
 function sameSession(by, a) {
   if (!(a.at > 0)) return false
-  const keys = sessionKeys(a.sport)
+  const keys = sessionKeys(a)
   if (keys.some(k => (by[k] || []).some(at => Math.abs(at - a.at) < SAME_START_MS))) return true
   for (const k of keys) (by[k] ||= []).push(a.at)
   return false
@@ -324,12 +329,26 @@ function nameSport(name, rules) {
 /** The sport a name says, or null ("Padel with Tom" → 'racket'; "Treadmill run" → null). */
 export const sportOfName = name => nameSport(name, NAME_SPORT)
 
-// The name rules before touring, snowboarding and grappling were sports: the same list without the
-// touring rules, the board read as skiing and grappling as boxing and martial arts. What an id made
-// from a name hashes (idSport, above); a name they read as nothing made no activity, so it has no id
+// The name rules as they were before touring, snowboarding and grappling were sports, word for word:
+// what an id made from a name hashes (idSport, above), and what the same-session check reads in a
+// title (sessionKeys). Never edit it; a name it reads as nothing made no activity, so it has no id
 // to keep and takes its sport's.
-const OLD_NAME_SPORT = NAME_SPORT.filter(([, sport]) => sport !== 'backcountry')
-const idSportOfName = (name, sport) => idSport(nameSport(name, OLD_NAME_SPORT) || sport)
+const OLD_NAME_SPORT = [
+  [/\b(padel|tennis|squash|badminton|pickleball|racquetball|table tennis|ping ?pong|tischtennis)\b/, 'racket'],
+  [/\b(football|soccer|fu(ss|ß)ball|futsal|futebol|f[uú]tbol|calcio)\b/, 'football'],
+  [/\b(basketball|volleyball|handball|rugby|hockey|baseball|softball|cricket|netball|lacrosse|frisbee|water polo|basquete|v[oô]lei)\b/, 'ball'],
+  [/\b(climb|climbing|bouldering|boulder|klettern|bouldern|escalade|escalada)\b/, 'climb'],
+  [/\b(boxing|kickboxing|muay thai|mma|bjj|jiu.?jitsu|judo|karate|taekwondo|martial arts|wrestling|boxen|kampfsport)\b/, 'fight'],
+  [/\b(yoga|pilates)\b/, 'yoga'],
+  [/\b(dance|dancing|zumba|salsa|tanzen|danse|dan[cç]a)\b/, 'dance'],
+  [/\b(hike|hiking|wandern|trekking|randonn[ée]e|senderismo)\b/, 'hike'],
+  [/\b(ski|skiing|snowboard|snowboarding|skifahren|langlauf|cross.?country ski)\b/, 'ski'],
+  [/\b(swim|swimming|schwimmen|natation|nata[cç][aã]o|nuoto)\b/, 'swim'],
+  [/\b(kayak|canoe|paddle|paddling|sup|rudern)\b/, 'row'],
+  [/\b(cycling|bike ride|road bike|mountain bike|mtb|gravel|velo|radfahren|rennrad|outdoor ride)\b/, 'ride'],
+  [/\b(running|outdoor run|trail run|jogging|joggen|laufen|course [aà] pied|corrida|run)\b/, 'run'],
+]
+const idSportOfName = (name, sport) => nameSport(name, OLD_NAME_SPORT) || idSport(sport)
 
 /* ---------------------------------------------------------------- imports ---- */
 
