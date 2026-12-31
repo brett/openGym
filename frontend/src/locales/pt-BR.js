@@ -4642,9 +4642,8 @@ export const PT_BR_OVERRIDES = {
   "Snowboarding": "Snowboard",
   "Ski touring & splitboarding": "Esqui de travessia e splitboard",
   "How hard was it?": "Quão puxado foi?",
-  "Easier than usual": "Mais leve que o normal",
-  "As usual": "Como sempre",
-  "Harder than usual": "Mais puxado que o normal",
+  "Easy": "Leve",
+  "Tough": "Puxado",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

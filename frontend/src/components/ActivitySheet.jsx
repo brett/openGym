@@ -23,7 +23,7 @@ const SOURCE_LINE = {
 
 // How hard it was against a usual session of the sport (lib/activities.js EFFORT_SCALE); a usual one
 // stores nothing.
-const efforts = () => [['easy', t('Easier than usual')], ['normal', t('As usual')], ['hard', t('Harder than usual')]]
+const efforts = () => [['easy', t('Easy')], ['normal', t('Normal')], ['hard', t('Tough')]]
 
 // Distances in the profile's unit: km, or miles next to lb.
 const MI = 1.609344
