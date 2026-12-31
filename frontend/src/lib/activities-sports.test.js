@@ -220,7 +220,7 @@ describe('activities: effort', () => {
 
 describe('sports: a session imported again stays one', () => {
   // Ids from a file hash the sport; one that moved to a sport of its own keeps the id the old
-  // sport gave it, so importing the same file again adds nothing, and a removed one stays removed.
+  // rules gave it, so importing the same file again adds nothing, and a removed one stays removed.
   const start = Date.parse('2027-01-04T09:00:00+01:00')
   it('an Apple Health export: snowboarding and wrestling keep the ids skiing and boxing gave them', () => {
     const xml = type => `<HealthData><Workout workoutActivityType="HKWorkoutActivityType${type}" duration="60" durationUnit="min" sourceName="Watch" startDate="2027-01-04 09:00:00 +0100"/></HealthData>`
@@ -240,6 +240,11 @@ describe('sports: a session imported again stays one', () => {
     const row = name => activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",${name},Workout,,1,1,1,7200,0`].join('\n')))[0]
     for (const name of ['Ski randonnée', 'Ski de randonnée', 'Randonnée à ski']) expect(row(name), name).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|hike|120`) })
     expect(row('Ski touring')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+    // whatever the old rules made of the name, word for word
+    expect(row('Ski touring / hiking')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|hike|120`) })
+    expect(row('Ski touring - randonnées')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+    expect(row('Backcountry snowboarding')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+    expect(row('BJJ open mat')).toMatchObject({ sport: 'grapple', id: 'i' + hashId(`${t}|fight|120`) })
     // by type it was skiing, whatever its name says
     const typed = activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",Ski randonnée,Backcountry Ski,,1,1,1,7200,0`].join('\n')))[0]
     expect(typed).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })

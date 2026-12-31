@@ -80,11 +80,12 @@ export const SPORT_LOAD = {
 
 // The sport a session was filed under before these had sports of their own. An id made from a
 // file or a health record hashes its sport, and the same session read again has to find the id it
-// had, or importing a file twice would add it twice and bring back one the user removed. A tour
-// named in French ("ski randonnée") was a hike by its name, and one by type (Strava's Backcountry
-// Ski) or in other words skiing. A name no rule read before ("skimo") had no id to keep.
+// had, or importing a file twice would add it twice and bring back one the user removed. By type
+// (Strava's Snowboard, Apple Health's Wrestling) that is the old sport here; an id made from a
+// name takes what the old name rules made of it (idSportOfName, below), since a tour was a hike
+// by its name in French ("ski randonnée").
 const ID_SPORT = { grapple: 'fight', snowboard: 'ski', backcountry: 'ski' }
-const idSport = (sport, name = '') => (sport === 'backcountry' && /randonn[ée]e/.test(String(name).toLowerCase()) ? 'hike' : ID_SPORT[sport] || sport)
+const idSport = sport => ID_SPORT[sport] || sport
 // The sports one session may be stored under, for the same-session check across sources: its own,
 // as idSport files it, and for a tour both of the sports it used to be.
 const sessionKeys = sport => (sport === 'backcountry' ? ['ski', 'hike'] : [idSport(sport)])
@@ -313,13 +314,22 @@ const NAME_SPORT = [
 // Gym cardio by its name: stays a workout entry, never an activity.
 const GYM_CARDIO = /\b(treadmill|stationary|indoor|spin|elliptical|cross.?trainer|stair|stepper|erg|ergometer|assault|air bike|rowing machine|laufband|hometrainer)\b/
 
-/** The sport a name says, or null ("Padel with Tom" → 'racket'; "Treadmill run" → null). */
-export function sportOfName(name) {
+function nameSport(name, rules) {
   const s = String(name || '').toLowerCase()
   if (!s || GYM_CARDIO.test(s)) return null
-  for (const [re, sport] of NAME_SPORT) if (re.test(s)) return sport
+  for (const [re, sport] of rules) if (re.test(s)) return sport
   return null
 }
+
+/** The sport a name says, or null ("Padel with Tom" → 'racket'; "Treadmill run" → null). */
+export const sportOfName = name => nameSport(name, NAME_SPORT)
+
+// The name rules before touring, snowboarding and grappling were sports: the same list without the
+// touring rules, the board read as skiing and grappling as boxing and martial arts. What an id made
+// from a name hashes (idSport, above); a name they read as nothing made no activity, so it has no id
+// to keep and takes its sport's.
+const OLD_NAME_SPORT = NAME_SPORT.filter(([, sport]) => sport !== 'backcountry')
+const idSportOfName = (name, sport) => idSport(nameSport(name, OLD_NAME_SPORT) || sport)
 
 /* ---------------------------------------------------------------- imports ---- */
 
@@ -440,7 +450,7 @@ export function activitiesFromStravaExport(rows) {
       km: Number.isFinite(dist) && dist > 0 ? (metres ? dist / 1000 : dist) : 0, title, src: 'import',
     })
     if (!a || a.min < 5) continue
-    out.push({ id: 'i' + hashId(`${start}|${idSport(a.sport, byName ? title : '')}|${a.min}`), ...a })
+    out.push({ id: 'i' + hashId(`${start}|${byName ? idSportOfName(title, a.sport) : idSport(a.sport)}|${a.min}`), ...a })
   }
   return out
 }
@@ -466,7 +476,7 @@ export function splitSportWorkouts(workouts, nameOf) {
     const title = typeof w.name === 'string' && w.name && w.name !== 'Imported' ? w.name : nameOf(entries[0])
     const a = readActivity({ d: w.d, sport: first, min: Math.round(setMin || span), at: Number(w.start) || 0, km, title, note: w.note, src: 'import' })
     if (!a) { keep.push(w); continue }
-    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${idSport(first, nameOf(entries[sports.indexOf(first)]))}|${a.min}`), ...a })
+    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${idSportOfName(nameOf(entries[sports.indexOf(first)]), first)}|${a.min}`), ...a })
   }
   return { workouts: keep, activities }
 }
