@@ -24,7 +24,7 @@ import { beep, vibrate, unlock, prepareAudio } from '../lib/sound.js'
 import { t, tn, exerciseNameFor, exerciseNameClass } from '../lib/i18n.js'
 import { nameIn, said } from '../lib/a11y-name.js'
 import { api, beacon } from '../lib/api.js'
-import { pyramidRestFor, maxRecordAt, isPyramid, pyramidLabel } from '../lib/pyramid.js'
+import { pyramidRestFor, maxRecordAt, isPyramid, pyramidShortLabel } from '../lib/pyramid.js'
 import { failureSuffix } from '../lib/failure-selection.ts'
 import { insertionIndexAfterCurrentUnit, nextUnfinishedUnit, setProgressHighWater, supersetFlowStep, supersetGapRest, restAfterSet, restOnRecheck, restSecFor, warmupRestSecFor, sideRestFor, ownSetRest, ownExerciseRest, stepUnitIndex, advanceAfterTimedRest, transitionRestFor, restKindAfter } from '../lib/supersetFlow.js'
 import Media from '../components/Media.jsx'
@@ -446,7 +446,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
     const today = entry.target || {}
     // A pyramid reads as its targets, as on the routine row: "12 · 8 · 6 · Max · 12", never the
     // set count times the first target (#367). Its rows are the plan; nothing moves them.
-    if (isPyramid(today)) return <span className="small dim planline">{t('Plan: {0}', pyramidLabel(today.pyramid) + failureSuffix(today, today.pyramid.length))}</span>
+    if (isPyramid(today)) return <span className="small dim planline">{t('Plan: {0}', pyramidShortLabel(today.pyramid) + failureSuffix(today, today.pyramid.length))}</span>
     // The plan with its failure mark, "3 × 12(+)", as the routine row reads it; a training-max
     // rule's own sets and TM for the week or phase it built today, "3 × 5+ · TM 100 kg" (QA 1.4.7).
     const plan = entryPlan(planned, today, mode, S.unit)

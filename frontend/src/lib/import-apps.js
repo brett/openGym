@@ -17,6 +17,7 @@ import { EXIDX, canonicalExId } from './exercises.ts'
 import { uid } from './format.ts'
 import { LIFTOSAUR_EXERCISES } from './liftosaur-exercises.js'
 import { NOTE_MAX } from './history.ts'
+import { MAX_PYRAMID_SETS } from './pyramid.js'
 import { pickFor, nameKey } from './import-choices.js'
 
 const LB_TO_KG = 0.45359237
@@ -290,7 +291,7 @@ export function liftoscriptDay(text, { unit = 'kg', resolve, templates = new Map
     else {
       cfg = { id, sets: n, reps: first.reps, weight, mode: 'reps' }
       // "1x5, 1x3, 1x1" is one target per set; "3x8-12" a range, from its low end.
-      if (new Set(reps).size > 1 && reps.length <= 10) cfg.pyramid = reps
+      if (new Set(reps).size > 1 && reps.length <= MAX_PYRAMID_SETS) cfg.pyramid = reps
     }
     if (merged.warmup != null) cfg.warmupSets = Math.min(5, merged.warmup)
     // What openGym cannot run comes along as the exercise's note: the progression, and a scheme

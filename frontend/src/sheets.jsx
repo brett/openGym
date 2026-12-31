@@ -100,7 +100,7 @@ import { normalizeRepRange } from './lib/rep-range.js'
 import { isBackoff, backoffWeights, backoffPctAt, BACKOFF_PCT_MIN, BACKOFF_PCT_MAX } from './lib/backoff.js'
 import { isTmPolicy, tmParams, TM_DEFAULTS, TM_FACTOR } from './lib/training-max.ts'
 import { failureSetsOf, failureFieldsOf } from './lib/failure-selection.ts'
-import { isPyramid, normalizePyramid, normalizePyramidRest, normalizePyramidWeight, pyramidFromFlat, flatFromPyramid, pyramidLabel, PYRAMID_MAX, MAX_PYRAMID_SETS, PYRAMID_PRESETS } from './lib/pyramid.js'
+import { isPyramid, normalizePyramid, normalizePyramidRest, normalizePyramidWeight, pyramidFromFlat, flatFromPyramid, pyramidLabel, pyramidShortLabel, PYRAMID_MAX, MAX_PYRAMID_SETS, PYRAMID_PRESETS } from './lib/pyramid.js'
 import { MOBILE, shareExport, shareExportBlob, nativePlatform } from './lib/mobile.js'
 import { loadHealth, healthCaps } from './lib/health-sync.js'
 import { vitalsReadable } from './lib/health-caps.ts'
@@ -3187,7 +3187,7 @@ function ExConfig({ ex, existing, onSave, onDelete, onReplace, close, routine, i
           until Save. */}
       <div className="chips" style={{ marginBottom: 10 }}>
         {PYRAMID_PRESETS.map((preset, k) => <button key={k} type="button" className="chip"
-          onClick={() => setC(x => ({ ...x, pyramid: [...preset], pyramidRest: undefined, pyramidWeight: undefined }))}>{pyramidLabel(preset)}</button>)}
+          onClick={() => setC(x => ({ ...x, pyramid: [...preset], pyramidRest: undefined, pyramidWeight: undefined }))}>{pyramidShortLabel(preset)}</button>)}
       </div>
       {c.pyramid.map((p, i) => <div key={i} style={{ marginBottom: 10 }}>
         <div className="row cfgrow" style={{ marginBottom: 4 }}>

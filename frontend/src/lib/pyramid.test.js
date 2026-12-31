@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PYRAMID_MAX, MAX_PYRAMID_SETS, isPyramid, normalizePyramid, pyramidFromFlat,
-  flatFromPyramid, pyramidLabel, pyramidTargetAt, PYRAMID_PRESETS, normalizePyramidRest, pyramidRestFor,
+  flatFromPyramid, pyramidLabel, pyramidShortLabel, pyramidTargetAt, PYRAMID_PRESETS, normalizePyramidRest, pyramidRestFor,
   normalizePyramidWeight, pyramidWeightAt, maxRecordAt, maxRepsSeries,
 } from './pyramid.js'
 import { buildSets, setsRepsOf } from './history.ts'
@@ -180,7 +180,9 @@ describe('presets', () => {
     expect(PYRAMID_PRESETS).toHaveLength(5)
     for (const p of PYRAMID_PRESETS) expect(normalizePyramid(p)).toEqual(p)
     expect(PYRAMID_PRESETS.map(pyramidLabel)).toContain('12 · 8 · 6 · Max · 12')
-    expect(PYRAMID_PRESETS.map(pyramidLabel)).toContain('15 · 14 · 13 · … · 1')
+    expect(PYRAMID_PRESETS.map(pyramidShortLabel)).toContain('15 · 14 · 13 · … · 1')
+    expect(pyramidLabel(PYRAMID_PRESETS[4])).toBe('15 · 14 · 13 · 12 · 11 · 10 · 9 · 8 · 7 · 6 · 5 · 4 · 3 · 2 · 1')
+    expect(pyramidShortLabel([12, 10, 8])).toBe('12 · 10 · 8')
     expect(PYRAMID_PRESETS[4]).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
   })
 })

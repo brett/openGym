@@ -51,11 +51,16 @@ export function flatFromPyramid(list) {
   return { sets: list.length, reps: first || 10 }
 }
 
-/** "12 · 8 · 6 · Max · 12"; past ten sets, the first three, an ellipsis and the last: "15 · 14 · 13 · … · 1" */
+/** "12 · 8 · 6 · Max · 12" */
 export function pyramidLabel(list) {
-  const one = v => (v === PYRAMID_MAX ? t('Max') : String(v))
-  if (list.length > 10) return [...list.slice(0, 3).map(one), '…', one(list[list.length - 1])].join(' · ')
-  return list.map(one).join(' · ')
+  return list.map(v => (v === PYRAMID_MAX ? t('Max') : String(v))).join(' · ')
+}
+
+/** pyramidLabel for a chip or a one-line plan: past ten sets, the first three, an ellipsis and
+ * the last, "15 · 14 · 13 · … · 1". A printed or shared plan keeps every set (pyramidLabel). */
+export function pyramidShortLabel(list) {
+  if (list.length <= 10) return pyramidLabel(list)
+  return [pyramidLabel(list.slice(0, 3)), '…', pyramidLabel(list.slice(-1))].join(' · ')
 }
 
 // An extra set added mid-session copies the last target.
