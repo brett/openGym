@@ -1,4 +1,4 @@
-import { estimate1RM, FORMULAS, DEFAULT_FORMULA } from './onerm.ts'
+import { estimate1RM, FORMULAS, DEFAULT_FORMULA, hasNoOneRm } from './onerm.ts'
 import { LB_TO_KG } from './recovery.ts'
 import { isBw } from './history.ts'
 import { EXIDX, isAssisted } from './exercises.ts'
@@ -127,7 +127,8 @@ export function resolveCurrent(S, exerciseIds, bodyweightKg, reps = null) {
       const entry = (workout.entries || []).find(e => e.id === exId)
       if (!entry) continue
       for (const set of entry.sets || []) {
-        if (!set.done || isWarmupRow(set)) continue
+        // A band or gear set has no one-rep max, nor a load for N reps (onerm.ts hasNoOneRm).
+        if (!set.done || isWarmupRow(set) || hasNoOneRm(set)) continue
         for (const lift of liftsOf(set)) {
           const loadKg = setLoadKg(S, workout, entry, lift, bodyweightKg)
           if (loadKg === null) continue

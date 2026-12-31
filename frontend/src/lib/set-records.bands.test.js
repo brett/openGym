@@ -213,6 +213,15 @@ describe('one decision for the live marks, the finish summary and an edit save (
     const b = { ...wo('b', '2026-10-05', []), entries, prs: [ROW] }
     expect(rebuildPrHistory([P.workouts[0], b], [ROW], null, { state: P, ...opts })[1].prs).toEqual([])
   })
+  it('a band set raises no e1RM bar, in the history or earlier in the workout: live, finish and the baseline agree', () => {
+    // A band set has no one-rep max (onerm.ts hasNoOneRm), so neither Red + 100 kg logged before
+    // nor one earlier in this workout keeps a plain 75 × 5 (87.5) from beating the plain 50 × 5.
+    const P = S0([wo('a', '2026-10-01', [set(5, null, { w: 50 }), set(5, ['r'], { w: 100 })])])
+    expect(recordBaseline(P, ROW, { as: 'as', ...opts }).e1rm).toBeCloseTo(58.3)
+    const entries = [...E([set(5, ['r'], { w: 100 })]), ...E([set(5, null, { w: 75 })])]
+    expect(live(P, entries)[1][0]).toContain('e1rm')
+    expect(sessionPrs(P, entries, opts).e1prs.map(x => [x.id, x.est])).toEqual([[ROW, 87.5]])
+  })
   it('an edit save rebuilds the badge with the same rules', () => {
     const a = wo('a', '2026-10-01', [set(10, ['r'])])
     const b = { ...wo('b', '2026-10-05', [set(8, ['u'])]), prs: [ROW] }

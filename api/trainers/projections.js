@@ -11,6 +11,7 @@
 import { dayPick, effectiveRoutineId } from '../queue.js';
 import { excusedOn } from '../nudge.js';
 import { streakWalk, weekStartOf } from '../coach/core/streak.js';
+import { hasSetup } from '../coach/core/band-setup.js';
 
 const DAY = 86400000;
 const records = v => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && !Array.isArray(x)) : []);
@@ -184,7 +185,8 @@ function stats(S, levels, today, weeks = 8) {
       if (w.d < cut2) continue;
       for (const e of entriesOf(w)) {
         for (const s of e.sets) {
-          if (isWarm(s) || !s.done) continue;
+          // A set with bands or band gear has no one-rep max (coach/core/band-setup.js), as in the app.
+          if (isWarm(s) || !s.done || hasSetup(s)) continue;
           const v = e1rm(num(s.w), num(s.r));
           if (!v) continue;
           const b = best.get(e.id) || { id: e.id, now: 0, before: 0, n: 0 };

@@ -2,6 +2,7 @@ import { isAssisted } from './exercises.ts'
 import { isSideSet, clustersOf } from './workout-model.ts'
 import { entriesForExercise, metricRowsForEntry, workoutAt } from './history.ts'
 import { currentDbLoad, entryDbLoad, workoutAs } from './dumbbells.ts'
+import { hasSetup } from './band-setup.ts'
 import type { Entry, SetRow, State } from '../types/model.ts'
 import type { Best1RM, BestSet, E1rmPoint, OneRmFn, OneRmFormula, OneRmFormulaName, OneRmRecord } from '../types/training.ts'
 // Estimated one-rep max (issue #18, extended issue #155).
@@ -192,6 +193,16 @@ export function oneRmRepsOf(set: unknown, reps?: unknown): number {
   return before > 0 ? before : Math.min(total, biggest) || total
 }
 
+/**
+ * Whether a logged row is left out of every one-rep max: a set done with bands or band gear (a
+ * bar, platform or rope, spacers or wedges; band-setup.ts hasSetup). A band's load changes through
+ * the rep, so there is no one-rep max to estimate, and the added weight alone is only part of the
+ * load (band setups design). bestSetOf asks it, so the curve, the records, the training max, the
+ * Coach and the MCP all leave these sets out; the readers that scan rows themselves ask it too.
+ * The band is on the row, never on one side of a per-side row.
+ */
+export const hasNoOneRm = (set: unknown): boolean => hasSetup(set)
+
 export function bestSetOf(entry: Entry | null | undefined, formula: string = DEFAULT_FORMULA): BestSet | null {
   // An assistance machine has no one-rep max to estimate: the load is the help you were given,
   // so Epley on it would rise as you got weaker and call that a record (issue #232). These
@@ -199,6 +210,7 @@ export function bestSetOf(entry: Entry | null | undefined, formula: string = DEF
   if (entry?.target?.assisted === true || isAssisted(entry) || isAssisted(entry?.id)) return null
   let best: BestSet | null = null
   metricRowsForEntry(entry, 'reps').forEach((s: SetRow) => {
+    if (hasNoOneRm(s)) return
     const sets = isSideSet(s)
       ? [s.sides.L, s.sides.R].filter(side => side?.done === true)
       : [s]

@@ -15,6 +15,7 @@
 // comparisons work in kg underneath, so a lb profile gets the same blue whales.
 import { workoutDay, workoutDuration, sessionVolume, doneUnits } from './history.ts'
 import { isWarmupRow } from './workout-model.ts'
+import { hasSetup } from './band-setup.ts'
 import { isAssisted, isCardio } from './exercises.ts'
 import { MUSCLES, loadOfWorkouts } from './muscles.ts'
 import { isoOf, weekKey, weekStartOf, weekOrder } from './format.ts'
@@ -287,14 +288,17 @@ export function longestStreak(ws, wkStart) {
  * the most past it (weight gained, in the profile's unit); for a profile whose history starts this
  * year, the heaviest lift that set a record. Assisted lifts (less help is better) are counted as
  * records but never picked: "+10 kg" on an assisted pull-up would read the wrong way round.
+ * A band or gear set (band-setup.ts hasSetup) is not weighed: its added weight is only part of
+ * the load, so 40 kg on a band is not more than 30 kg without one.
  * null when the year set no record.
  */
 export function biggestPr(S, year, ws = workoutsOfYear(S, year)) {
+  const plainSets = e => workSets(e).filter(s => !hasSetup(s))
   const recorded = new Map() // id -> { w, d }
   for (const w of ws) {
     for (const id of Array.isArray(w.prs) ? w.prs : []) {
       if (typeof id !== 'string' || isAssisted(id)) continue
-      const top = Math.max(0, ...(w.entries || []).filter(e => e?.id === id).flatMap(e => workSets(e).map(setWeight)))
+      const top = Math.max(0, ...(w.entries || []).filter(e => e?.id === id).flatMap(e => plainSets(e).map(setWeight)))
       if (top > 0 && top >= (recorded.get(id)?.w || 0)) recorded.set(id, { w: top, d: workoutDay(w) })
     }
   }
@@ -306,7 +310,7 @@ export function biggestPr(S, year, ws = workoutsOfYear(S, year)) {
     if (!day || day >= start) continue
     for (const e of w.entries || []) {
       if (!recorded.has(e?.id)) continue
-      const top = Math.max(0, ...workSets(e).map(setWeight))
+      const top = Math.max(0, ...plainSets(e).map(setWeight))
       if (top > (before.get(e.id) || 0)) before.set(e.id, top)
     }
   }

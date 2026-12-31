@@ -89,3 +89,24 @@ describe('routine glyphs', () => {
     })
   })
 })
+
+// A set with bands or band gear has no one-rep max: the app asks band-setup.ts hasSetup (through
+// onerm.ts hasNoOneRm), the api's own e1RMs (the Coach's records, the cohort, the trainer's lifts)
+// ask its copy. The same sets must be left out on both sides.
+import { hasSetup as uiHasSetup } from './band-setup.ts'
+import { hasSetup as srvHasSetup } from '../../../api/coach/core/band-setup.js'
+
+describe('band setups', () => {
+  const SETS = [
+    null, undefined, 'x', [], {}, { w: 20, r: 8 },
+    { bands: ['r'] }, { bands: ['r', 'y', 'g', 'b', 'w'] }, { bands: [] }, { bands: 'r' }, { bands: [1, null, ''] },
+    { bands: ['bad id!'] }, { bands: ['toString'] }, { bands: ['x'.repeat(41)] }, { bands: ['a.b-c_9'] },
+    { rig: { dbl: true } }, { rig: { n: { r: 2 } } }, { rig: [] }, { rig: 'bar' },
+    { rig: { bar: 'cyberbar' } }, { rig: { bar: '  ' } }, { rig: { bar: 3 } }, { rig: { plat: 'p' } }, { rig: { rope: 'r1' } },
+    { rig: { sp: 1 } }, { rig: { sp: 20 } }, { rig: { sp: 21 } }, { rig: { sp: 0 } }, { rig: { sp: 1.5 } }, { rig: { sp: '2' } }, { rig: { sp: '' } },
+    { rig: { wd: 3 } }, { rig: { wd: -1 } }, { rig: { wd: null } }, { bands: [], rig: { dbl: true, sp: 0 } },
+  ]
+  it('the server leaves out exactly the sets the app does', () => {
+    for (const s of SETS) expect([s, srvHasSetup(s)]).toEqual([s, uiHasSetup(s)])
+  })
+})

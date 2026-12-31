@@ -8,7 +8,7 @@
  * tests read the same thing. */
 import { entriesForExercise, completedRepsOf, workoutAt } from './history.ts'
 import { phaseForSet, modeForSet, hasCompletedWork, isSideSet } from './workout-model.ts'
-import { estimate1RM, oneRmRepsOf } from './onerm.ts'
+import { estimate1RM, oneRmRepsOf, hasNoOneRm } from './onerm.ts'
 
 export const PER_SET_MAX = 5
 
@@ -19,7 +19,7 @@ const weightOf = set => (isSideSet(set) ? Math.max(0, ...doneSides(set).map(side
  *  `metric`: 'weight' (default), 'reps', or 'e1rm' — the estimated 1RM of the set itself, which
  *  is what tells straight sets apart: at one weight their lines would lie on top of each other,
  *  and the rep that went missing in the last set is the thing to see. A set past the estimate's
- *  rep cap has no point, as on the Est. 1RM curve. A per-side set is estimated from one side's
+ *  rep cap has no point, as on the Est. 1RM curve, nor has a band or gear set there. A per-side set is estimated from one side's
  *  reps, not both added up. */
 export function perSetSessions(workouts, exId, { metric = 'weight', formula } = {}) {
   const out = []
@@ -34,7 +34,8 @@ export function perSetSessions(workouts, exId, { metric = 'weight', formula } = 
         if (!hasCompletedWork(set)) continue
         const wt = weightOf(set), r = completedRepsOf(set)
         const perSide = isSideSet(set) ? r / doneSides(set).length : r
-        const y = metric === 'reps' ? r : metric === 'e1rm' ? estimate1RM(wt, isSideSet(set) ? perSide : oneRmRepsOf(set, r), formula, set.rir ?? null) || 0 : wt
+        // A band or gear set has no one-rep max (onerm.ts hasNoOneRm), so no point on the e1RM lines.
+        const y = metric === 'reps' ? r : metric === 'e1rm' ? hasNoOneRm(set) ? 0 : estimate1RM(wt, isSideSet(set) ? perSide : oneRmRepsOf(set, r), formula, set.rir ?? null) || 0 : wt
         if (y > 0) sets.push({ n, y, w: wt, r })
       }
     }

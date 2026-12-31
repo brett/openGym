@@ -12,7 +12,7 @@ import { isAssisted } from './exercises.ts'
 import { entriesForExercise, metricRowsForEntry, workoutAt } from './history.ts'
 import { onLifter } from './structuralBalance.js'
 import { isSideSet } from './workout-model.ts'
-import { estimate1RM, oneRmRepsOf, formulaOf } from './onerm.ts'
+import { estimate1RM, oneRmRepsOf, formulaOf, hasNoOneRm } from './onerm.ts'
 import { currentDbLoad, workoutAs, isBellEx } from './dumbbells.ts'
 import { bodyweightAt as bwAt } from './bodyweight.js'
 
@@ -58,13 +58,16 @@ export function relativeSeries(S, exId, { basis = 'e1rm', formula = formulaOf(S)
       // the plate on the belt, so body weight is part of the load there too.
       const kind = { assisted: isAssisted(entry), bodyweight: onLifter(entry) }
       for (const row of metricRowsForEntry(entry, 'reps')) {
+        // A band or gear set has no one-rep max (onerm.ts hasNoOneRm); the heaviest set still counts it.
+        const e1rm = basis !== 'top' && !kind.assisted
+        if (e1rm && hasNoOneRm(row)) continue
         for (const set of isSideSet(row) ? doneSides(row) : [row]) {
           const load = effectiveLoad(kind, set.w, bw)
           if (load <= 0) continue
           // No one-rep max on an assistance machine (issue #232): the load is partly the machine's,
           // so extrapolating 9 reps at 78 kg to a "102 kg 1RM" says you out-lift your own body
           // weight on a machine that is still helping you. It is always the heaviest set there.
-          const y = basis === 'top' || kind.assisted ? load : estimate1RM(load, oneRmRepsOf(set), formula, set.rir ?? null)
+          const y = !e1rm ? load : estimate1RM(load, oneRmRepsOf(set), formula, set.rir ?? null)
           if (y > best) { best = y; viaHelp = kind.assisted }
         }
       }

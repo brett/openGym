@@ -410,3 +410,34 @@ describe('band setups PR 5 through MCP', () => {
     expect(lastView(last)).toEqual({ last: { left: { reps: 8, partials: 2 }, right: { reps: 7, partials: 1 } }, last_setup: 'Red' })
   })
 })
+
+// A band or gear set has no one-rep max (band setups design; frontend onerm.ts hasNoOneRm):
+// estimate_1rm reads the history through bestSetOf, so its best, its trend and the PR table leave
+// those sets out, and a lift with nothing else says why it has no estimate.
+describe('estimate_1rm leaves band and gear sets out', () => {
+  const LIFT = '0025'
+  const wo = (id, d, sets) => ({ id, d, start: Date.parse(d + 'T10:00:00'), end: Date.parse(d + 'T11:00:00'), name: 'Push', entries: [{ id: LIFT, target: { mode: 'reps' }, sets }] })
+  const state = workouts => ({ unit: 'kg', bands: BANDS, routines: [], exWeights: {}, customEx: [], dayPlan: {}, week: {}, workouts })
+
+  test('a band set with added weight is not the best, the trend has only plain sets', () => {
+    _seedStateForTests(state([
+      wo('w1', '2026-12-10', [{ w: 80, r: 5, done: true }]),
+      wo('w2', '2026-12-12', [{ w: 150, r: 5, done: true, bands: ['r'] }]),
+      wo('w3', '2026-12-14', [{ w: 160, r: 5, done: true, rig: { bar: 'cyberbar' } }, { w: 85, r: 5, done: true }]),
+    ]))
+    const r = byName.estimate_1rm({ exercise_id: LIFT, formula: 'epley' })
+    expect(r.best).toMatchObject({ w: 85, r: 5, date: '2026-12-14' })
+    expect(r.trend).toEqual([{ date: '2026-12-10', est: 93.3, w: 80, r: 5 }, { date: '2026-12-14', est: 99.2, w: 85, r: 5 }])
+    expect(r.no_estimate_reason).toBeNull()
+    expect(byName.estimate_1rm({ formula: 'epley' }).pr_table.find(p => p.exId === LIFT)).toMatchObject({ w: 85, r: 5 })
+  })
+
+  test('a lift logged only with bands has no estimate, and says so', () => {
+    _seedStateForTests(state([wo('w1', '2026-12-10', [{ w: 40, r: 8, done: true, bands: ['r'] }])]))
+    const r = byName.estimate_1rm({ exercise_id: LIFT })
+    expect(r.best).toBeNull()
+    expect(r.trend).toEqual([])
+    expect(r.no_estimate_reason).toMatch(/band/i)
+    expect(byName.estimate_1rm({}).pr_table.find(p => p.exId === LIFT)).toBeUndefined()
+  })
+})

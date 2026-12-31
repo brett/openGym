@@ -17,7 +17,7 @@ import { dayPick } from '../../frontend/src/lib/day-pick.ts'
 import { exOr, registerCustom, allExercises, searchScore, CATEGORIES } from '../../frontend/src/lib/exercises.ts'
 import { isWarmupRow, isFailureSet, isSideSet, partialsOf, partialsTotalOf, PARTIAL_REP_WEIGHT } from '../../frontend/src/lib/workout-model.ts'
 import {
-  bestSetOf, best1RM, e1rmSeries, estimate1RMRange, formulaOf, FORMULAS, DEFAULT_FORMULA, REP_CAP
+  bestSetOf, best1RM, e1rmSeries, estimate1RMRange, formulaOf, FORMULAS, DEFAULT_FORMULA, REP_CAP, hasNoOneRm
 } from '../../frontend/src/lib/onerm.ts'
 import { isTmPolicy, tmParams, tmIn } from '../../frontend/src/lib/training-max.ts'
 import { isBackoff, backoffPctOf, backoffRepsOf } from '../../frontend/src/lib/backoff.js'
@@ -822,6 +822,10 @@ export const estimate1rm = {
         // records for calf raise" — a confident statement about the opposite of the truth.
         const trainedAtAll = (S.workouts || []).some(w =>
           (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(s => s.done)))
+        // A band or gear set has no one-rep max (onerm.ts hasNoOneRm), so a lift trained with them
+        // says that rather than only the rep cap.
+        const withSetup = !best && (S.workouts || []).some(w =>
+          (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(s => s.done && hasNoOneRm(s))))
         // exOr's miss is a placeholder named "Unknown exercise", not null. A typo'd or made-up id
         // therefore came back as "No completed sets logged for this exercise" — a statement about
         // the athlete's training, when the truth is that no such exercise exists. A deleted custom
@@ -835,7 +839,7 @@ export const estimate1rm = {
           best: best ? { est: best.est, ...rangeOf(best, f), w: best.w, r: best.r, date: best.d } : null,
           no_estimate_reason: best ? null
             : trainedAtAll
-              ? t('no_qualifying_sets', { cap: REP_CAP })
+              ? t(withSetup ? 'no_qualifying_sets_setup' : 'no_qualifying_sets', { cap: REP_CAP })
               : unknown
                 ? t('unknown_exercise', { id: JSON.stringify(exercise_id) })
                 : t('no_completed_sets'),

@@ -184,7 +184,7 @@ plan, so they need Plans at Change directly (`log_workout`'s own `create_custom`
 `get_routine` reads them back under the same names. A cleared setting is saved as its empty value
 (`note: ""`, `failureSets: null`), because the server puts back a key a writer without stamps leaves
 out. `estimate_1rm` follows the formula picked in Settings and returns `low` and `high` with every
-estimate.
+estimate. A set with bands or band gear has no estimate there, as in the app.
 
 A field a write tool does not know is not applied, and the answer names it in `ignored_fields`
 (a typo, or a setting the tools do not take yet), so nothing is reported as saved that was not.

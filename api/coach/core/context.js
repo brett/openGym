@@ -14,6 +14,7 @@
  * No clock is read: `now` is handed in (epoch ms), so the server, the phone and the tests agree.
  */
 import { LIB_BY_ID } from './library.js';
+import { hasSetup } from './band-setup.js';
 
 const DAY = 86400000;
 const iso = ms => new Date(ms).toISOString().slice(0, 10);
@@ -118,6 +119,7 @@ export function challengesOf(S, now) {
 
 export const MAX_RECORDS = 10;
 // Epley, the formula the Stats screen uses; only sets of 1 to 12 reps, where it means something.
+// A set with bands or band gear has none (band-setup.js), as in the app.
 const e1rm = (w, r) => (w > 0 && r >= 1 && r <= 12 ? w * (1 + (r === 1 ? 0 : r / 30)) : 0);
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -136,7 +138,7 @@ export function recordsOf(S, now) {
     for (const en of list(w.entries)) {
       if (!en || typeof en.id !== 'string') continue;
       let top = 0;
-      for (const s of list(en.sets)) if (doneWork(s)) top = Math.max(top, e1rm(fin(s.w), fin(s.r ?? s.reps)));
+      for (const s of list(en.sets)) if (doneWork(s) && !hasSetup(s)) top = Math.max(top, e1rm(fin(s.w), fin(s.r ?? s.reps)));
       if (!(top > 0)) continue;
       const r = by.get(en.id) || { best: 0, bestOn: null, recent: 0, before: 0, n: 0 };
       if (top > r.best) { r.best = top; r.bestOn = d; }

@@ -331,15 +331,16 @@ function setupKindsOf(pt, base) {
   return MARK_KINDS.filter(k => kinds.has(k))
 }
 
-// A band side folded in: its setup's best reps and its load, and (Decision 3) its added weight and
-// estimate on the plain weight and e1rm baselines, as bestWeightFor and best1RM count band sets'
-// history. Its reps and volume stay out of the plain points.
+// A band side folded in: its setup's best reps and its load, and (Decision 3) its added weight on
+// the plain weight baseline, as bestWeightFor counts band sets' history. Not its estimate: a band
+// set has no one-rep max (onerm.ts hasNoOneRm), and best1RM leaves it out of the history the same
+// way. Its reps and volume stay out of the plain points.
 function foldBand(base, pt, s, formula) {
   const local = localOf(base)
   const setups = new Map(local.setups)
   setups.set(pt.key, Math.max(setups.get(pt.key) ?? 0, pt.rr))
   const plain = fold(base, s, formula)
-  return { ...base, weight: plain.weight, e1rm: plain.e1rm, local: { ...local, setups, pts: [...local.pts, pt] } }
+  return { ...base, weight: plain.weight, local: { ...local, setups, pts: [...local.pts, pt] } }
 }
 
 /**
