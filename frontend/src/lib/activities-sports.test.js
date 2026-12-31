@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import {
   SPORTS, SPORT_LABEL, SPORT_ICON, SPORT_LOAD, EFFORT_SCALE, readActivity, activitiesOf, activityStimuli, withActivity, sportOfName, hkSportName,
-  activitiesFromStravaExport, activitiesFromHealthExport, healthActivityId, mergeImportedActivities, mergeHealthActivities,
+  activitiesFromStravaExport, activitiesFromHealthExport, healthActivityId, mergeImportedActivities, mergeHealthActivities, splitSportWorkouts,
 } from './activities.js'
 import { hashId } from './weigh-ins.js'
 import { kindOfSport } from './cardio-goals.js'
@@ -145,6 +145,8 @@ describe('sports: backcountry touring', () => {
     expect(sportOfName('Backcountry trail run')).toBe('run')
     expect(sportOfName('Backcountry mountain bike')).toBe('ride')
     expect(sportOfName('Backcountry swim')).toBe('swim')
+    expect(sportOfName('Backcountry riding MTB')).toBe('ride')
+    expect(sportOfName('Backcountry tour on a mountain bike')).toBe('ride')
     expect(sportOfName('Skiing')).toBe('ski')
     expect(sportOfName('Snowboarding')).toBe('snowboard')
   })
@@ -232,6 +234,31 @@ describe('sports: a session imported again stays one', () => {
     const row = type => activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",Day out,${type},,1,1,1,7200,0`].join('\n')))[0]
     expect(row('Snowboard')).toMatchObject({ sport: 'snowboard', id: 'i' + hashId(`${t}|ski|120`) })
     expect(row('Backcountry Ski')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+  })
+  it('a tour named in French was a hike, and keeps the id a hike gave it', () => {
+    const t = Date.UTC(2027, 0, 4, 9)
+    const row = name => activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",${name},Workout,,1,1,1,7200,0`].join('\n')))[0]
+    for (const name of ['Ski randonnée', 'Ski de randonnée', 'Randonnée à ski']) expect(row(name), name).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|hike|120`) })
+    expect(row('Ski touring')).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+    // by type it was skiing, whatever its name says
+    const typed = activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",Ski randonnée,Backcountry Ski,,1,1,1,7200,0`].join('\n')))[0]
+    expect(typed).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`${t}|ski|120`) })
+    // an import's session that was only sport, named the same way
+    const w = { d: '2027-01-04', start: t, end: t + 7200e3, entries: [{ id: 'c1', sets: [{ min: 120 }] }] }
+    const [a] = splitSportWorkouts([w], () => 'Ski randonnée').activities
+    expect(a).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`2027-01-04|${t}|hike|120`) })
+  })
+  it('a tour stored as a hike or as skiing is the touring another source brings, and the other way round', () => {
+    const t = at('2027-01-04', 9)
+    for (const sport of ['hike', 'ski']) {
+      const S = { activities: { h: { d: '2027-01-04', sport, min: 240, at: t, src: 'hc', _ts: 1 } } }
+      expect(mergeImportedActivities(S, [{ id: 'iX', d: '2027-01-04', sport: 'backcountry', min: 240, at: t + 60e3, src: 'import' }]), sport).toBe(0)
+      const T = { activities: { b: { d: '2027-01-04', sport: 'backcountry', min: 240, at: t, src: 'import', _ts: 1 } } }
+      expect(mergeImportedActivities(T, [{ id: 'iY', d: '2027-01-04', sport, min: 240, at: t + 60e3, src: 'import' }]), sport).toBe(0)
+    }
+    // a hike and a ski day are still two sports to each other
+    const U = { activities: { h: { d: '2027-01-04', sport: 'hike', min: 240, at: t, src: 'hc', _ts: 1 } } }
+    expect(mergeImportedActivities(U, [{ id: 'iZ', d: '2027-01-04', sport: 'ski', min: 240, at: t + 60e3, src: 'import' }])).toBe(1)
   })
   it('a session stored as skiing from one source is the snowboarding another brings', () => {
     const t = at('2027-01-04', 9)

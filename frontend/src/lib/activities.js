@@ -80,11 +80,14 @@ export const SPORT_LOAD = {
 
 // The sport a session was filed under before these had sports of their own. An id made from a
 // file or a health record hashes its sport, and the same session read again has to find the id it
-// had, or importing a file twice would add it twice and bring back one the user removed. The
-// same-session check across sources goes by it for the same reason. (A name only the new rules
-// read as a sport, "ski randonnée" once a hike, gets a new id once.)
+// had, or importing a file twice would add it twice and bring back one the user removed. A tour
+// named in French ("ski randonnée") was a hike by its name, and one by type (Strava's Backcountry
+// Ski) or in other words skiing. A name no rule read before ("skimo") had no id to keep.
 const ID_SPORT = { grapple: 'fight', snowboard: 'ski', backcountry: 'ski' }
-const idSport = sport => ID_SPORT[sport] || sport
+const idSport = (sport, name = '') => (sport === 'backcountry' && /randonn[ée]e/.test(String(name).toLowerCase()) ? 'hike' : ID_SPORT[sport] || sport)
+// The sports one session may be stored under, for the same-session check across sources: its own,
+// as idSport files it, and for a tour both of the sports it used to be.
+const sessionKeys = sport => (sport === 'backcountry' ? ['ski', 'hike'] : [idSport(sport)])
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -250,14 +253,14 @@ export function activityFromHealth(rec, S, src, now = Date.now()) {
 const SAME_START_MS = 5 * 60e3
 function startsBySport(map) {
   const by = {}
-  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) (by[idSport(a.sport)] ||= []).push(a.at) }
+  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) for (const k of sessionKeys(a.sport)) (by[k] ||= []).push(a.at) }
   return by
 }
 function sameSession(by, a) {
   if (!(a.at > 0)) return false
-  const list = (by[idSport(a.sport)] ||= [])
-  if (list.some(at => Math.abs(at - a.at) < SAME_START_MS)) return true
-  list.push(a.at)
+  const keys = sessionKeys(a.sport)
+  if (keys.some(k => (by[k] || []).some(at => Math.abs(at - a.at) < SAME_START_MS))) return true
+  for (const k of keys) (by[k] ||= []).push(a.at)
   return false
 }
 
@@ -297,7 +300,7 @@ const NAME_SPORT = [
   [/\b(ski ?touring|skimo|splitboard|splitboarding|ski ?rando|ski ?randonn[ée]e|ski de rando|ski de randonn[ée]e|randonn[ée]e [àa] ski|skitour|skitouren|scialpinismo)\b/, 'backcountry'],
   [/\b(hike|hiking|wandern|trekking|randonn[ée]e|senderismo)\b/, 'hike'],
   // After it, so a "backcountry hike" stays a hike; before the board and the skis
-  [/\bbackcountry (ski|skis|skiing|snowboard|snowboarding|board|boarding|riding|tour|touring)\b/, 'backcountry'],
+  [/\bbackcountry (ski|skis|skiing|snowboard|snowboarding|splitboard|splitboarding)\b/, 'backcountry'],
   [/\b(snowboard|snowboarding|snowboarden)\b/, 'snowboard'],
   [/\b(ski|skiing|skifahren|langlauf|cross.?country ski)\b/, 'ski'],
   [/\b(swim|swimming|schwimmen|natation|nata[cç][aã]o|nuoto)\b/, 'swim'],
@@ -424,7 +427,8 @@ export function activitiesFromStravaExport(rows) {
     const type = String(r[col('Activity Type')] ?? '')
     const title = String(r[col('Activity Name')] ?? '').trim()
     let sport = STRAVA_SPORT[type.toLowerCase().replace(/[^a-z]/g, '')] || 'other'
-    if (sport === 'gym' && /^\s*workout\s*$/i.test(type)) sport = sportOfName(title) || sport
+    const byName = sport === 'gym' && /^\s*workout\s*$/i.test(type) && !!sportOfName(title)
+    if (byName) sport = sportOfName(title)
     if (NOT_ACTIVITY.has(sport)) continue
     // api/integrations/providers/strava.js signs what it uploads
     if (/logged with opengym/i.test(String(r[col('Activity Description')] ?? ''))) continue
@@ -436,7 +440,7 @@ export function activitiesFromStravaExport(rows) {
       km: Number.isFinite(dist) && dist > 0 ? (metres ? dist / 1000 : dist) : 0, title, src: 'import',
     })
     if (!a || a.min < 5) continue
-    out.push({ id: 'i' + hashId(`${start}|${idSport(a.sport)}|${a.min}`), ...a })
+    out.push({ id: 'i' + hashId(`${start}|${idSport(a.sport, byName ? title : '')}|${a.min}`), ...a })
   }
   return out
 }
@@ -462,7 +466,7 @@ export function splitSportWorkouts(workouts, nameOf) {
     const title = typeof w.name === 'string' && w.name && w.name !== 'Imported' ? w.name : nameOf(entries[0])
     const a = readActivity({ d: w.d, sport: first, min: Math.round(setMin || span), at: Number(w.start) || 0, km, title, note: w.note, src: 'import' })
     if (!a) { keep.push(w); continue }
-    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${idSport(first)}|${a.min}`), ...a })
+    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${idSport(first, nameOf(entries[sports.indexOf(first)]))}|${a.min}`), ...a })
   }
   return { workouts: keep, activities }
 }
