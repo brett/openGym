@@ -322,3 +322,38 @@ describe('the newer sports through the tools', () => {
     expect(rec.muscles[0].muscle).toBe('forearm')
   })
 })
+
+describe('effort', () => {
+  beforeEach(() => _resetWriteWindow())
+
+  test('log_activity stores easy or hard; normal stores nothing, as the app does', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: {} })
+    const hard = await logActivity.handler({ sport: 'grapple', minutes: 90, start: '06:00', effort: 'hard' }, { env, fetchImpl })
+    expect(hard.activity).toMatchObject({ sport: 'grapple', effort: 'hard' })
+    expect(s.doc.activities[hard.activity.id].effort).toBe('hard')
+    const normal = await logActivity.handler({ sport: 'grapple', minutes: 90, start: '07:00', effort: 'normal' }, { env, fetchImpl })
+    expect(normal.activity.effort).toBeUndefined()
+    expect(s.doc.activities[normal.activity.id]).not.toHaveProperty('effort')
+    expect(z.object(logActivity.schema).safeParse({ sport: 'run', minutes: 30, effort: 'brutal' }).success).toBe(false)
+  })
+
+  test('list_activities reports it; get_recovery counts a hard class heavier than an easy one', () => {
+    const S = effort => ({ unit: 'kg', workouts: [], activities: { a: { d: '2026-12-07', sport: 'grapple', min: 60, at: at('2026-12-07', 19), effort, src: 'manual', _ts: 1 } } })
+    expect(read(S('easy'), () => listActivities.handler({})).activities[0]).toMatchObject({ effort: 'easy' })
+    expect(read(S(undefined), () => listActivities.handler({})).activities[0]).not.toHaveProperty('effort')
+    const forearm = effort => read(S(effort), () => getRecovery.handler({})).muscles.find(m => m.muscle === 'forearm').fatigue
+    expect(forearm('hard')).toBeGreaterThan(forearm(undefined))
+    expect(forearm(undefined)).toBeGreaterThan(forearm('easy'))
+  })
+
+  test('update_activity sets it, and normal clears it, touching nothing else', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: acts() })
+    const r = await updateActivity.handler({ activity_id: 'a2', effort: 'hard' }, { env, fetchImpl })
+    expect(r).toMatchObject({ saved: true, activity: { effort: 'hard' } })
+    expect(s.doc.activities.a2).toEqual({ ...acts().a2, effort: 'hard', _ts: NOW })
+    const back = await updateActivity.handler({ activity_id: 'a2', effort: 'normal' }, { env, fetchImpl })
+    expect(back.saved).toBe(true)
+    expect(s.doc.activities.a2).not.toHaveProperty('effort')
+    expect((await updateActivity.handler({ activity_id: 'a2', effort: 'normal' }, { env, fetchImpl })).problems?.[0].problem).toMatch(/nothing to change/)
+  })
+})

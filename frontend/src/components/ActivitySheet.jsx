@@ -21,6 +21,10 @@ const SOURCE_LINE = {
   or: 'From openRunning',
 }
 
+// How hard it was against a usual session of the sport (lib/activities.js EFFORT_SCALE); a usual one
+// stores nothing.
+const efforts = () => [['easy', t('Easier than usual')], ['normal', t('As usual')], ['hard', t('Harder than usual')]]
+
 // Distances in the profile's unit: km, or miles next to lb.
 const MI = 1.609344
 export const distText = (S, km) => (S?.unit === 'lb' ? t('{0} mi', fmtNum(Math.round(km / MI * 10) / 10)) : t('{0} km', fmtNum(Math.round(km * 10) / 10)))
@@ -34,11 +38,12 @@ function ActivityLog({ id = null, day = null, close }) {
   const [min, setMin] = useState(had?.min || SPORT_PRESETS[1])
   const [d, setD] = useState(had?.d || day || todayISO())
   const [note, setNote] = useState(had?.note || '')
+  const [effort, setEffort] = useState(had?.effort || 'normal')
   const noteRef = useRef(null)
   const onNoteFocus = useSheetKeyboard(noteRef)
   const save = () => {
     if (!(min >= 1) || d > todayISO()) return
-    update(s => { s.activities = withActivity(s.activities, id || 'm' + uid(), { ...(had || {}), d, sport, min, note: note.trim().slice(0, NOTE_MAX), src: had?.src || 'manual' }) })
+    update(s => { s.activities = withActivity(s.activities, id || 'm' + uid(), { ...(had || {}), d, sport, min, effort, note: note.trim().slice(0, NOTE_MAX), src: had?.src || 'manual' }) })
     close()
     toast(had ? t('Saved') : t('{0} logged. Your legs have opinions.', t(SPORT_LABEL[sport])))
   }
@@ -63,6 +68,11 @@ function ActivityLog({ id = null, day = null, close }) {
       {SPORT_PRESETS.map(m => <button key={m} type="button" className={'chip nocap' + (min === m ? ' on' : '')}
         aria-pressed={min === m} onClick={() => setMin(m)}>{t('{0} min', m)}</button>)}
       <Stepper value={min} min={1} max={ACTIVITY_MIN_MAX} step={5} decimal={false} onChange={setMin} unit={t('min')} ariaLabel={t('Minutes')} />
+    </div>
+    <div className="small muted" style={{ marginBottom: 6 }}>{t('How hard was it?')}</div>
+    <div className="chips" role="radiogroup" aria-label={t('How hard was it?')} style={{ margin: '0 0 12px', flexWrap: 'wrap' }}>
+      {efforts().map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={effort === k}
+        className={'chip nocap' + (effort === k ? ' on' : '')} onClick={() => setEffort(k)}>{label}</button>)}
     </div>
     <label className="measure-date">
       <span>{t('Date')}</span>

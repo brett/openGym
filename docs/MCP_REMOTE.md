@@ -160,7 +160,9 @@ Activities (a run, a ride, a match) are listed, logged and corrected with `list_
 `log_activity` and `update_activity`, at most 31 days per list. The same session twice (same day,
 sport, minutes and start) is refused, on a log and on a correction that would make one entry
 another's twin; a correction that leaves those four alone always saves. A distance is rounded to
-10 m and must then be from 0.01 to 999.99 km. Removing an activity stays in the app.
+10 m and must then be from 0.01 to 999.99 km. An activity can carry an `effort`, `easy` or `hard`
+against a usual session of its sport, which scales its load in `get_recovery` (0.6 and 1.4);
+`normal` stores none. Removing an activity stays in the app.
 `log_activity` is not marked idempotent: the same call made again on another day, without a
 `date`, logs a second activity.
 

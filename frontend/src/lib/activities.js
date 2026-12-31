@@ -17,7 +17,10 @@
 // Stored one entry per session, keyed by its id, like recovery sessions:
 //
 //   S.activities = { '<id>': { d: '2026-11-06', sport: 'run', min: 42, km?: 8.1, at?: ms, title?: '…',
-//                              src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts }, … }
+//                              effort?: 'easy' | 'hard', src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts }, … }
+//
+// `effort` is how hard the session was against a usual one of its sport; none is a usual one, so
+// every entry from before it reads as it always did.
 //
 // A removal is a stamped empty entry (`{ _ts }`), never a deleted key, so it syncs. An entry that
 // came from the health store keeps its id (derived from the store's own id), so reading it again
@@ -40,6 +43,8 @@ export const SPORT_PRESETS = [30, 60, 90]
 export const ACTIVITY_MIN_MAX = 24 * 60
 export const SOURCES = ['hc', 'ah', 'import', 'manual', 'or']
 export const TITLE_MAX = 80
+// What an easy or a hard session does to its sport's load, before the per-session cap.
+export const EFFORT_SCALE = { easy: 0.6, hard: 1.4 }
 
 // What a sport asks of the muscles, for the recovery model: per 30 minutes, in hard-set
 // equivalents, spread over the muscles by weight (the way musclesOf weights an exercise). Rough on
@@ -70,7 +75,7 @@ const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 const roundKm = v => Math.round(v * 100) / 100
 
-/** One stored entry read back: { d, sport, min, km?, at?, title?, src } or null for a cleared or broken one. */
+/** One stored entry read back: { d, sport, min, km?, at?, title?, note?, effort?, src } or null for a cleared or broken one. */
 export function readActivity(entry) {
   if (!isMap(entry) || !ISO.test(String(entry.d || ''))) return null
   const sport = SPORTS.includes(entry.sport) ? entry.sport : 'other'
@@ -86,6 +91,7 @@ export function readActivity(entry) {
     ...(at > 0 ? { at } : {}),
     ...(title ? { title } : {}),
     ...(note ? { note } : {}),
+    ...(Object.hasOwn(EFFORT_SCALE, entry.effort) ? { effort: entry.effort } : {}),
     src: SOURCES.includes(entry.src) ? entry.src : 'manual',
   }
 }
@@ -160,8 +166,8 @@ const localNoon = iso => new Date(iso + 'T12:00:00').getTime()
 
 /**
  * What lib/recovery.js fatigueOf takes as `activities`: one item per activity of the last
- * `windowMs`, { timestamp, sets: { slug: hard-set equivalents } }. The session's end, if it has
- * a start, else the day's noon. Off with S.activityRecovery === false.
+ * `windowMs`, { timestamp, sets: { slug: hard-set equivalents } }, scaled by its effort. The
+ * session's end, if it has a start, else the day's noon. Off with S.activityRecovery === false.
  */
 export function activityStimuli(S, now = Date.now(), windowMs = 30 * 86400e3) {
   if (S?.activityRecovery === false) return []
@@ -170,7 +176,7 @@ export function activityStimuli(S, now = Date.now(), windowMs = 30 * 86400e3) {
     const ts = a.at > 0 ? a.at + a.min * 60e3 : localNoon(a.d)
     if (!(ts <= now) || now - ts > windowMs) continue
     const load = SPORT_LOAD[a.sport] || SPORT_LOAD.other
-    const scale = load.sets * a.min / 30
+    const scale = load.sets * a.min / 30 * (EFFORT_SCALE[a.effort] || 1)
     const sets = {}
     for (const [slug, w] of Object.entries(load.muscles)) sets[slug] = scale * w
     out.push({ timestamp: ts, sets })

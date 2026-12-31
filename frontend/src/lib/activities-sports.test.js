@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import {
-  SPORTS, SPORT_LABEL, SPORT_ICON, SPORT_LOAD, readActivity, activitiesOf, activityStimuli, sportOfName, hkSportName,
+  SPORTS, SPORT_LABEL, SPORT_ICON, SPORT_LOAD, EFFORT_SCALE, readActivity, activitiesOf, activityStimuli, withActivity, sportOfName, hkSportName,
   activitiesFromStravaExport, activitiesFromHealthExport,
 } from './activities.js'
 import { kindOfSport } from './cardio-goals.js'
@@ -95,6 +95,34 @@ describe('sports: grappling', () => {
   })
   it('counts as cardio of any kind, as boxing does', () => {
     expect(kindOfSport('grapple')).toBe(kindOfSport('fight'))
+  })
+})
+
+describe('activities: effort', () => {
+  it('keeps easy and hard; normal is no field at all, and anything else is dropped', () => {
+    const base = { d: '2027-01-04', sport: 'grapple', min: 90 }
+    expect(readActivity({ ...base, effort: 'easy' }).effort).toBe('easy')
+    expect(readActivity({ ...base, effort: 'hard' }).effort).toBe('hard')
+    for (const effort of ['normal', 'brutal', 3, null, undefined]) expect(readActivity({ ...base, effort }), String(effort)).not.toHaveProperty('effort')
+    expect(withActivity({}, 'a', { ...base, effort: 'hard' }, 5).a).toMatchObject({ effort: 'hard', _ts: 5 })
+  })
+  it('scales the load by 0.6 or 1.4, before the per-session cap', () => {
+    expect(EFFORT_SCALE).toEqual({ easy: 0.6, hard: 1.4 })
+    const now = at('2027-01-05', 8)
+    const forearm = effort => activityStimuli({ activities: { a: { d: '2027-01-04', sport: 'grapple', min: 90, at: at('2027-01-04', 19), ...(effort ? { effort } : {}) } } }, now)[0].sets.forearm
+    expect(forearm()).toBeCloseTo(9, 5)
+    expect(forearm('easy')).toBeCloseTo(5.4, 5)
+    expect(forearm('hard')).toBeCloseTo(12.6, 5)
+    // a hard class reaches the cap of 12 sets per muscle per session: the same as 12 would give
+    const end = at('2027-01-04', 9) + 90 * 60e3
+    const twelve = fatigueOf([], at('2027-01-04', 21), { activities: [{ timestamp: end, sets: { forearm: 12 } }] }).forearm
+    expect(after('grapple', 90, { effort: 'hard' }).forearm).toBeCloseTo(twelve, 9)
+    expect(after('grapple', 90, { effort: 'easy' }).forearm).toBeLessThan(after('grapple', 90).forearm)
+  })
+  it('an entry without one, as every entry before it, loads as it always did', () => {
+    const now = at('2027-01-05', 8)
+    const S = { activities: { a: { d: '2027-01-04', sport: 'run', min: 45, at: at('2027-01-04', 7) } } }
+    expect(activityStimuli(S, now)[0].sets.calves).toBeCloseTo(3 * 45 / 30 * 0.8, 9)
   })
 })
 
