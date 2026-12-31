@@ -6201,6 +6201,7 @@ export default {
   "DBL": "คู่",
   "No bands yet. Add yours, then pick them here.": "ยังไม่มียางยืด เพิ่มยางยืดของคุณ แล้วเลือกที่นี่",
   "At most {0} bands.": "ไม่เกิน {0} ชนิด",
+  "At most {0} bands in all.": "รวมไม่เกิน {0} เส้น",
   "Tap a band to pick it. Tap it again to take it off.": "แตะยางยืดเพื่อเลือก แตะอีกครั้งเพื่อเอาออก",
   "Singled": "เดี่ยว",
   "Doubled": "พับคู่",

@@ -6190,6 +6190,7 @@ export default {
   "DBL": "डबल",
   "No bands yet. Add yours, then pick them here.": "अभी कोई बैंड नहीं है। अपने बैंड जोड़ें, फिर उन्हें यहाँ चुनें।",
   "At most {0} bands.": "ज़्यादा से ज़्यादा {0} बैंड।",
+  "At most {0} bands in all.": "कुल मिलाकर ज़्यादा से ज़्यादा {0} बैंड।",
   "Tap a band to pick it. Tap it again to take it off.": "चुनने के लिए बैंड पर टैप करें। हटाने के लिए उस पर फिर से टैप करें।",
   "Singled": "सिंगल",
   "Doubled": "डबल",

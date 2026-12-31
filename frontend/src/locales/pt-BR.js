@@ -4592,6 +4592,7 @@ export const PT_BR_OVERRIDES = {
   "DBL": "DUP",
   "No bands yet. Add yours, then pick them here.": "Ainda não há bandas. Adicione as suas e depois escolha aqui.",
   "At most {0} bands.": "No máximo {0} bandas.",
+  "At most {0} bands in all.": "No máximo {0} bandas no total.",
   "Tap a band to pick it. Tap it again to take it off.": "Toque em uma banda para escolhê-la. Toque de novo para tirá-la.",
   "Singled": "Simples",
   "Doubled": "Dobrada",

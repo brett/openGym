@@ -6097,6 +6097,7 @@ export default {
   "DBL": "כפול",
   "No bands yet. Add yours, then pick them here.": "אין עדיין גומיות. הוסיפו את שלכם ובחרו אותן כאן.",
   "At most {0} bands.": "עד {0} גומיות.",
+  "At most {0} bands in all.": "עד {0} גומיות בסך הכול.",
   "Tap a band to pick it. Tap it again to take it off.": "הקשה על גומייה בוחרת אותה. הקשה נוספת מסירה אותה.",
   "Singled": "יחיד",
   "Doubled": "כפול",

@@ -6200,6 +6200,7 @@ export default {
   "DBL": "DOP",
   "No bands yet. Add yours, then pick them here.": "Ancora nessun elastico. Aggiungi i tuoi, poi sceglili qui.",
   "At most {0} bands.": "Al massimo {0} elastici.",
+  "At most {0} bands in all.": "Al massimo {0} elastici in tutto.",
   "Tap a band to pick it. Tap it again to take it off.": "Tocca un elastico per sceglierlo. Toccalo di nuovo per toglierlo.",
   "Singled": "Singolo",
   "Doubled": "Doppio",

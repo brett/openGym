@@ -185,6 +185,16 @@ describe('the setup editor', () => {
     expect(liveSets()[0].bands).toEqual(['y', 'hg', 'x'])
   })
 
+  it('says eight in all when an older setup\'s counts fill it before four bands', () => {
+    activeWith([{ w: 0, r: 10, bands: ['r', 'y'], rig: { n: { r: 4, y: 4 } } }])
+    const host = openSheet()
+    act(() => button(host, 'All').click())
+    tap(host, 'Black')
+    expect(liveSets()[0].bands).toEqual(['r', 'y'])
+    expect(host.querySelector('.setup-hint').textContent).toBe('At most 8 bands in all.')
+    expect(tile(host, 'Black').className).toContain('full')
+  })
+
   it('says how to pick and unpick', () => {
     activeWith([{ w: 0, r: 10 }])
     const host = openSheet()

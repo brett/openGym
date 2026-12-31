@@ -99,10 +99,19 @@ function withRig(set: SetRow, rig: SetRig): SetRow {
  * unpicked one while there are fewer than four bands and eight in all. The sheet never makes a
  * count past one; an older setup's count only lowers the room left for another band.
  */
-export function canAddBand(set: unknown, id: string): boolean {
+export const canAddBand = (set: unknown, id: string): boolean => bandRefusal(set, id) === null
+
+/**
+ * The limit that refuses a tap on band `id` (canAddBand), so the sheet can name it: 'bands' at
+ * MAX_SET_BANDS bands, 'total' at MAX_SETUP_BANDS in all counting counts, null when the tap does
+ * something. Four bands is named first when both apply. MAX_BAND_COUNT never refuses a tap: the
+ * sheet makes no count past one.
+ */
+export function bandRefusal(set: unknown, id: string): 'bands' | 'total' | null {
   const counts = setBandCounts(set)
-  if (counts.some(b => b.id === id)) return true
-  return counts.length < MAX_SET_BANDS && counts.reduce((a, b) => a + b.count, 0) < MAX_SETUP_BANDS
+  if (counts.some(b => b.id === id)) return null
+  if (counts.length >= MAX_SET_BANDS) return 'bands'
+  return counts.reduce((a, b) => a + b.count, 0) >= MAX_SETUP_BANDS ? 'total' : null
 }
 
 /** The set with band `id` picked, one of it; the set as it was when it is picked already or does not fit. */

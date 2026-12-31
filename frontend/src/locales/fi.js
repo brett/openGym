@@ -6097,6 +6097,7 @@ export default {
   "DBL": "TPL",
   "No bands yet. Add yours, then pick them here.": "Ei vielä kuminauhoja. Lisää omasi ja valitse ne sitten tästä.",
   "At most {0} bands.": "Enintään {0} kuminauhaa.",
+  "At most {0} bands in all.": "Enintään {0} kuminauhaa yhteensä.",
   "Tap a band to pick it. Tap it again to take it off.": "Valitse kuminauha napauttamalla sitä. Poista se napauttamalla uudelleen.",
   "Singled": "Yksinkertainen",
   "Doubled": "Tuplattu",

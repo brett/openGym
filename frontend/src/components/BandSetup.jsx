@@ -16,9 +16,9 @@ import { bandGearOf, setSetupRange, EMPTY_GEAR, withGearDefaults } from '../lib/
 import { fmtNum } from '../lib/format.ts'
 import { isWarmupRow } from '../lib/workout-model.ts'
 import {
-  setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, applySetupToRemaining,
+  setBandCounts, isDoubled, tapSetBand, withDoubled, canAddBand, bandRefusal, applySetupToRemaining,
   remainingSetIndexes, bandKits, bandKitOf, sameKit, setupText, shortBandNames, setBandTotal,
-  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone, hasSetup, rigGearOf, withRigGear,
+  withCopyDown, setupFollowers, copyDownOn, setNumberOf, editingDone, hasSetup, rigGearOf, withRigGear, MAX_SETUP_BANDS,
 } from '../lib/band-setup.ts'
 import { MAX_SET_BANDS } from '../lib/bands.js'
 import { ladderStateOf, withLadderEntry } from '../lib/band-ladder.ts'
@@ -144,7 +144,8 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
     const mine = setBandCounts(set).map(c => bandKitOf(S, c.id)).find(Boolean)
     return (mine && kits.find(k => sameKit(k, mine))) || 'all'
   })
-  const [refused, setRefused] = useState(false)
+  // The limit the last tap ran into (bandRefusal), named by the hint until the next change.
+  const [refused, setRefused] = useState(null)
   // One edit is one store update: the row, and with copy-down on (Settings, S.setupCopyDown; band
   // setups PR 4) every later set still to do that had the row's old setup (lib/band-setup.ts
   // withCopyDown); while a past workout is edited, the done sets below too (PR 5, editingDone).
@@ -172,8 +173,9 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
       new Intl.ListFormat(dateLocale(), { type: 'conjunction' }).format(follow.map(j => fmtNum(setNumberOf(sets, j)))))
     : ''
   const tapBand = id => {
-    if (!canAddBand(set, id)) { setRefused(true); return }
-    setRefused(false)
+    const limit = bandRefusal(set, id)
+    if (limit) { setRefused(limit); return }
+    setRefused(null)
     mutate(row => firstBand(row, tapSetBand(row, id)))
   }
   // The mid-force ladder (band setups PR 3): an empty setup climbs in the kit of the tab shown.
@@ -184,7 +186,7 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
   // Apply and the copy-down followers take the source set's gear as it is.
   const firstBand = (row, next) => (!setBandsOf(row).length && setBandsOf(next).length ? withGearDefaults(next, gear) : next)
   const ladder = ladderStateOf(S, set, tab !== 'all' && kits.includes(tab) ? tab : null)
-  const stepTo = entry => { setRefused(false); mutate(row => firstBand(row, withLadderEntry(row, entry))) }
+  const stepTo = entry => { setRefused(null); mutate(row => firstBand(row, withLadderEntry(row, entry))) }
   const entrySet = entry => ({ bands: entry.ids, ...(isDoubled(set) ? { rig: { dbl: true } } : {}) })
   // Off with a reason the lifter can act on: the band to set a range for, or a band since deleted.
   // A kit with no values at all has no stepper and no note: it goes by list order.
@@ -225,7 +227,8 @@ function SetupSheet({ entryIdx, setIdx, title, close }) {
           onTap={() => tapBand(b.id)} />)}
       </div>
       <div className="muted small setup-hint" role="status">
-        {refused ? t('At most {0} bands.', MAX_SET_BANDS) : t('Tap a band to pick it. Tap it again to take it off.')}
+        {refused === 'total' ? t('At most {0} bands in all.', MAX_SETUP_BANDS)
+          : refused ? t('At most {0} bands.', MAX_SET_BANDS) : t('Tap a band to pick it. Tap it again to take it off.')}
       </div>
     </>}
     {/* Doubling is of the bands: off until one is picked. */}

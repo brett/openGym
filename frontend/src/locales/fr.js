@@ -6190,6 +6190,7 @@ export default {
   "DBL": "DBL",
   "No bands yet. Add yours, then pick them here.": "Pas encore d’élastiques. Ajoute les tiens, puis choisis-les ici.",
   "At most {0} bands.": "Au plus {0} élastiques.",
+  "At most {0} bands in all.": "Au plus {0} élastiques en tout.",
   "Tap a band to pick it. Tap it again to take it off.": "Touche un élastique pour le choisir. Touche-le encore pour le retirer.",
   "Singled": "Simple",
   "Doubled": "Doublé",

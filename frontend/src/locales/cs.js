@@ -6156,6 +6156,7 @@ export default {
   "DBL": "DVJ",
   "No bands yet. Add yours, then pick them here.": "Zatím žádné gumy. Přidej svoje a pak je vyber tady.",
   "At most {0} bands.": "Nejvýš {0} gumy.",
+  "At most {0} bands in all.": "Nejvýš {0} gum celkem.",
   "Tap a band to pick it. Tap it again to take it off.": "Klepnutím na gumu ji vybereš. Dalším klepnutím ji odebereš.",
   "Singled": "Jednoduše",
   "Doubled": "Dvojitě",

@@ -6219,6 +6219,7 @@ export default {
   "DBL": "DBL",
   "No bands yet. Add yours, then pick them here.": "Encara no tens bandes. Afegeix les teves i tria-les aquí.",
   "At most {0} bands.": "Com a màxim {0} bandes.",
+  "At most {0} bands in all.": "Com a màxim {0} bandes en total.",
   "Tap a band to pick it. Tap it again to take it off.": "Toca una banda per triar-la. Torna-la a tocar per treure-la.",
   "Singled": "Senzilla",
   "Doubled": "Doblada",

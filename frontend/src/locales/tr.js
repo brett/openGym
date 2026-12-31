@@ -6190,6 +6190,7 @@ export default {
   "DBL": "ÇFT",
   "No bands yet. Add yours, then pick them here.": "Henüz bant yok. Bantlarını ekle, sonra burada seç.",
   "At most {0} bands.": "En fazla {0} bant.",
+  "At most {0} bands in all.": "Toplamda en fazla {0} bant.",
   "Tap a band to pick it. Tap it again to take it off.": "Seçmek için banda dokun. Çıkarmak için tekrar dokun.",
   "Singled": "Tek",
   "Doubled": "Çift",

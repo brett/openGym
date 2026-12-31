@@ -6156,6 +6156,7 @@ export default {
   "DBL": "ĐÔI",
   "No bands yet. Add yours, then pick them here.": "Chưa có dây nào. Thêm dây của bạn, rồi chọn ở đây.",
   "At most {0} bands.": "Tối đa {0} loại dây.",
+  "At most {0} bands in all.": "Tổng cộng tối đa {0} dây.",
   "Tap a band to pick it. Tap it again to take it off.": "Chạm vào dây để chọn. Chạm lần nữa để bỏ chọn.",
   "Singled": "Đơn",
   "Doubled": "Gập đôi",

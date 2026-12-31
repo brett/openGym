@@ -6193,6 +6193,7 @@ export default {
   "DBL": "DUP",
   "No bands yet. Add yours, then pick them here.": "Még nincsenek gumik. Add hozzá a sajátjaidat, aztán itt válaszd ki őket.",
   "At most {0} bands.": "Legfeljebb {0} gumi.",
+  "At most {0} bands in all.": "Összesen legfeljebb {0} gumi.",
   "Tap a band to pick it. Tap it again to take it off.": "Koppints egy gumira, hogy kiválaszd. Koppints rá újra, hogy levedd.",
   "Singled": "Szimpla",
   "Doubled": "Duplázva",

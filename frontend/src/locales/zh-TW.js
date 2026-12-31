@@ -6183,6 +6183,7 @@ export default {
   "DBL": "雙",
   "No bands yet. Add yours, then pick them here.": "還沒有彈力帶。先新增你的彈力帶，再在這裡選擇。",
   "At most {0} bands.": "最多 {0} 種。",
+  "At most {0} bands in all.": "最多共 {0} 條。",
   "Tap a band to pick it. Tap it again to take it off.": "點一下彈力帶即可選取，再點一下取消。",
   "Singled": "單股",
   "Doubled": "雙股",

@@ -6194,6 +6194,7 @@ export default {
   "DBL": "ДВ",
   "No bands yet. Add yours, then pick them here.": "Резинок пока нет. Добавь свои, а потом выбери их здесь.",
   "At most {0} bands.": "Не больше {0} резинок.",
+  "At most {0} bands in all.": "Не больше {0} резинок всего.",
   "Tap a band to pick it. Tap it again to take it off.": "Нажми на резинку, чтобы выбрать её. Нажми ещё раз, чтобы убрать.",
   "Singled": "Одинарно",
   "Doubled": "Вдвое",

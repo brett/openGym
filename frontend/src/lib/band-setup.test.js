@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, addSetBand, removeSetBand, tapSetBand,
+  setBandCounts, setBandTotal, bandCountOf, isDoubled, withBandCounts, canAddBand, bandRefusal, addSetBand, removeSetBand, tapSetBand,
   withDoubled, withSetupOf, remainingSetIndexes, applySetupToRemaining, bandKitOf, bandKits, sameKit, setupText, countsFromNames, shortBandNames,
   sameSetup, setupFollowers, withCopyDown, copyDownOn, setNumberOf, editingDone,
   MAX_BAND_COUNT, MAX_SETUP_BANDS,
@@ -59,6 +59,15 @@ describe('counts on a set', () => {
     expect(setBandTotal(heavy)).toBe(MAX_SETUP_BANDS)
     expect(canAddBand(heavy, 'b')).toBe(false)
     expect(canAddBand(heavy, 'r')).toBe(true)
+  })
+
+  it('names the limit that refuses a band: four bands first, then eight in all', () => {
+    expect(bandRefusal({ bands: ['r'] }, 'y')).toBe(null)
+    expect(bandRefusal({ bands: ['r', 'y', 'g', 'b'] }, 'k')).toBe('bands')
+    expect(bandRefusal({ bands: ['r', 'y', 'g', 'b'] }, 'r')).toBe(null)
+    expect(bandRefusal({ bands: ['r', 'y', 'g'], rig: { n: { r: 4, y: 3 } } }, 'b')).toBe('total')
+    // Four bands holding eight: the four-band limit is the one named.
+    expect(bandRefusal({ bands: ['r', 'y', 'g', 'b'], rig: { n: { r: 2, y: 2, g: 2, b: 2 } } }, 'k')).toBe('bands')
   })
 
   it('a tap on a picked band removes it whatever its count, and empty fields go', () => {

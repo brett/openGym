@@ -6187,6 +6187,7 @@ export default {
   "DBL": "ПОД",
   "No bands yet. Add yours, then pick them here.": "Резинок ще немає. Додай свої, а потім вибери їх тут.",
   "At most {0} bands.": "Не більше {0} резинок.",
+  "At most {0} bands in all.": "Не більше {0} резинок загалом.",
   "Tap a band to pick it. Tap it again to take it off.": "Торкнись резинки, щоб вибрати її. Торкнись ще раз, щоб прибрати.",
   "Singled": "Одинарно",
   "Doubled": "Подвійно",

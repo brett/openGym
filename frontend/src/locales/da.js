@@ -6130,6 +6130,7 @@ export default {
   "DBL": "DBL",
   "No bands yet. Add yours, then pick them here.": "Ingen elastikker endnu. Tilføj dine, og vælg dem så her.",
   "At most {0} bands.": "Højst {0} elastikker.",
+  "At most {0} bands in all.": "Højst {0} elastikker i alt.",
   "Tap a band to pick it. Tap it again to take it off.": "Tryk på en elastik for at vælge den. Tryk igen for at fjerne den.",
   "Singled": "Enkelt",
   "Doubled": "Dobbelt",

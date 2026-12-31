@@ -6190,6 +6190,7 @@ export default {
   "DBL": "POD",
   "No bands yet. Add yours, then pick them here.": "Nie masz jeszcze gum. Dodaj swoje, a potem wybierz je tutaj.",
   "At most {0} bands.": "Najwyżej {0} gumy.",
+  "At most {0} bands in all.": "Najwyżej {0} gum łącznie.",
   "Tap a band to pick it. Tap it again to take it off.": "Stuknij gumę, aby ją wybrać. Stuknij ją ponownie, aby ją zdjąć.",
   "Singled": "Pojedynczo",
   "Doubled": "Podwójnie",

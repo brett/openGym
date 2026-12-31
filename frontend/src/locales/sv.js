@@ -6237,6 +6237,7 @@ export default {
   "DBL": "DBL",
   "No bands yet. Add yours, then pick them here.": "Inga band än. Lägg till dina och välj dem sedan här.",
   "At most {0} bands.": "Högst {0} band.",
+  "At most {0} bands in all.": "Högst {0} band totalt.",
   "Tap a band to pick it. Tap it again to take it off.": "Tryck på ett band för att välja det. Tryck igen för att ta bort det.",
   "Singled": "Enkelt",
   "Doubled": "Dubbelt",

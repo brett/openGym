@@ -6155,6 +6155,7 @@ export default {
   "DBL": "DBL",
   "No bands yet. Add yours, then pick them here.": "Belum ada band. Tambahkan band-mu, lalu pilih di sini.",
   "At most {0} bands.": "Paling banyak {0} band.",
+  "At most {0} bands in all.": "Paling banyak {0} band secara total.",
   "Tap a band to pick it. Tap it again to take it off.": "Ketuk band untuk memilihnya. Ketuk lagi untuk melepasnya.",
   "Singled": "Tunggal",
   "Doubled": "Ganda",

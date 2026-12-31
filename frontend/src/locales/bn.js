@@ -6269,6 +6269,7 @@ export default {
   "DBL": "ডাবল",
   "No bands yet. Add yours, then pick them here.": "এখনও কোনো ব্যান্ড নেই। আপনার ব্যান্ড যোগ করুন, তারপর এখানে বাছুন।",
   "At most {0} bands.": "সর্বোচ্চ {0}টি ব্যান্ড।",
+  "At most {0} bands in all.": "মোট সর্বোচ্চ {0}টি ব্যান্ড।",
   "Tap a band to pick it. Tap it again to take it off.": "বেছে নিতে ব্যান্ডে ট্যাপ করুন। সরাতে আবার ট্যাপ করুন।",
   "Singled": "সিঙ্গেল",
   "Doubled": "ডাবল",

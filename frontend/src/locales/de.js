@@ -6210,6 +6210,7 @@ export default {
   "DBL": "DOP",
   "No bands yet. Add yours, then pick them here.": "Noch keine Bänder. Füg deine hinzu und wähl sie dann hier.",
   "At most {0} bands.": "Höchstens {0} Bänder.",
+  "At most {0} bands in all.": "Höchstens {0} Bänder insgesamt.",
   "Tap a band to pick it. Tap it again to take it off.": "Tippe auf ein Band, um es zu wählen. Tippe erneut, um es abzuwählen.",
   "Singled": "Einfach",
   "Doubled": "Doppelt",

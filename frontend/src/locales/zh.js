@@ -6190,6 +6190,7 @@ export default {
   "DBL": "双",
   "No bands yet. Add yours, then pick them here.": "还没有弹力带。先添加你的弹力带，再在这里选择。",
   "At most {0} bands.": "最多 {0} 种。",
+  "At most {0} bands in all.": "最多共 {0} 根。",
   "Tap a band to pick it. Tap it again to take it off.": "点按弹力带即可选中，再点按一次取消。",
   "Singled": "单股",
   "Doubled": "双股",

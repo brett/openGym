@@ -6190,6 +6190,7 @@ export default {
   "DBL": "DUP",
   "No bands yet. Add yours, then pick them here.": "Ainda não tens bandas. Adiciona as tuas e depois escolhe-as aqui.",
   "At most {0} bands.": "No máximo {0} bandas.",
+  "At most {0} bands in all.": "No máximo {0} bandas no total.",
   "Tap a band to pick it. Tap it again to take it off.": "Toca numa banda para a escolher. Toca outra vez para a tirar.",
   "Singled": "Simples",
   "Doubled": "Dobrada",

@@ -6156,6 +6156,7 @@ export default {
   "DBL": "دوبل",
   "No bands yet. Add yours, then pick them here.": "هنوز کشی نداری. کش‌هایت را اضافه کن و بعد اینجا انتخابشان کن.",
   "At most {0} bands.": "حداکثر {0} کش.",
+  "At most {0} bands in all.": "حداکثر {0} کش در کل.",
   "Tap a band to pick it. Tap it again to take it off.": "برای انتخاب کش روی آن بزن. برای برداشتنش دوباره بزن.",
   "Singled": "تکی",
   "Doubled": "دوبل",

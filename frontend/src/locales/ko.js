@@ -6190,6 +6190,7 @@ export default {
   "DBL": "더블",
   "No bands yet. Add yours, then pick them here.": "아직 밴드가 없어요. 내 밴드를 추가한 다음 여기서 고르세요.",
   "At most {0} bands.": "밴드는 최대 {0}종류예요.",
+  "At most {0} bands in all.": "밴드는 모두 최대 {0}개예요.",
   "Tap a band to pick it. Tap it again to take it off.": "밴드를 탭해서 고르세요. 다시 탭하면 빠져요.",
   "Singled": "싱글",
   "Doubled": "더블",

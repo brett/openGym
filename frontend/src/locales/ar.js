@@ -6245,6 +6245,7 @@ export default {
   "DBL": "مزدوج",
   "No bands yet. Add yours, then pick them here.": "لا توجد أشرطة بعد. أضف أشرطتك، ثم اخترها هنا.",
   "At most {0} bands.": "{0} أشرطة كحد أقصى.",
+  "At most {0} bands in all.": "{0} أشرطة كحد أقصى إجمالًا.",
   "Tap a band to pick it. Tap it again to take it off.": "اضغط على شريط لاختياره. اضغط عليه مرة أخرى لإزالته.",
   "Singled": "مفرد",
   "Doubled": "مزدوج",

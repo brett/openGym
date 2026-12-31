@@ -6122,6 +6122,7 @@ export default {
   "DBL": "2重",
   "No bands yet. Add yours, then pick them here.": "まだバンドがありません。バンドを追加してから、ここで選んでください。",
   "At most {0} bands.": "バンドは最大{0}種類まで。",
+  "At most {0} bands in all.": "バンドは合計{0}本まで。",
   "Tap a band to pick it. Tap it again to take it off.": "バンドをタップして選びます。もう一度タップすると外します。",
   "Singled": "シングル",
   "Doubled": "ダブル",

@@ -6186,6 +6186,7 @@ export default {
   "DBL": "DVG",
   "No bands yet. Add yours, then pick them here.": "Gumų dar nėra. Pridėk savo, tada pasirink jas čia.",
   "At most {0} bands.": "Daugiausia {0} gumos.",
+  "At most {0} bands in all.": "Iš viso daugiausia {0} gumos.",
   "Tap a band to pick it. Tap it again to take it off.": "Bakstelėk gumą, kad ją pasirinktum. Bakstelėk dar kartą, kad ją nuimtum.",
   "Singled": "Viengubai",
   "Doubled": "Dvigubai",
