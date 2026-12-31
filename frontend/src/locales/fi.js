@@ -256,6 +256,7 @@ export default {
   "Hike": "Vaellus",
   "Rowing": "Soutu",
   "Skiing": "Hiihto",
+  "Snowboarding": "Lumilautailu",
   "Football": "Jalkapallo",
   "Racket sports": "Mailapelit",
   "Ball games": "Pallopelit",

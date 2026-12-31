@@ -266,6 +266,7 @@ export default {
   "Hike": "Senderismo",
   "Rowing": "Remo",
   "Skiing": "Esquí",
+  "Snowboarding": "Snowboard",
   "Football": "Fútbol",
   "Racket sports": "Deportes de raqueta",
   "Ball games": "Deportes de pelota",

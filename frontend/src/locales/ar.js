@@ -266,6 +266,7 @@ export default {
   "Hike": "المشي الجبلي",
   "Rowing": "التجديف",
   "Skiing": "التزلج",
+  "Snowboarding": "التزلج على اللوح",
   "Football": "كرة القدم",
   "Racket sports": "رياضات المضرب",
   "Ball games": "ألعاب الكرة",

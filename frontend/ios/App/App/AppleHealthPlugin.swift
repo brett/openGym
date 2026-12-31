@@ -335,7 +335,8 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case .hiking: return "hike"
         case .climbing: return "climb"
         case .rowing, .paddleSports, .sailing: return "row"
-        case .downhillSkiing, .crossCountrySkiing, .snowboarding, .snowSports, .skatingSports: return "ski"
+        case .downhillSkiing, .crossCountrySkiing, .snowSports, .skatingSports: return "ski"
+        case .snowboarding: return "snowboard"
         case .soccer: return "football"
         case .tennis, .badminton, .squash, .tableTennis, .racquetball: return "racket"
         case .basketball, .volleyball, .handball, .rugby, .hockey, .baseball, .softball, .cricket,

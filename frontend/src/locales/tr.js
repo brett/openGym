@@ -266,6 +266,7 @@ export default {
   "Hike": "Doğa yürüyüşü",
   "Rowing": "Kürek",
   "Skiing": "Kayak",
+  "Snowboarding": "Snowboard",
   "Football": "Futbol",
   "Racket sports": "Raket sporları",
   "Ball games": "Top oyunları",

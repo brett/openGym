@@ -266,6 +266,7 @@ export default {
   "Hike": "Žygis",
   "Rowing": "Irklavimas",
   "Skiing": "Slidinėjimas",
+  "Snowboarding": "Snieglentė",
   "Football": "Futbolas",
   "Racket sports": "Raketės sportas",
   "Ball games": "Kamuolio žaidimai",

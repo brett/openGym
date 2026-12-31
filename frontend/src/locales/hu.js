@@ -266,6 +266,7 @@ export default {
   "Hike": "Túrázás",
   "Rowing": "Evezés",
   "Skiing": "Síelés",
+  "Snowboarding": "Snowboardozás",
   "Football": "Foci",
   "Racket sports": "Ütős sportok",
   "Ball games": "Labdajátékok",

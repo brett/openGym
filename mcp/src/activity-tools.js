@@ -200,7 +200,7 @@ export function changeActivity(S, p, now) {
   return { id: p.activity_id, before: had, what: `activity ${p.activity_id} corrected` }
 }
 
-const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and striking martial arts, grapple is BJJ, judo, wrestling and sambo, racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
+const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and striking martial arts, grapple is BJJ, judo, wrestling and sambo, ski is lift-served skiing and cross-country, snowboard is lift-served snowboarding, racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
 
 // How hard it was against a usual session of the sport (lib/activities.js EFFORT_SCALE): easy
 // counts 0.6 of the sport's load in get_recovery, hard 1.4. A usual one stores nothing.

@@ -3877,6 +3877,7 @@ export default {
   "Hike": "ハイキング",
   "Rowing": "ボート",
   "Skiing": "スキー",
+  "Snowboarding": "スノーボード",
   "Football": "サッカー",
   "Racket sports": "ラケットスポーツ",
   "Ball games": "球技",

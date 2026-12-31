@@ -266,6 +266,7 @@ export default {
   "Hike": "Mendaki",
   "Rowing": "Dayung",
   "Skiing": "Ski",
+  "Snowboarding": "Snowboarding",
   "Football": "Sepak bola",
   "Racket sports": "Olahraga raket",
   "Ball games": "Permainan bola",

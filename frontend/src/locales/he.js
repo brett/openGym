@@ -256,6 +256,7 @@ export default {
   "Hike": "טיול רגלי",
   "Rowing": "חתירה",
   "Skiing": "סקי",
+  "Snowboarding": "סנובורד",
   "Football": "כדורגל",
   "Racket sports": "ענפי מחבט",
   "Ball games": "משחקי כדור",

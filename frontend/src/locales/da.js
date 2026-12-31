@@ -263,6 +263,7 @@ export default {
   "Hike": "Vandring",
   "Rowing": "Roning",
   "Skiing": "Skiløb",
+  "Snowboarding": "Snowboarding",
   "Football": "Fodbold",
   "Racket sports": "Ketchersport",
   "Ball games": "Boldspil",

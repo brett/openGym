@@ -4639,6 +4639,7 @@ export const PT_BR_OVERRIDES = {
   "A band of this set was deleted, so its range is unknown": "Uma banda desta série foi excluída, então o intervalo dela é desconhecido",
   // --- Activities: grappling, snowboarding and backcountry touring, and how hard a session was ---
   "Grappling": "Grappling",
+  "Snowboarding": "Snowboard",
   "How hard was it?": "Quão puxado foi?",
   "Easier than usual": "Mais leve que o normal",
   "As usual": "Como sempre",

@@ -266,6 +266,7 @@ export default {
   "Hike": "Turistika",
   "Rowing": "Veslování",
   "Skiing": "Lyžování",
+  "Snowboarding": "Snowboarding",
   "Football": "Fotbal",
   "Racket sports": "Raketové sporty",
   "Ball games": "Míčové sporty",

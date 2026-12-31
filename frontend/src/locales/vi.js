@@ -266,6 +266,7 @@ export default {
   "Hike": "Leo núi đi bộ",
   "Rowing": "Chèo thuyền",
   "Skiing": "Trượt tuyết",
+  "Snowboarding": "Trượt ván tuyết",
   "Football": "Bóng đá",
   "Racket sports": "Môn dùng vợt",
   "Ball games": "Môn bóng",

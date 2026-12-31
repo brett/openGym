@@ -266,6 +266,7 @@ export default {
   "Hike": "کوهپیمایی",
   "Rowing": "قایقرانی",
   "Skiing": "اسکی",
+  "Snowboarding": "اسنوبرد",
   "Football": "فوتبال",
   "Racket sports": "ورزش‌های راکتی",
   "Ball games": "بازی‌های توپی",

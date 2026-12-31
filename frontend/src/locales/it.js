@@ -268,6 +268,7 @@ export default {
   "Hike": "Escursionismo",
   "Rowing": "Canottaggio",
   "Skiing": "Sci",
+  "Snowboarding": "Snowboard",
   "Football": "Calcio",
   "Racket sports": "Sport di racchetta",
   "Ball games": "Sport con la palla",

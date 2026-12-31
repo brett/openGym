@@ -98,6 +98,36 @@ describe('sports: grappling', () => {
   })
 })
 
+describe('sports: snowboarding', () => {
+  it('is a sport of its own, kept when read back', () => {
+    expect(SPORTS).toContain('snowboard')
+    expect(SPORT_LABEL.snowboard).toBe('Snowboarding')
+    expect(readActivity({ d: '2027-01-04', sport: 'snowboard', min: 240 }).sport).toBe('snowboard')
+  })
+  it('takes snowboarding by name; skiing stays skiing', () => {
+    for (const name of ['Snowboarding', 'Snowboard day', 'snowboarden']) expect(sportOfName(name), name).toBe('snowboard')
+    for (const name of ['Skiing', 'Ski day', 'Skifahren', 'Langlauf', 'Cross-country ski']) expect(sportOfName(name), name).toBe('ski')
+  })
+  it('Health Connect, Apple Health and Strava snowboarding is snowboarding; their skiing stays skiing', () => {
+    expect(hcSport('SNOWBOARDING')).toBe('snowboard')
+    expect(hcSport('SKIING')).toBe('ski')
+    expect(ahSport('snowboarding')).toBe('snowboard')
+    expect(ahSport('downhillSkiing')).toBe('ski')
+    expect(hkSportName('HKWorkoutActivityTypeSnowboarding')).toBe('snowboard')
+    expect(hkSportName('HKWorkoutActivityTypeDownhillSkiing')).toBe('ski')
+    expect(hkExport('Snowboarding')).toBe('snowboard')
+    expect(strava('Snowboard')).toBe('snowboard')
+    expect(strava('Alpine Ski')).toBe('ski')
+    expect(strava('NordicSki')).toBe('ski')
+  })
+  it('works the legs, the shins and the trunk; counts as skiing for cardio goals, as it did', () => {
+    const f = after('snowboard', 120)
+    for (const m of ['quadriceps', 'gluteal', 'calves', 'tibialis', 'obliques', 'abs']) expect(f[m], m).toBeGreaterThan(0)
+    expect(f.lats).toBe(0)
+    expect(kindOfSport('snowboard')).toBe('ski')
+  })
+})
+
 describe('activities: effort', () => {
   it('keeps easy and hard; normal is no field at all, and anything else is dropped', () => {
     const base = { d: '2027-01-04', sport: 'grapple', min: 90 }
@@ -127,6 +157,10 @@ describe('activities: effort', () => {
 })
 
 describe('sports: what is already stored stays as it was logged', () => {
+  it('a session logged as skiing, before snowboarding was a sport, stays skiing', () => {
+    const S = { activities: { a: { d: '2026-12-01', sport: 'ski', min: 240, title: 'Snowboarding', src: 'hc', _ts: 1 } } }
+    expect(activitiesOf(S)[0].sport).toBe('ski')
+  })
   it('a class logged as boxing and martial arts is not moved by its title', () => {
     const S = { activities: { a: { d: '2026-12-01', sport: 'fight', min: 90, title: 'BJJ', src: 'manual', _ts: 1 } } }
     expect(activitiesOf(S)[0].sport).toBe('fight')

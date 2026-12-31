@@ -266,6 +266,7 @@ export default {
   "Hike": "徒步",
   "Rowing": "划船",
   "Skiing": "滑雪",
+  "Snowboarding": "单板滑雪",
   "Football": "足球",
   "Racket sports": "球拍运动",
   "Ball games": "球类运动",

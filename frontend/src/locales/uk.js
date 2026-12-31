@@ -266,6 +266,7 @@ export default {
   "Hike": "Похід",
   "Rowing": "Веслування",
   "Skiing": "Лижі",
+  "Snowboarding": "Сноуборд",
   "Football": "Футбол",
   "Racket sports": "Ракеткові види",
   "Ball games": "Ігри з м’ячем",

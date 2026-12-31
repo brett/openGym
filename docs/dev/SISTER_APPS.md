@@ -36,7 +36,7 @@ S.activities = {
 }
 ```
 
-- `sport` is one of `run ride swim hike row ski football racket ball climb fight grapple yoga dance other`.
+- `sport` is one of `run ride swim hike row ski snowboard football racket ball climb fight grapple yoga dance other`.
   An app older than a sport reads it as `other`; the stored entry keeps its sport until that app
   edits it.
 - `effort` (optional) is how hard it was against a usual session of the sport: `easy` scales its
