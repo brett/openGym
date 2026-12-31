@@ -86,14 +86,12 @@ export const SPORT_LOAD = {
 // by its name in French ("ski randonnée").
 const ID_SPORT = { grapple: 'fight', snowboard: 'ski', backcountry: 'ski' }
 const idSport = sport => ID_SPORT[sport] || sport
-// The sports one session may be filed under, for the same-session check across sources: its own;
-// for one of these sports, the one it had by type and the one the old rules read in its title
-// (a "Skimo trail run" was a run), so it still meets the copy another source brought as that.
-const sessionKeys = a => {
-  if (!Object.hasOwn(ID_SPORT, a.sport)) return [a.sport]
-  const old = nameSport(a.title, OLD_NAME_SPORT)
-  return old && old !== ID_SPORT[a.sport] ? [ID_SPORT[a.sport], old] : [ID_SPORT[a.sport]]
-}
+// One of these sports may meet a copy of the same session another source brought under whatever
+// it was called before (skiing by type, a hike or a run by a name, a name only an exercise
+// carried), so the same-session check matches it against a start of any sport, both ways: two
+// sports do not start within five minutes of each other.
+const isNewSport = sport => Object.hasOwn(ID_SPORT, sport)
+const ANY = '*'
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -254,19 +252,24 @@ export function activityFromHealth(rec, S, src, now = Date.now()) {
 }
 
 // One run reaching us twice, from a file and from the health store (#1313): ids differ between
-// sources, so it is the same sport starting within five minutes that says so. The starts are
-// gathered once per merge, as a file can hold years of sessions.
+// sources, so it is the same sport starting within five minutes that says so (any sport, for one
+// of the sports above isNewSport names). The starts are gathered once per merge, as a file can
+// hold years of sessions.
 const SAME_START_MS = 5 * 60e3
 function startsBySport(map) {
   const by = {}
-  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) for (const k of sessionKeys(a)) (by[k] ||= []).push(a.at) }
+  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) file(by, a) }
   return by
+}
+function file(by, a) {
+  (by[a.sport] ||= []).push(a.at)
+  if (isNewSport(a.sport)) (by[ANY] ||= []).push(a.at)
 }
 function sameSession(by, a) {
   if (!(a.at > 0)) return false
-  const keys = sessionKeys(a)
-  if (keys.some(k => (by[k] || []).some(at => Math.abs(at - a.at) < SAME_START_MS))) return true
-  for (const k of keys) (by[k] ||= []).push(a.at)
+  const near = list => !!list && list.some(at => Math.abs(at - a.at) < SAME_START_MS)
+  if (isNewSport(a.sport) ? Object.values(by).some(near) : near(by[a.sport]) || near(by[ANY])) return true
+  file(by, a)
   return false
 }
 
@@ -330,8 +333,7 @@ function nameSport(name, rules) {
 export const sportOfName = name => nameSport(name, NAME_SPORT)
 
 // The name rules as they were before touring, snowboarding and grappling were sports, word for word:
-// what an id made from a name hashes (idSport, above), and what the same-session check reads in a
-// title (sessionKeys). Never edit it; a name it reads as nothing made no activity, so it has no id
+// what an id made from a name hashes (idSport, above). Never edit it; a name it reads as nothing made no activity, so it has no id
 // to keep and takes its sport's.
 const OLD_NAME_SPORT = [
   [/\b(padel|tennis|squash|badminton|pickleball|racquetball|table tennis|ping ?pong|tischtennis)\b/, 'racket'],

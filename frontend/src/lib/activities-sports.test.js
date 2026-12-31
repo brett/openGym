@@ -253,23 +253,34 @@ describe('sports: a session imported again stays one', () => {
     const [a] = splitSportWorkouts([w], () => 'Ski randonnée').activities
     expect(a).toMatchObject({ sport: 'backcountry', id: 'i' + hashId(`2027-01-04|${t}|hike|120`) })
   })
-  it('a tour meets the copy another source brought as the sport it was before, both ways', () => {
+  it('one of these sports is the same session as anything another source brought at the same start, both ways', () => {
+    // Whatever the other source called it before (skiing by type, a hike or a run by its name, a
+    // name only an exercise carried): two sports do not start within five minutes of each other.
     const t = at('2027-01-04', 9)
     const merged = (stored, incoming) => mergeImportedActivities(
       { activities: { s: { d: '2027-01-04', min: 240, at: t, src: 'hc', _ts: 1, ...stored } } },
       [{ id: 'iX', d: '2027-01-04', min: 240, at: t + 60e3, src: 'import', ...incoming }])
-    // by type a tour was skiing
-    expect(merged({ sport: 'ski' }, { sport: 'backcountry' })).toBe(0)
-    expect(merged({ sport: 'backcountry' }, { sport: 'ski' })).toBe(0)
-    // by its title, whatever the old rules read in it: a hike, or a run
-    expect(merged({ sport: 'hike' }, { sport: 'backcountry', title: 'Ski randonnée' })).toBe(0)
-    expect(merged({ sport: 'backcountry', title: 'Ski randonnée' }, { sport: 'hike' })).toBe(0)
-    expect(merged({ sport: 'run' }, { sport: 'backcountry', title: 'Skimo trail run' })).toBe(0)
-    expect(merged({ sport: 'backcountry', title: 'Skimo trail run' }, { sport: 'run' })).toBe(0)
-    // and two sports that never were one stay two
+    for (const [old, now] of [['ski', 'backcountry'], ['hike', 'backcountry'], ['run', 'backcountry'], ['ski', 'snowboard'], ['fight', 'grapple'], ['yoga', 'grapple']]) {
+      expect(merged({ sport: old }, { sport: now }), `${old} then ${now}`).toBe(0)
+      expect(merged({ sport: now }, { sport: old }), `${now} then ${old}`).toBe(0)
+    }
+    // two of the old sports stay two, as before
     expect(merged({ sport: 'hike' }, { sport: 'ski' })).toBe(1)
-    expect(merged({ sport: 'hike' }, { sport: 'backcountry' })).toBe(1)
     expect(merged({ sport: 'run', title: 'Skimo' }, { sport: 'ski' })).toBe(1)
+    // and five minutes apart is another session
+    expect(mergeImportedActivities({ activities: { s: { d: '2027-01-04', sport: 'ski', min: 240, at: t, src: 'hc', _ts: 1 } } },
+      [{ id: 'iX', d: '2027-01-04', sport: 'backcountry', min: 240, at: t + 5 * 60e3, src: 'import' }])).toBe(1)
+  })
+  it('a tour an import named only by its exercise meets the watch\'s hike, before and after it is stored', () => {
+    const t = at('2027-01-04', 9)
+    const w = { d: '2027-01-04', name: 'Morning session', start: t, end: t + 7200e3, entries: [{ id: 'c1', sets: [{ min: 120 }] }] }
+    const { activities } = splitSportWorkouts([w], () => 'Ski randonnée')
+    expect(activities[0]).toMatchObject({ sport: 'backcountry', title: 'Morning session' })
+    const S = { activities: { h: { d: '2027-01-04', sport: 'hike', min: 120, at: t, src: 'hc', _ts: 1 } } }
+    expect(mergeImportedActivities(S, activities)).toBe(0)
+    const T = {}
+    expect(mergeImportedActivities(T, activities)).toBe(1)
+    expect(mergeHealthActivities(T, [{ id: 'hk-1', sport: 'hike', start: t + 60e3, end: t + 7200e3 }], { src: 'ah', now: at('2027-01-05', 8) })).toEqual([])
   })
   it('a name the old rules read another way keeps that id: yoga for grappling was yoga', () => {
     const t = Date.UTC(2027, 0, 4, 9)
