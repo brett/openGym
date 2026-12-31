@@ -5905,6 +5905,7 @@ export default {
   "Ball games": "Esports de pilota",
   "Climbing": "Escalada",
   "Boxing & martial arts": "Boxa i arts marcials",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Ioga i pilates",
   "Dance": "Dansa",
   "Other sport": "Altre esport",

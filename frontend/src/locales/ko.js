@@ -267,6 +267,7 @@ export default {
   "Ball games": "구기 종목",
   "Climbing": "클라이밍",
   "Boxing & martial arts": "복싱과 무술",
+  "Grappling": "그래플링",
   "Yoga & pilates": "요가와 필라테스",
   "Dance": "댄스",
   "Other sport": "기타 스포츠",

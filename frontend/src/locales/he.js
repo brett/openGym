@@ -257,6 +257,7 @@ export default {
   "Ball games": "משחקי כדור",
   "Climbing": "טיפוס",
   "Boxing & martial arts": "אגרוף ואומנויות לחימה",
+  "Grappling": "גראפלינג",
   "Yoga & pilates": "יוגה ופילאטיס",
   "Dance": "ריקוד",
   "Other sport": "ספורט אחר",

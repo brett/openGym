@@ -264,6 +264,7 @@ export default {
   "Ball games": "Boldspil",
   "Climbing": "Klatring",
   "Boxing & martial arts": "Boksning og kampsport",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Yoga og pilates",
   "Dance": "Dans",
   "Other sport": "Anden sport",

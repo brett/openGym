@@ -296,3 +296,29 @@ describe('update_activity', () => {
     expect(s.puts).toHaveLength(0)
   })
 })
+
+describe('the newer sports through the tools', () => {
+  beforeEach(() => _resetWriteWindow())
+
+  test('the sport enum is the app\'s, and its description says what each newer sport is', () => {
+    const desc = logActivity.schema.sport.description
+    for (const sport of ['grapple']) {
+      expect(z.object(logActivity.schema).safeParse({ sport, minutes: 60 }).success, sport).toBe(true)
+      expect(z.object(updateActivity.schema).safeParse({ activity_id: 'a1', sport }).success, sport).toBe(true)
+      expect(desc, sport).toContain(sport)
+    }
+    expect(desc).toMatch(/grapple is BJJ, judo, wrestling/)
+  })
+
+  test('a grappling class is logged, listed with its name, and tires the forearms in get_recovery', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: {} })
+    const r = await logActivity.handler({ sport: 'grapple', minutes: 90, date: '2026-12-07', start: '19:00', title: 'BJJ' }, { env, fetchImpl })
+    expect(r).toMatchObject({ saved: true, activity: { sport: 'grapple', sport_name: 'Grappling', minutes: 90 } })
+    const listed = read({ unit: 'kg', activities: s.doc.activities }, () => listActivities.handler({}))
+    expect(listed.activities[0]).toMatchObject({ sport: 'grapple', sport_name: 'Grappling' })
+    const rec = read({ unit: 'kg', activities: s.doc.activities, workouts: [] }, () => getRecovery.handler({}))
+    const forearm = rec.muscles.find(m => m.muscle === 'forearm')
+    expect(forearm.fatigue).toBeGreaterThan(0)
+    expect(rec.muscles[0].muscle).toBe('forearm')
+  })
+})

@@ -267,6 +267,7 @@ export default {
   "Ball games": "Permainan bola",
   "Climbing": "Panjat",
   "Boxing & martial arts": "Tinju dan bela diri",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Yoga dan pilates",
   "Dance": "Menari",
   "Other sport": "Olahraga lain",

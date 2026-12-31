@@ -267,6 +267,7 @@ export default {
   "Ball games": "بازی‌های توپی",
   "Climbing": "صخره‌نوردی",
   "Boxing & martial arts": "بوکس و هنرهای رزمی",
+  "Grappling": "گرپلینگ",
   "Yoga & pilates": "یوگا و پیلاتس",
   "Dance": "رقص",
   "Other sport": "ورزش دیگر",

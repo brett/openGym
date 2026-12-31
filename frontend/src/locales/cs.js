@@ -267,6 +267,7 @@ export default {
   "Ball games": "Míčové sporty",
   "Climbing": "Lezení",
   "Boxing & martial arts": "Box a bojová umění",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Jóga a pilates",
   "Dance": "Tanec",
   "Other sport": "Jiný sport",

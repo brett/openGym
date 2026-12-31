@@ -267,6 +267,7 @@ export default {
   "Ball games": "Môn bóng",
   "Climbing": "Leo núi",
   "Boxing & martial arts": "Quyền anh và võ thuật",
+  "Grappling": "Vật và nhu thuật",
   "Yoga & pilates": "Yoga và pilates",
   "Dance": "Nhảy",
   "Other sport": "Môn khác",

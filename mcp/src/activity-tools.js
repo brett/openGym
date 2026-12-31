@@ -198,7 +198,7 @@ export function changeActivity(S, p, now) {
   return { id: p.activity_id, before: had, what: `activity ${p.activity_id} corrected` }
 }
 
-const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and martial arts, racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
+const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and striking martial arts, grapple is BJJ, judo, wrestling and sambo, racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
 
 export const logActivity = {
   name: 'log_activity',

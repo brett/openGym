@@ -267,6 +267,7 @@ export default {
   "Ball games": "Ігри з м’ячем",
   "Climbing": "Скелелазіння",
   "Boxing & martial arts": "Бокс і єдиноборства",
+  "Grappling": "Грепплінг",
   "Yoga & pilates": "Йога й пілатес",
   "Dance": "Танці",
   "Other sport": "Інший спорт",

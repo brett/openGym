@@ -267,6 +267,7 @@ export default {
   "Ball games": "Labdajátékok",
   "Climbing": "Mászás",
   "Boxing & martial arts": "Box és küzdősportok",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Jóga és pilates",
   "Dance": "Tánc",
   "Other sport": "Egyéb sport",

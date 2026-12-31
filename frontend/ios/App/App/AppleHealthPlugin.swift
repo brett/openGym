@@ -340,7 +340,8 @@ public class AppleHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         case .tennis, .badminton, .squash, .tableTennis, .racquetball: return "racket"
         case .basketball, .volleyball, .handball, .rugby, .hockey, .baseball, .softball, .cricket,
              .americanFootball, .australianFootball, .lacrosse, .waterPolo, .discSports: return "ball"
-        case .boxing, .kickboxing, .martialArts, .wrestling, .fencing: return "fight"
+        case .boxing, .kickboxing, .martialArts, .fencing: return "fight"
+        case .wrestling: return "grapple"
         case .yoga, .pilates, .mindAndBody, .taiChi: return "yoga"
         case .socialDance, .cardioDance, .barre: return "dance"
         case .walking, .wheelchairWalkPace, .wheelchairRunPace: return "walk"

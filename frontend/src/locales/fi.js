@@ -257,6 +257,7 @@ export default {
   "Ball games": "Pallopelit",
   "Climbing": "Kiipeily",
   "Boxing & martial arts": "Nyrkkeily ja kamppailulajit",
+  "Grappling": "Paini ja grappling",
   "Yoga & pilates": "Jooga ja pilates",
   "Dance": "Tanssi",
   "Other sport": "Muu urheilu",

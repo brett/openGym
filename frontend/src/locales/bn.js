@@ -267,6 +267,7 @@ export default {
   "Ball games": "বলের খেলা",
   "Climbing": "ক্লাইম্বিং",
   "Boxing & martial arts": "বক্সিং ও মার্শাল আর্ট",
+  "Grappling": "গ্র্যাপলিং",
   "Yoga & pilates": "যোগ ও পিলাটিস",
   "Dance": "নাচ",
   "Other sport": "অন্য খেলা",

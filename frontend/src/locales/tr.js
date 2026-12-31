@@ -267,6 +267,7 @@ export default {
   "Ball games": "Top oyunları",
   "Climbing": "Tırmanış",
   "Boxing & martial arts": "Boks ve dövüş sanatları",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Yoga ve pilates",
   "Dance": "Dans",
   "Other sport": "Diğer spor",

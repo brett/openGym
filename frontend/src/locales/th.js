@@ -267,6 +267,7 @@ export default {
   "Ball games": "กีฬาลูกบอล",
   "Climbing": "ปีนผา",
   "Boxing & martial arts": "มวยและศิลปะการต่อสู้",
+  "Grappling": "แกรปปลิ้ง",
   "Yoga & pilates": "โยคะและพิลาทิส",
   "Dance": "เต้น",
   "Other sport": "กีฬาอื่น",

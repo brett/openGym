@@ -266,6 +266,7 @@ export default {
   "Ball games": "球類運動",
   "Climbing": "攀岩",
   "Boxing & martial arts": "拳擊與武術",
+  "Grappling": "地面纏鬥",
   "Yoga & pilates": "瑜伽與皮拉提斯",
   "Dance": "舞蹈",
   "Other sport": "其他運動",

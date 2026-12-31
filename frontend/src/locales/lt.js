@@ -267,6 +267,7 @@ export default {
   "Ball games": "Kamuolio žaidimai",
   "Climbing": "Laipiojimas",
   "Boxing & martial arts": "Boksas ir kovos menai",
+  "Grappling": "Grumtynės",
   "Yoga & pilates": "Joga ir pilatesas",
   "Dance": "Šokiai",
   "Other sport": "Kitas sportas",

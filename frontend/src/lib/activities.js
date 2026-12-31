@@ -25,15 +25,15 @@
 import { NOTE_MAX } from './history.ts'
 import { hashId } from './weigh-ins.js'
 
-export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'football', 'racket', 'ball', 'climb', 'fight', 'yoga', 'dance', 'other']
+export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'football', 'racket', 'ball', 'climb', 'fight', 'grapple', 'yoga', 'dance', 'other']
 export const SPORT_LABEL = {
   run: 'Run', ride: 'Ride', swim: 'Swim', hike: 'Hike', row: 'Rowing', ski: 'Skiing', football: 'Football',
-  racket: 'Racket sports', ball: 'Ball games', climb: 'Climbing', fight: 'Boxing & martial arts', yoga: 'Yoga & pilates',
+  racket: 'Racket sports', ball: 'Ball games', climb: 'Climbing', fight: 'Boxing & martial arts', grapple: 'Grappling', yoga: 'Yoga & pilates',
   dance: 'Dance', other: 'Other sport',
 }
 export const SPORT_ICON = {
   run: 'figureRun', ride: 'bike', swim: 'swim', hike: 'tree', row: 'arm', ski: 'snowflake', football: 'target',
-  racket: 'bolt', ball: 'trophy', climb: 'pullup', fight: 'boxing', yoga: 'stretch', dance: 'sparkles', other: 'flag',
+  racket: 'bolt', ball: 'trophy', climb: 'pullup', fight: 'boxing', grapple: 'belt', yoga: 'stretch', dance: 'sparkles', other: 'flag',
 }
 // The durations the sheet offers in one tap, in minutes.
 export const SPORT_PRESETS = [30, 60, 90]
@@ -58,6 +58,9 @@ export const SPORT_LOAD = {
   ball: { sets: 2.5, muscles: { quadriceps: 0.6, calves: 0.6, gluteal: 0.4, hamstring: 0.4, 'front-delts': 0.2 } },
   climb: { sets: 3.5, muscles: { forearm: 1, lats: 0.7, biceps: 0.6, 'upper-back': 0.5, 'rear-delts': 0.3 } },
   fight: { sets: 2.5, muscles: { 'front-delts': 0.5, 'side-delts': 0.3, triceps: 0.3, obliques: 0.4, abs: 0.3, calves: 0.3 } },
+  // BJJ, judo, wrestling: gripping the gi, pulling and squeezing with the legs. A normal 90-minute
+  // class gives the forearms about nine sets; a hard one reaches the cap.
+  grapple: { sets: 3, muscles: { forearm: 1, lats: 0.6, 'upper-back': 0.6, adductors: 0.5, 'hip-flexors': 0.5, abs: 0.5, obliques: 0.5, biceps: 0.4, trapezius: 0.4, gluteal: 0.4, hamstring: 0.3 } },
   yoga: { sets: 0.5, muscles: { abs: 0.3, 'hip-flexors': 0.3, hamstring: 0.2 } },
   dance: { sets: 1.5, muscles: { calves: 0.5, quadriceps: 0.4, gluteal: 0.3 } },
   other: { sets: 1, muscles: { quadriceps: 0.3, calves: 0.3 } },
@@ -265,7 +268,8 @@ const NAME_SPORT = [
   [/\b(football|soccer|fu(ss|ß)ball|futsal|futebol|f[uú]tbol|calcio)\b/, 'football'],
   [/\b(basketball|volleyball|handball|rugby|hockey|baseball|softball|cricket|netball|lacrosse|frisbee|water polo|basquete|v[oô]lei)\b/, 'ball'],
   [/\b(climb|climbing|bouldering|boulder|klettern|bouldern|escalade|escalada)\b/, 'climb'],
-  [/\b(boxing|kickboxing|muay thai|mma|bjj|jiu.?jitsu|judo|karate|taekwondo|martial arts|wrestling|boxen|kampfsport)\b/, 'fight'],
+  [/\b(bjj|jiu.?jitsu|judo|wrestling|grappling|sambo)\b/, 'grapple'],
+  [/\b(boxing|kickboxing|muay thai|mma|karate|taekwondo|martial arts|boxen|kampfsport)\b/, 'fight'],
   [/\b(yoga|pilates)\b/, 'yoga'],
   [/\b(dance|dancing|zumba|salsa|tanzen|danse|dan[cç]a)\b/, 'dance'],
   [/\b(hike|hiking|wandern|trekking|randonn[ée]e|senderismo)\b/, 'hike'],
@@ -297,7 +301,7 @@ const HK_SPORT = {
   Tennis: 'racket', Badminton: 'racket', Squash: 'racket', TableTennis: 'racket', Racquetball: 'racket', Pickleball: 'racket',
   Basketball: 'ball', Volleyball: 'ball', Handball: 'ball', Rugby: 'ball', Hockey: 'ball', Baseball: 'ball', Softball: 'ball',
   Cricket: 'ball', AmericanFootball: 'ball', AustralianFootball: 'ball', Lacrosse: 'ball', WaterPolo: 'ball', DiscSports: 'ball',
-  Boxing: 'fight', Kickboxing: 'fight', MartialArts: 'fight', Wrestling: 'fight', Fencing: 'fight',
+  Boxing: 'fight', Kickboxing: 'fight', MartialArts: 'fight', Wrestling: 'grapple', Fencing: 'fight',
   Yoga: 'yoga', Pilates: 'yoga', MindAndBody: 'yoga', TaiChi: 'yoga',
   SocialDance: 'dance', CardioDance: 'dance', Dance: 'dance', DanceInspiredTraining: 'dance', Barre: 'dance',
   Walking: 'walk', WheelchairWalkPace: 'walk', WheelchairRunPace: 'walk',

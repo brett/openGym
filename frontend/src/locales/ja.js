@@ -3878,6 +3878,7 @@ export default {
   "Ball games": "球技",
   "Climbing": "クライミング",
   "Boxing & martial arts": "ボクシング・格闘技",
+  "Grappling": "グラップリング",
   "Yoga & pilates": "ヨガ・ピラティス",
   "Dance": "ダンス",
   "Other sport": "その他のスポーツ",

@@ -269,6 +269,7 @@ export default {
   "Ball games": "Sport con la palla",
   "Climbing": "Arrampicata",
   "Boxing & martial arts": "Boxe e arti marziali",
+  "Grappling": "Grappling",
   "Yoga & pilates": "Yoga e pilates",
   "Dance": "Danza",
   "Other sport": "Altro sport",

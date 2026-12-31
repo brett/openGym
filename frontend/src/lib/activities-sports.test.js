@@ -1,0 +1,106 @@
+// The sports that came after the first fourteen: grappling, snowboarding and backcountry touring.
+// Each one by every road an activity takes in (a name, Apple Health, Health Connect, a Strava
+// archive), what it asks of the muscles, and what it leaves alone: a stored entry keeps the sport
+// it was logged with.
+import { readFileSync } from 'node:fs'
+import { describe, it, expect } from 'vitest'
+import {
+  SPORTS, SPORT_LABEL, SPORT_ICON, SPORT_LOAD, readActivity, activitiesOf, activityStimuli, sportOfName, hkSportName,
+  activitiesFromStravaExport, activitiesFromHealthExport,
+} from './activities.js'
+import { kindOfSport } from './cardio-goals.js'
+import { fatigueOf } from './recovery.ts'
+import { MUSCLES } from './muscles.ts'
+import { parseCSV } from './import-csv.js'
+
+const at = (iso, h = 18) => new Date(`${iso}T${String(h).padStart(2, '0')}:00:00`).getTime()
+const java = readFileSync(new URL('../../android/app/src/main/java/ch/duartesantos/opengym/HealthRead.java', import.meta.url), 'utf8')
+const swift = readFileSync(new URL('../../ios/App/App/AppleHealthPlugin.swift', import.meta.url), 'utf8')
+// The sport a Health Connect exercise type is filed under in HealthRead.java's table.
+const hcSport = type => {
+  const hit = [...java.matchAll(/sport\("(\w+)",([^;]*)\);/g)].find(m => new RegExp(`EXERCISE_TYPE_${type}\\b`).test(m[2]))
+  return hit ? hit[1] : null
+}
+// The sport AppleHealthPlugin.swift's sportName returns for an HKWorkoutActivityType case.
+const ahSport = type => {
+  const hit = [...swift.matchAll(/case ([^:]+): return "(\w+)"/g)].find(m => new RegExp(`\\.${type}\\b`).test(m[1]))
+  return hit ? hit[2] : null
+}
+const STRAVA_HEAD = 'Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Max Heart Rate,Elapsed Time,Distance'
+const strava = (type, name = 'Session') => activitiesFromStravaExport(parseCSV([STRAVA_HEAD, `1,"Jan 4, 2027, 9:00:00 AM",${name},${type},,1,1,1,7200,0`].join('\n')))[0]?.sport
+const hkExport = type => activitiesFromHealthExport(`<HealthData><Workout workoutActivityType="HKWorkoutActivityType${type}" duration="60" durationUnit="min" sourceName="Watch" startDate="2027-01-04 09:00:00 +0100"/></HealthData>`)[0]?.sport
+// Fatigue the morning after one session of `sport` lasting `min` minutes.
+const after = (sport, min, extra = {}) => {
+  const start = at('2027-01-04', 9), now = at('2027-01-04', 21)
+  const S = { activities: { a: { d: '2027-01-04', sport, min, at: start, ...extra } } }
+  return fatigueOf([], now, { activities: activityStimuli(S, now) })
+}
+
+describe('sports: every one is complete', () => {
+  it('has a label, an icon and a load on the existing scale', () => {
+    for (const s of SPORTS) {
+      expect(SPORT_LABEL[s], s).toBeTruthy()
+      expect(SPORT_ICON[s], s).toBeTruthy()
+      const load = SPORT_LOAD[s]
+      expect(load, s).toBeTruthy()
+      // the scale the first fourteen sit on: yoga's 0.5 to climbing's 3.5 sets per 30 minutes
+      expect(load.sets, s).toBeGreaterThanOrEqual(0.5)
+      expect(load.sets, s).toBeLessThanOrEqual(3.5)
+      for (const [slug, w] of Object.entries(load.muscles)) {
+        expect(MUSCLES, `${s}: ${slug}`).toContain(slug)
+        expect(w, `${s}: ${slug}`).toBeGreaterThan(0)
+        expect(w, `${s}: ${slug}`).toBeLessThanOrEqual(1)
+      }
+    }
+  })
+})
+
+describe('sports: grappling', () => {
+  it('is a sport of its own, kept when read back', () => {
+    expect(SPORTS).toContain('grapple')
+    expect(SPORT_LABEL.grapple).toBe('Grappling')
+    expect(readActivity({ d: '2027-01-04', sport: 'grapple', min: 90 }).sport).toBe('grapple')
+  })
+  it('takes BJJ, judo, wrestling and sambo by name; striking stays boxing and martial arts', () => {
+    for (const name of ['BJJ', 'Jiu-Jitsu', 'Brazilian jiu jitsu', 'Jiujitsu open mat', 'Judo', 'Wrestling practice', 'No-gi grappling', 'Grappling', 'Sambo'])
+      expect(sportOfName(name), name).toBe('grapple')
+    for (const name of ['Boxing', 'Kickboxing', 'Muay Thai', 'MMA', 'Karate', 'Taekwondo', 'Martial arts', 'Kampfsport'])
+      expect(sportOfName(name), name).toBe('fight')
+  })
+  it('Apple Health Wrestling is grappling; Martial Arts stays boxing and martial arts', () => {
+    expect(hkSportName('HKWorkoutActivityTypeWrestling')).toBe('grapple')
+    expect(hkSportName('HKWorkoutActivityTypeMartialArts')).toBe('fight')
+    expect(hkExport('Wrestling')).toBe('grapple')
+    expect(ahSport('wrestling')).toBe('grapple')
+    expect(ahSport('martialArts')).toBe('fight')
+    expect(ahSport('boxing')).toBe('fight')
+  })
+  it('Health Connect has no wrestling: Martial Arts stays boxing and martial arts', () => {
+    expect(hcSport('MARTIAL_ARTS')).toBe('fight')
+    expect(hcSport('BOXING')).toBe('fight')
+    expect(java).not.toMatch(/EXERCISE_TYPE_WRESTLING/)
+  })
+  it('a Strava workout named for it is grappling', () => {
+    expect(strava('Workout', 'BJJ')).toBe('grapple')
+    expect(strava('Workout', 'Boxing')).toBe('fight')
+  })
+  it('a normal 90-minute class gives the forearms about nine sets', () => {
+    const S = { activities: { a: { d: '2027-01-04', sport: 'grapple', min: 90, at: at('2027-01-04', 19) } } }
+    const [stim] = activityStimuli(S, at('2027-01-05', 8))
+    expect(stim.sets.forearm).toBeCloseTo(9, 5)
+    expect(stim.sets.adductors).toBeCloseTo(4.5, 5)
+    const f = after('grapple', 90)
+    expect(f.forearm).toBeGreaterThan(f.quadriceps)
+    expect(f.forearm).toBeGreaterThan(0)
+  })
+  it('counts as cardio of any kind, as boxing does', () => {
+    expect(kindOfSport('grapple')).toBe(kindOfSport('fight'))
+  })
+})
+
+describe('sports: what is already stored stays as it was logged', () => {
+  it('a class logged as boxing and martial arts is not moved by its title', () => {
+    const S = { activities: { a: { d: '2026-12-01', sport: 'fight', min: 90, title: 'BJJ', src: 'manual', _ts: 1 } } }
+    expect(activitiesOf(S)[0].sport).toBe('fight')
+  })
+})

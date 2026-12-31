@@ -4637,6 +4637,8 @@ export const PT_BR_OVERRIDES = {
   "Heavier": "Mais pesada",
   "Set a range for {0}": "Defina um intervalo para {0}",
   "A band of this set was deleted, so its range is unknown": "Uma banda desta série foi excluída, então o intervalo dela é desconhecido",
+  // --- Activities: grappling, snowboarding and backcountry touring as sports ---
+  "Grappling": "Grappling",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }
