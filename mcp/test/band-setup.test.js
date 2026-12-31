@@ -440,4 +440,11 @@ describe('estimate_1rm leaves band and gear sets out', () => {
     expect(r.no_estimate_reason).toMatch(/band/i)
     expect(byName.estimate_1rm({}).pr_table.find(p => p.exId === LIFT)).toBeUndefined()
   })
+
+  test('a per-side band row with one side done says the same (Codex round 1)', () => {
+    _seedStateForTests(state([wo('w1', '2026-12-10', [{ w: 20, r: 8, done: false, bands: ['r'], sides: { L: { w: 20, r: 8, done: true }, R: { w: 20, r: 0 } } }])]))
+    const r = byName.estimate_1rm({ exercise_id: LIFT })
+    expect(r.best).toBeNull()
+    expect(r.no_estimate_reason).toMatch(/band/i)
+  })
 })

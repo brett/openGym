@@ -128,4 +128,16 @@ describe('the other e1RM readers', () => {
     const onlyBand = wo(0, [entry([band(140, 5)])], { prs: [LIFT] })
     expect(biggestPr(state([onlyBand]), 2026)).toBeNull()
   })
+  it('a record a band set earned is no plain record: the plain set beside it must beat the plain best', () => {
+    // Codex round 1: plain 100 before, then plain 60 beside a band set that took the record.
+    const before = wo(-200, [entry([done(100, 5)])])
+    const year = wo(0, [entry([done(60, 5), band(140, 5)])], { prs: [LIFT] })
+    expect(biggestPr(state([before, year]), 2026)).toBeNull()
+    // Within the year too: plain 100 in March, then 60 beside a band record in June.
+    const march = wo(-80, [entry([done(100, 5)])], { prs: [LIFT] })
+    expect(biggestPr(state([march, year]), 2026)).toMatchObject({ id: LIFT, w: 100, d: march.d })
+    // A plain set that does beat it still counts.
+    const heavier = wo(0, [entry([done(105, 5), band(140, 5)])], { prs: [LIFT] })
+    expect(biggestPr(state([before, heavier]), 2026)).toMatchObject({ id: LIFT, w: 105, gain: 5 })
+  })
 })

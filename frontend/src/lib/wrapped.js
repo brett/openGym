@@ -289,16 +289,25 @@ export function longestStreak(ws, wkStart) {
  * year, the heaviest lift that set a record. Assisted lifts (less help is better) are counted as
  * records but never picked: "+10 kg" on an assisted pull-up would read the wrong way round.
  * A band or gear set (band-setup.ts hasSetup) is not weighed: its added weight is only part of
- * the load, so 40 kg on a band is not more than 30 kg without one.
+ * the load, so 40 kg on a band is not more than 30 kg without one. Nor does its record count: a
+ * workout's `prs` names the exercise, not the set, so beside a band set the plain set must be
+ * heavier than every plain set before it to be the record.
  * null when the year set no record.
  */
 export function biggestPr(S, year, ws = workoutsOfYear(S, year)) {
   const plainSets = e => workSets(e).filter(s => !hasSetup(s))
+  const all = Array.isArray(S?.workouts) ? S.workouts : []
+  const earlier = (a, b) => { const da = workoutDay(a) || '', db = workoutDay(b) || ''; return da < db || (da === db && (Number(a.start) || 0) < (Number(b.start) || 0)) }
+  const plainBestBefore = (id, w) => Math.max(0, ...all.filter(x => x && x !== w && earlier(x, w))
+    .flatMap(x => (x.entries || []).filter(e => e?.id === id).flatMap(e => plainSets(e).map(setWeight))))
   const recorded = new Map() // id -> { w, d }
   for (const w of ws) {
     for (const id of Array.isArray(w.prs) ? w.prs : []) {
       if (typeof id !== 'string' || isAssisted(id)) continue
-      const top = Math.max(0, ...(w.entries || []).filter(e => e?.id === id).flatMap(e => plainSets(e).map(setWeight)))
+      const own = (w.entries || []).filter(e => e?.id === id)
+      const top = Math.max(0, ...own.flatMap(e => plainSets(e).map(setWeight)))
+      // Beside a band or gear set the record may be that set's: the plain set has to earn it.
+      if (own.some(e => workSets(e).some(hasSetup)) && !(top > plainBestBefore(id, w))) continue
       if (top > 0 && top >= (recorded.get(id)?.w || 0)) recorded.set(id, { w: top, d: workoutDay(w) })
     }
   }

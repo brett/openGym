@@ -15,7 +15,7 @@ import {
 import { queueView, queueNext, pinState } from '../../frontend/src/lib/queue.ts'
 import { dayPick } from '../../frontend/src/lib/day-pick.ts'
 import { exOr, registerCustom, allExercises, searchScore, CATEGORIES } from '../../frontend/src/lib/exercises.ts'
-import { isWarmupRow, isFailureSet, isSideSet, partialsOf, partialsTotalOf, PARTIAL_REP_WEIGHT } from '../../frontend/src/lib/workout-model.ts'
+import { isWarmupRow, isFailureSet, isSideSet, partialsOf, partialsTotalOf, PARTIAL_REP_WEIGHT, hasCompletedWork } from '../../frontend/src/lib/workout-model.ts'
 import {
   bestSetOf, best1RM, e1rmSeries, estimate1RMRange, formulaOf, FORMULAS, DEFAULT_FORMULA, REP_CAP, hasNoOneRm
 } from '../../frontend/src/lib/onerm.ts'
@@ -821,11 +821,11 @@ export const estimate1rm = {
         // rep cap. Without saying which, an exercise logged for years at 15 reps reads as "no
         // records for calf raise" — a confident statement about the opposite of the truth.
         const trainedAtAll = (S.workouts || []).some(w =>
-          (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(s => s.done)))
+          (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(hasCompletedWork)))
         // A band or gear set has no one-rep max (onerm.ts hasNoOneRm), so a lift trained with them
         // says that rather than only the rep cap.
         const withSetup = !best && (S.workouts || []).some(w =>
-          (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(s => s.done && hasNoOneRm(s))))
+          (w.entries || []).some(e => e.id === exercise_id && (e.sets || []).some(s => hasCompletedWork(s) && hasNoOneRm(s))))
         // exOr's miss is a placeholder named "Unknown exercise", not null. A typo'd or made-up id
         // therefore came back as "No completed sets logged for this exercise" — a statement about
         // the athlete's training, when the truth is that no such exercise exists. A deleted custom
