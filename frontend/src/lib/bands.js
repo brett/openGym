@@ -14,7 +14,9 @@ import { EXIDX, isAssisted } from './exercises.ts'
 // while loading, so the cycle is harmless in Vite, vitest and Node.
 import { setBandCounts, isDoubled } from './band-setup.ts'
 
-export const MAX_BANDS = 12
+// 24 since 1.4.7-partials.15: one profile holds several kits (an X3 set, a HarambeFit set, fabric
+// loops), and 12 left no room for a third. The ladder works per kit, so its size is the kit's.
+export const MAX_BANDS = 24
 export const MAX_SET_BANDS = 4
 export const BAND_NAME_MAX = 24
 // A band's level or strength as its maker prints it ("Level 3", "Heavy", "X-Heavy"), optional,

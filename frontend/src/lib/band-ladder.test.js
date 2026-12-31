@@ -108,6 +108,11 @@ describe('stepping', () => {
     expect(entries[0]).toEqual({ ids: ['b00'], mid: 1, complexity: 11 })
     expect(entries.at(-1)).toEqual({ ids: ['b08', 'b09', 'b10', 'b11'], mid: 56.06, complexity: 44 })
   })
+  it('24 bands, the most a profile holds, give 12,950 subsets', () => {
+    const many = Array.from({ length: 24 }, (_, i) => ({ id: 'b' + String(i).padStart(2, '0'), name: 'B' + i, color: '#8d8d8d', kg: 1 + i * 1.37 }))
+    const { subsets } = buildLadder(withBandRanges(many, null), false)
+    expect(subsets).toBe(24 + 276 + 2024 + 10626)
+  })
   it('an empty setup without a tab climbs in the kit of the lightest band that has a range', () => {
     const two = { bands: [
       { id: 'plain', name: 'Plain', color: '#8d8d8d' },

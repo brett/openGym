@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanBands, starterBands, setBandsOf, toggleSetBand, withSetBands, bandText, bandResistanceKg, bandRank, nextBandsUp, usesBands, anyLoadIn, withBandEx, bandsCell, bandsFromCell, newBandId, MAX_SET_BANDS, cleanBand, bandLabel, bandColourName, BAND_PALETTE } from './bands.js'
+import { cleanBands, starterBands, setBandsOf, toggleSetBand, withSetBands, bandText, bandResistanceKg, bandRank, nextBandsUp, usesBands, anyLoadIn, withBandEx, bandsCell, bandsFromCell, newBandId, MAX_BANDS, MAX_SET_BANDS, cleanBand, bandLabel, bandColourName, BAND_PALETTE } from './bands.js'
 import { _setLangState } from './i18n-core.ts'
 import de from '../locales/de.js'
 
@@ -13,6 +13,9 @@ const NOKG = LIST.map(({ kg, ...b }) => b)
 
 describe('the band list', () => {
   it('keeps real bands only, each id once', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ id: 'm' + i, name: 'M' + i }))
+    expect(cleanBands(many).map(b => b.id)).toEqual(many.slice(0, MAX_BANDS).map(b => b.id))
+    expect(MAX_BANDS).toBe(24)
     const out = cleanBands([...LIST, { id: 'y', name: 'Again' }, { id: 'x' }, null, { id: 'constructor', name: 'Proto' }, { id: 'p', name: '  Purple  ', color: 'nope', kg: -3 }])
     expect(out.map(b => b.id)).toEqual(['y', 'r', 'g', 'p'])
     expect(out[3]).toEqual({ id: 'p', name: 'Purple', color: '#f2c94c' })

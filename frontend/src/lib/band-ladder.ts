@@ -5,7 +5,8 @@
 //
 //   1. The bands that have a range (lib/bands.js bandRangeOf; [kg, kg] counts) in the set's kit
 //      (bandSpecs[id].kit; no kit is one kit). A band of the set without one disables the stepper.
-//   2. Every subset of one to four of them, one of each: at most 793 for openGym's 12 bands.
+//   2. Every subset of one to four of them, one of each: 793 for a kit of 12 bands, at most 12,950
+//      for one of openGym's 24.
 //   3. Singled and doubled apart: a subset's midpoint is (Σ lo + Σ hi) / 2, times two when doubled,
 //      rounded to 0.001 kg. No bar: it is the same on every step.
 //   4. Equal midpoints keep the simplest subset, the least 10 × total count + distinct bands, then
