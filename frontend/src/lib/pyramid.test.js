@@ -41,8 +41,9 @@ describe('normalizePyramid', () => {
     expect(normalizePyramid([11, 8, 'max', 1], 2)).toEqual([12, 8, 'max', 2])
   })
   it(`caps the list at ${MAX_PYRAMID_SETS} sets`, () => {
-    expect(MAX_PYRAMID_SETS).toBe(10)
-    expect(normalizePyramid(Array(14).fill(8))).toHaveLength(10)
+    expect(MAX_PYRAMID_SETS).toBe(20)
+    expect(normalizePyramid(Array(14).fill(8))).toHaveLength(14)
+    expect(normalizePyramid(Array(24).fill(8))).toHaveLength(20)
   })
   it('returns an empty list for anything that is not a list', () => {
     expect(normalizePyramid(undefined)).toEqual([])
@@ -56,7 +57,8 @@ describe('switching the toggle (Q14)', () => {
   })
   it('turning it on holds the count to 1..10 and an empty reps to 10', () => {
     expect(pyramidFromFlat({ sets: 0, reps: 8 })).toEqual([8])
-    expect(pyramidFromFlat({ sets: 20, reps: 5 })).toHaveLength(10)
+    expect(pyramidFromFlat({ sets: 20, reps: 5 })).toHaveLength(20)
+    expect(pyramidFromFlat({ sets: 25, reps: 5 })).toHaveLength(20)
     expect(pyramidFromFlat({ sets: 2 })).toEqual([10, 10])
   })
   it('turning it off gives the set count and the first numeric target', () => {
@@ -175,9 +177,11 @@ describe('a planned session builds the pyramid with useTarget (progression off)'
 
 describe('presets', () => {
   it('are four valid pyramids, the back-off one with a max set', () => {
-    expect(PYRAMID_PRESETS).toHaveLength(4)
+    expect(PYRAMID_PRESETS).toHaveLength(5)
     for (const p of PYRAMID_PRESETS) expect(normalizePyramid(p)).toEqual(p)
     expect(PYRAMID_PRESETS.map(pyramidLabel)).toContain('12 · 8 · 6 · Max · 12')
+    expect(PYRAMID_PRESETS.map(pyramidLabel)).toContain('15 · 14 · 13 · … · 1')
+    expect(PYRAMID_PRESETS[4]).toEqual([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
   })
 })
 

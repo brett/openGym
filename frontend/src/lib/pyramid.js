@@ -6,7 +6,8 @@ import { t } from './i18n-core.ts'
 import { isWarmupRow } from './workout-model.ts'
 
 export const PYRAMID_MAX = 'max'
-export const MAX_PYRAMID_SETS = 10
+// As many sets as a routine slot can have (a burndown, 15 down to 1, needs 15).
+export const MAX_PYRAMID_SETS = 20
 
 // One tap in the editor replaces the list with one of these.
 export const PYRAMID_PRESETS = [
@@ -14,6 +15,8 @@ export const PYRAMID_PRESETS = [
   [6, 8, 10, 12],
   [12, 10, 8, 10, 12],
   [12, 8, 6, PYRAMID_MAX, 12],
+  // A burndown: 15 reps, then one fewer each set, down to 1.
+  Array.from({ length: 15 }, (_, i) => 15 - i),
 ]
 
 export function isPyramid(cfg) {
@@ -48,9 +51,11 @@ export function flatFromPyramid(list) {
   return { sets: list.length, reps: first || 10 }
 }
 
-/** "12 · 8 · 6 · Max · 12" */
+/** "12 · 8 · 6 · Max · 12"; past ten sets, the first three, an ellipsis and the last: "15 · 14 · 13 · … · 1" */
 export function pyramidLabel(list) {
-  return list.map(v => (v === PYRAMID_MAX ? t('Max') : String(v))).join(' · ')
+  const one = v => (v === PYRAMID_MAX ? t('Max') : String(v))
+  if (list.length > 10) return [...list.slice(0, 3).map(one), '…', one(list[list.length - 1])].join(' · ')
+  return list.map(one).join(' · ')
 }
 
 // An extra set added mid-session copies the last target.
