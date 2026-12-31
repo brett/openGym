@@ -17,7 +17,10 @@
 // Stored one entry per session, keyed by its id, like recovery sessions:
 //
 //   S.activities = { '<id>': { d: '2026-11-06', sport: 'run', min: 42, km?: 8.1, at?: ms, title?: '…',
-//                              src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts }, … }
+//                              effort?: 'easy' | 'hard', src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts }, … }
+//
+// `effort` is how hard the session was against a usual one of its sport; none is a usual one, so
+// every entry from before it reads as it always did.
 //
 // A removal is a stamped empty entry (`{ _ts }`), never a deleted key, so it syncs. An entry that
 // came from the health store keeps its id (derived from the store's own id), so reading it again
@@ -25,21 +28,23 @@
 import { NOTE_MAX } from './history.ts'
 import { hashId } from './weigh-ins.js'
 
-export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'football', 'racket', 'ball', 'climb', 'fight', 'yoga', 'dance', 'other']
+export const SPORTS = ['run', 'ride', 'swim', 'hike', 'row', 'ski', 'snowboard', 'backcountry', 'football', 'racket', 'ball', 'climb', 'fight', 'grapple', 'yoga', 'dance', 'other']
 export const SPORT_LABEL = {
-  run: 'Run', ride: 'Ride', swim: 'Swim', hike: 'Hike', row: 'Rowing', ski: 'Skiing', football: 'Football',
-  racket: 'Racket sports', ball: 'Ball games', climb: 'Climbing', fight: 'Boxing & martial arts', yoga: 'Yoga & pilates',
+  run: 'Run', ride: 'Ride', swim: 'Swim', hike: 'Hike', row: 'Rowing', ski: 'Skiing', snowboard: 'Snowboarding', backcountry: 'Ski touring & splitboarding', football: 'Football',
+  racket: 'Racket sports', ball: 'Ball games', climb: 'Climbing', fight: 'Boxing & martial arts', grapple: 'Grappling', yoga: 'Yoga & pilates',
   dance: 'Dance', other: 'Other sport',
 }
 export const SPORT_ICON = {
-  run: 'figureRun', ride: 'bike', swim: 'swim', hike: 'tree', row: 'arm', ski: 'snowflake', football: 'target',
-  racket: 'bolt', ball: 'trophy', climb: 'pullup', fight: 'boxing', yoga: 'stretch', dance: 'sparkles', other: 'flag',
+  run: 'figureRun', ride: 'bike', swim: 'swim', hike: 'tree', row: 'arm', ski: 'snowflake', snowboard: 'snowboard', backcountry: 'mountain', football: 'target',
+  racket: 'bolt', ball: 'trophy', climb: 'pullup', fight: 'boxing', grapple: 'belt', yoga: 'stretch', dance: 'sparkles', other: 'flag',
 }
 // The durations the sheet offers in one tap, in minutes.
 export const SPORT_PRESETS = [30, 60, 90]
 export const ACTIVITY_MIN_MAX = 24 * 60
 export const SOURCES = ['hc', 'ah', 'import', 'manual', 'or']
 export const TITLE_MAX = 80
+// What an easy or a hard session does to its sport's load, before the per-session cap.
+export const EFFORT_SCALE = { easy: 0.6, hard: 1.4 }
 
 // What a sport asks of the muscles, for the recovery model: per 30 minutes, in hard-set
 // equivalents, spread over the muscles by weight (the way musclesOf weights an exercise). Rough on
@@ -53,21 +58,46 @@ export const SPORT_LOAD = {
   hike: { sets: 1.5, muscles: { quadriceps: 0.6, gluteal: 0.6, calves: 0.5, hamstring: 0.3 } },
   row: { sets: 2.5, muscles: { lats: 0.6, 'upper-back': 0.6, quadriceps: 0.5, gluteal: 0.4, biceps: 0.3, hamstring: 0.3 } },
   ski: { sets: 2.5, muscles: { quadriceps: 0.9, gluteal: 0.5, adductors: 0.4, abs: 0.2 } },
+  // Lift-served, like skiing: the legs hold the edge, calves and shins switch toe edge and heel
+  // edge, and the trunk turns the board.
+  snowboard: { sets: 2.5, muscles: { quadriceps: 0.8, gluteal: 0.5, calves: 0.4, tibialis: 0.4, obliques: 0.4, abs: 0.3 } },
+  // Ski touring and splitboarding: most of the time is the skin up, a long climb on skis that works
+  // the hips, hamstrings and calves like an uphill hike in heavy boots, then a descent on the quads
+  // and glutes. Heavier per minute than the lifts, so a long tour does not read as a day of riding.
+  backcountry: { sets: 3, muscles: { gluteal: 0.7, quadriceps: 0.6, 'hip-flexors': 0.6, hamstring: 0.5, calves: 0.5, abs: 0.2 } },
   football: { sets: 3, muscles: { quadriceps: 0.7, hamstring: 0.7, calves: 0.6, gluteal: 0.5, adductors: 0.5, 'hip-flexors': 0.4 } },
   racket: { sets: 2, muscles: { calves: 0.5, quadriceps: 0.5, forearm: 0.5, 'front-delts': 0.3, obliques: 0.3, adductors: 0.3 } },
   ball: { sets: 2.5, muscles: { quadriceps: 0.6, calves: 0.6, gluteal: 0.4, hamstring: 0.4, 'front-delts': 0.2 } },
   climb: { sets: 3.5, muscles: { forearm: 1, lats: 0.7, biceps: 0.6, 'upper-back': 0.5, 'rear-delts': 0.3 } },
   fight: { sets: 2.5, muscles: { 'front-delts': 0.5, 'side-delts': 0.3, triceps: 0.3, obliques: 0.4, abs: 0.3, calves: 0.3 } },
+  // BJJ, judo, wrestling: gripping the gi, pulling and squeezing with the legs. A normal 90-minute
+  // class gives the forearms about nine sets; a hard one reaches the cap.
+  grapple: { sets: 3, muscles: { forearm: 1, lats: 0.6, 'upper-back': 0.6, adductors: 0.5, 'hip-flexors': 0.5, abs: 0.5, obliques: 0.5, biceps: 0.4, trapezius: 0.4, gluteal: 0.4, hamstring: 0.3 } },
   yoga: { sets: 0.5, muscles: { abs: 0.3, 'hip-flexors': 0.3, hamstring: 0.2 } },
   dance: { sets: 1.5, muscles: { calves: 0.5, quadriceps: 0.4, gluteal: 0.3 } },
   other: { sets: 1, muscles: { quadriceps: 0.3, calves: 0.3 } },
 }
 
+// The sport a session was filed under before these had sports of their own. An id made from a
+// file or a health record hashes its sport, and the same session read again has to find the id it
+// had, or importing a file twice would add it twice and bring back one the user removed. By type
+// (Strava's Snowboard, Apple Health's Wrestling) that is the old sport here; an id made from a
+// name takes what the old name rules made of it (idSportOfName, below), since a tour was a hike
+// by its name in French ("ski randonnée").
+const ID_SPORT = { grapple: 'fight', snowboard: 'ski', backcountry: 'ski' }
+const idSport = sport => ID_SPORT[sport] || sport
+// One of these sports may meet a copy of the same session another source brought under whatever
+// it was called before (skiing by type, a hike or a run by a name, a name only an exercise
+// carried), so the same-session check matches it against a start of any sport, both ways: two
+// sports do not start within five minutes of each other.
+const isNewSport = sport => Object.hasOwn(ID_SPORT, sport)
+const ANY = '*'
+
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 const roundKm = v => Math.round(v * 100) / 100
 
-/** One stored entry read back: { d, sport, min, km?, at?, title?, src } or null for a cleared or broken one. */
+/** One stored entry read back: { d, sport, min, km?, at?, title?, note?, effort?, src } or null for a cleared or broken one. */
 export function readActivity(entry) {
   if (!isMap(entry) || !ISO.test(String(entry.d || ''))) return null
   const sport = SPORTS.includes(entry.sport) ? entry.sport : 'other'
@@ -83,6 +113,7 @@ export function readActivity(entry) {
     ...(at > 0 ? { at } : {}),
     ...(title ? { title } : {}),
     ...(note ? { note } : {}),
+    ...(Object.hasOwn(EFFORT_SCALE, entry.effort) ? { effort: entry.effort } : {}),
     src: SOURCES.includes(entry.src) ? entry.src : 'manual',
   }
 }
@@ -157,8 +188,8 @@ const localNoon = iso => new Date(iso + 'T12:00:00').getTime()
 
 /**
  * What lib/recovery.js fatigueOf takes as `activities`: one item per activity of the last
- * `windowMs`, { timestamp, sets: { slug: hard-set equivalents } }. The session's end, if it has
- * a start, else the day's noon. Off with S.activityRecovery === false.
+ * `windowMs`, { timestamp, sets: { slug: hard-set equivalents } }, scaled by its effort. The
+ * session's end, if it has a start, else the day's noon. Off with S.activityRecovery === false.
  */
 export function activityStimuli(S, now = Date.now(), windowMs = 30 * 86400e3) {
   if (S?.activityRecovery === false) return []
@@ -167,7 +198,7 @@ export function activityStimuli(S, now = Date.now(), windowMs = 30 * 86400e3) {
     const ts = a.at > 0 ? a.at + a.min * 60e3 : localNoon(a.d)
     if (!(ts <= now) || now - ts > windowMs) continue
     const load = SPORT_LOAD[a.sport] || SPORT_LOAD.other
-    const scale = load.sets * a.min / 30
+    const scale = load.sets * a.min / 30 * (EFFORT_SCALE[a.effort] || 1)
     const sets = {}
     for (const [slug, w] of Object.entries(load.muscles)) sets[slug] = scale * w
     out.push({ timestamp: ts, sets })
@@ -190,7 +221,7 @@ const OWN_ORIGIN = /^(ch\.duartesantos\.opengym|ch\.opengym\.app)(\.|$)/
 export const isOwnRecord = rec => /^opengym-/.test(String(rec?.clientId || '')) || OWN_ORIGIN.test(String(rec?.origin || ''))
 
 /** The id an activity read from the store gets: the same record always the same id. */
-export const healthActivityId = (rec, src) => src + hashId(String(rec?.id || `${rec?.start}|${rec?.sport}`))
+export const healthActivityId = (rec, src) => src + hashId(String(rec?.id || `${rec?.start}|${idSport(rec?.sport)}`))
 
 // A workout logged in openGym over the same time (a treadmill run the watch also saved as a run).
 function overlapsWorkout(S, start, end) {
@@ -221,19 +252,24 @@ export function activityFromHealth(rec, S, src, now = Date.now()) {
 }
 
 // One run reaching us twice, from a file and from the health store (#1313): ids differ between
-// sources, so it is the same sport starting within five minutes that says so. The starts are
-// gathered once per merge, as a file can hold years of sessions.
+// sources, so it is the same sport starting within five minutes that says so (any sport, for one
+// of the sports above isNewSport names). The starts are gathered once per merge, as a file can
+// hold years of sessions.
 const SAME_START_MS = 5 * 60e3
 function startsBySport(map) {
   const by = {}
-  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) (by[a.sport] ||= []).push(a.at) }
+  for (const e of Object.values(map)) { const a = readActivity(e); if (a?.at > 0) file(by, a) }
   return by
+}
+function file(by, a) {
+  (by[a.sport] ||= []).push(a.at)
+  if (isNewSport(a.sport)) (by[ANY] ||= []).push(a.at)
 }
 function sameSession(by, a) {
   if (!(a.at > 0)) return false
-  const list = (by[a.sport] ||= [])
-  if (list.some(at => Math.abs(at - a.at) < SAME_START_MS)) return true
-  list.push(a.at)
+  const near = list => !!list && list.some(at => Math.abs(at - a.at) < SAME_START_MS)
+  if (isNewSport(a.sport) ? Object.values(by).some(near) : near(by[a.sport]) || near(by[ANY])) return true
+  file(by, a)
   return false
 }
 
@@ -265,6 +301,45 @@ const NAME_SPORT = [
   [/\b(football|soccer|fu(ss|ß)ball|futsal|futebol|f[uú]tbol|calcio)\b/, 'football'],
   [/\b(basketball|volleyball|handball|rugby|hockey|baseball|softball|cricket|netball|lacrosse|frisbee|water polo|basquete|v[oô]lei)\b/, 'ball'],
   [/\b(climb|climbing|bouldering|boulder|klettern|bouldern|escalade|escalada)\b/, 'climb'],
+  [/\b(bjj|jiu.?jitsu|judo|wrestling|grappling|sambo)\b/, 'grapple'],
+  [/\b(boxing|kickboxing|muay thai|mma|karate|taekwondo|martial arts|boxen|kampfsport)\b/, 'fight'],
+  [/\b(yoga|pilates)\b/, 'yoga'],
+  [/\b(dance|dancing|zumba|salsa|tanzen|danse|dan[cç]a)\b/, 'dance'],
+  // Touring before the hike rule, which takes a plain "randonnée" (a hike in French)
+  [/\b(ski ?touring|skimo|splitboard|splitboarding|ski ?rando|ski ?randonn[ée]e|ski de rando|ski de randonn[ée]e|randonn[ée]e [àa] ski|skitour|skitouren|scialpinismo)\b/, 'backcountry'],
+  [/\b(hike|hiking|wandern|trekking|randonn[ée]e|senderismo)\b/, 'hike'],
+  // After it, so a "backcountry hike" stays a hike; before the board and the skis
+  [/\bbackcountry (ski|skis|skiing|snowboard|snowboarding|splitboard|splitboarding)\b/, 'backcountry'],
+  [/\b(snowboard|snowboarding|snowboarden)\b/, 'snowboard'],
+  [/\b(ski|skiing|skifahren|langlauf|cross.?country ski)\b/, 'ski'],
+  [/\b(swim|swimming|schwimmen|natation|nata[cç][aã]o|nuoto)\b/, 'swim'],
+  [/\b(kayak|canoe|paddle|paddling|sup|rudern)\b/, 'row'],
+  [/\b(cycling|bike ride|road bike|mountain bike|mtb|gravel|velo|radfahren|rennrad|outdoor ride)\b/, 'ride'],
+  [/\b(running|outdoor run|trail run|jogging|joggen|laufen|course [aà] pied|corrida|run)\b/, 'run'],
+  // Last, so a backcountry run, ride or swim stays one
+  [/\bbackcountry\b/, 'backcountry'],
+]
+// Gym cardio by its name: stays a workout entry, never an activity.
+const GYM_CARDIO = /\b(treadmill|stationary|indoor|spin|elliptical|cross.?trainer|stair|stepper|erg|ergometer|assault|air bike|rowing machine|laufband|hometrainer)\b/
+
+function nameSport(name, rules) {
+  const s = String(name || '').toLowerCase()
+  if (!s || GYM_CARDIO.test(s)) return null
+  for (const [re, sport] of rules) if (re.test(s)) return sport
+  return null
+}
+
+/** The sport a name says, or null ("Padel with Tom" → 'racket'; "Treadmill run" → null). */
+export const sportOfName = name => nameSport(name, NAME_SPORT)
+
+// The name rules as they were before touring, snowboarding and grappling were sports, word for word:
+// what an id made from a name hashes (idSport, above). Never edit it; a name it reads as nothing made no activity, so it has no id
+// to keep and takes its sport's.
+const OLD_NAME_SPORT = [
+  [/\b(padel|tennis|squash|badminton|pickleball|racquetball|table tennis|ping ?pong|tischtennis)\b/, 'racket'],
+  [/\b(football|soccer|fu(ss|ß)ball|futsal|futebol|f[uú]tbol|calcio)\b/, 'football'],
+  [/\b(basketball|volleyball|handball|rugby|hockey|baseball|softball|cricket|netball|lacrosse|frisbee|water polo|basquete|v[oô]lei)\b/, 'ball'],
+  [/\b(climb|climbing|bouldering|boulder|klettern|bouldern|escalade|escalada)\b/, 'climb'],
   [/\b(boxing|kickboxing|muay thai|mma|bjj|jiu.?jitsu|judo|karate|taekwondo|martial arts|wrestling|boxen|kampfsport)\b/, 'fight'],
   [/\b(yoga|pilates)\b/, 'yoga'],
   [/\b(dance|dancing|zumba|salsa|tanzen|danse|dan[cç]a)\b/, 'dance'],
@@ -275,16 +350,7 @@ const NAME_SPORT = [
   [/\b(cycling|bike ride|road bike|mountain bike|mtb|gravel|velo|radfahren|rennrad|outdoor ride)\b/, 'ride'],
   [/\b(running|outdoor run|trail run|jogging|joggen|laufen|course [aà] pied|corrida|run)\b/, 'run'],
 ]
-// Gym cardio by its name: stays a workout entry, never an activity.
-const GYM_CARDIO = /\b(treadmill|stationary|indoor|spin|elliptical|cross.?trainer|stair|stepper|erg|ergometer|assault|air bike|rowing machine|laufband|hometrainer)\b/
-
-/** The sport a name says, or null ("Padel with Tom" → 'racket'; "Treadmill run" → null). */
-export function sportOfName(name) {
-  const s = String(name || '').toLowerCase()
-  if (!s || GYM_CARDIO.test(s)) return null
-  for (const [re, sport] of NAME_SPORT) if (re.test(s)) return sport
-  return null
-}
+const idSportOfName = (name, sport) => nameSport(name, OLD_NAME_SPORT) || idSport(sport)
 
 /* ---------------------------------------------------------------- imports ---- */
 
@@ -292,12 +358,12 @@ export function sportOfName(name) {
 const HK_SPORT = {
   Running: 'run', Cycling: 'ride', HandCycling: 'ride', Swimming: 'swim', SwimBikeRun: 'swim', WaterSports: 'swim', SurfingSports: 'swim',
   Hiking: 'hike', Climbing: 'climb', Rowing: 'row', PaddleSports: 'row', Sailing: 'row',
-  DownhillSkiing: 'ski', CrossCountrySkiing: 'ski', Snowboarding: 'ski', SnowSports: 'ski', SkatingSports: 'ski',
+  DownhillSkiing: 'ski', CrossCountrySkiing: 'ski', Snowboarding: 'snowboard', SnowSports: 'ski', SkatingSports: 'ski',
   Soccer: 'football',
   Tennis: 'racket', Badminton: 'racket', Squash: 'racket', TableTennis: 'racket', Racquetball: 'racket', Pickleball: 'racket',
   Basketball: 'ball', Volleyball: 'ball', Handball: 'ball', Rugby: 'ball', Hockey: 'ball', Baseball: 'ball', Softball: 'ball',
   Cricket: 'ball', AmericanFootball: 'ball', AustralianFootball: 'ball', Lacrosse: 'ball', WaterPolo: 'ball', DiscSports: 'ball',
-  Boxing: 'fight', Kickboxing: 'fight', MartialArts: 'fight', Wrestling: 'fight', Fencing: 'fight',
+  Boxing: 'fight', Kickboxing: 'fight', MartialArts: 'fight', Wrestling: 'grapple', Fencing: 'fight',
   Yoga: 'yoga', Pilates: 'yoga', MindAndBody: 'yoga', TaiChi: 'yoga',
   SocialDance: 'dance', CardioDance: 'dance', Dance: 'dance', DanceInspiredTraining: 'dance', Barre: 'dance',
   Walking: 'walk', WheelchairWalkPace: 'walk', WheelchairRunPace: 'walk',
@@ -337,7 +403,7 @@ export function activitiesFromHealthExport(text) {
     const km = Number.isFinite(dist) ? dist * (UNIT_KM[attr(tag, 'totalDistanceUnit') || 'km'] ?? 0) : 0
     const a = readActivity({ d: String(attr(tag, 'startDate')).slice(0, 10), sport, min: Math.round(min), at: start, km, src: 'import' })
     if (!a || a.min < 5) continue
-    out.push({ id: 'i' + hashId(`${start}|${sport}|${a.min}`), ...a })
+    out.push({ id: 'i' + hashId(`${start}|${idSport(sport)}|${a.min}`), ...a })
   }
   return out
 }
@@ -351,8 +417,8 @@ const STRAVA_SPORT = {
   run: 'run', trailrun: 'run', ride: 'ride', mountainbikeride: 'ride', gravelride: 'ride', ebikeride: 'ride',
   emountainbikeride: 'ride', handcycle: 'ride', velomobile: 'ride', swim: 'swim', surf: 'swim', surfing: 'swim',
   windsurf: 'swim', kitesurf: 'swim', hike: 'hike', rowing: 'row', kayaking: 'row', canoeing: 'row',
-  standuppaddling: 'row', sail: 'row', alpineski: 'ski', backcountryski: 'ski', nordicski: 'ski', rollerski: 'ski',
-  snowboard: 'ski', snowshoe: 'ski', iceskate: 'ski', inlineskate: 'ski', soccer: 'football', football: 'football',
+  standuppaddling: 'row', sail: 'row', alpineski: 'ski', backcountryski: 'backcountry', nordicski: 'ski', rollerski: 'ski',
+  snowboard: 'snowboard', snowshoe: 'ski', iceskate: 'ski', inlineskate: 'ski', soccer: 'football', football: 'football',
   tennis: 'racket', badminton: 'racket', squash: 'racket', tabletennis: 'racket', pickleball: 'racket',
   racquetball: 'racket', padel: 'racket', basketball: 'ball', volleyball: 'ball', rugby: 'ball', hockey: 'ball',
   rockclimb: 'climb', rockclimbing: 'climb', yoga: 'yoga', pilates: 'yoga', dance: 'dance', walk: 'walk',
@@ -392,7 +458,8 @@ export function activitiesFromStravaExport(rows) {
     const type = String(r[col('Activity Type')] ?? '')
     const title = String(r[col('Activity Name')] ?? '').trim()
     let sport = STRAVA_SPORT[type.toLowerCase().replace(/[^a-z]/g, '')] || 'other'
-    if (sport === 'gym' && /^\s*workout\s*$/i.test(type)) sport = sportOfName(title) || sport
+    const byName = sport === 'gym' && /^\s*workout\s*$/i.test(type) && !!sportOfName(title)
+    if (byName) sport = sportOfName(title)
     if (NOT_ACTIVITY.has(sport)) continue
     // api/integrations/providers/strava.js signs what it uploads
     if (/logged with opengym/i.test(String(r[col('Activity Description')] ?? ''))) continue
@@ -404,7 +471,7 @@ export function activitiesFromStravaExport(rows) {
       km: Number.isFinite(dist) && dist > 0 ? (metres ? dist / 1000 : dist) : 0, title, src: 'import',
     })
     if (!a || a.min < 5) continue
-    out.push({ id: 'i' + hashId(`${start}|${a.sport}|${a.min}`), ...a })
+    out.push({ id: 'i' + hashId(`${start}|${byName ? idSportOfName(title, a.sport) : idSport(a.sport)}|${a.min}`), ...a })
   }
   return out
 }
@@ -430,7 +497,7 @@ export function splitSportWorkouts(workouts, nameOf) {
     const title = typeof w.name === 'string' && w.name && w.name !== 'Imported' ? w.name : nameOf(entries[0])
     const a = readActivity({ d: w.d, sport: first, min: Math.round(setMin || span), at: Number(w.start) || 0, km, title, note: w.note, src: 'import' })
     if (!a) { keep.push(w); continue }
-    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${first}|${a.min}`), ...a })
+    activities.push({ id: 'i' + hashId(`${w.d}|${w.start || ''}|${idSportOfName(nameOf(entries[sports.indexOf(first)]), first)}|${a.min}`), ...a })
   }
   return { workouts: keep, activities }
 }

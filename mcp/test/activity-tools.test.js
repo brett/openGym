@@ -296,3 +296,77 @@ describe('update_activity', () => {
     expect(s.puts).toHaveLength(0)
   })
 })
+
+describe('the newer sports through the tools', () => {
+  beforeEach(() => _resetWriteWindow())
+
+  test('the sport enum is the app\'s, and its description says what each newer sport is', () => {
+    const desc = logActivity.schema.sport.description
+    for (const sport of ['grapple', 'snowboard', 'backcountry']) {
+      expect(z.object(logActivity.schema).safeParse({ sport, minutes: 60 }).success, sport).toBe(true)
+      expect(z.object(updateActivity.schema).safeParse({ activity_id: 'a1', sport }).success, sport).toBe(true)
+      expect(desc, sport).toContain(sport)
+    }
+    expect(desc).toMatch(/grapple is BJJ, judo, wrestling/)
+    expect(desc).toMatch(/snowboard is lift-served snowboarding/)
+    expect(desc).toMatch(/backcountry is ski touring and splitboarding/)
+  })
+
+  test('get_recovery: a 4-hour tour leaves the hips and hamstrings tired, which 4 hours on the lifts does not', () => {
+    const S = sport => ({ unit: 'kg', workouts: [], activities: { a: { d: '2026-12-07', sport, min: 240, at: at('2026-12-07', 9), src: 'manual', _ts: 1 } } })
+    const tired = sport => Object.fromEntries(read(S(sport), () => getRecovery.handler({})).muscles.map(m => [m.muscle, m.fatigue]))
+    const touring = tired('backcountry'), riding = tired('snowboard')
+    expect(touring['hip-flexors']).toBeGreaterThan(0)
+    expect(touring.hamstring).toBeGreaterThan(0)
+    expect(riding['hip-flexors']).toBeUndefined()
+    expect(riding.hamstring).toBeUndefined()
+    expect(riding.tibialis).toBeGreaterThan(touring.tibialis || 0)
+  })
+
+  test('a grappling class is logged, listed with its name, and tires the forearms in get_recovery', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: {} })
+    const r = await logActivity.handler({ sport: 'grapple', minutes: 90, date: '2026-12-07', start: '19:00', title: 'BJJ' }, { env, fetchImpl })
+    expect(r).toMatchObject({ saved: true, activity: { sport: 'grapple', sport_name: 'Grappling', minutes: 90 } })
+    const listed = read({ unit: 'kg', activities: s.doc.activities }, () => listActivities.handler({}))
+    expect(listed.activities[0]).toMatchObject({ sport: 'grapple', sport_name: 'Grappling' })
+    const rec = read({ unit: 'kg', activities: s.doc.activities, workouts: [] }, () => getRecovery.handler({}))
+    const forearm = rec.muscles.find(m => m.muscle === 'forearm')
+    expect(forearm.fatigue).toBeGreaterThan(0)
+    expect(rec.muscles[0].muscle).toBe('forearm')
+  })
+})
+
+describe('effort', () => {
+  beforeEach(() => _resetWriteWindow())
+
+  test('log_activity stores easy or hard; normal stores nothing, as the app does', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: {} })
+    const hard = await logActivity.handler({ sport: 'grapple', minutes: 90, start: '06:00', effort: 'hard' }, { env, fetchImpl })
+    expect(hard.activity).toMatchObject({ sport: 'grapple', effort: 'hard' })
+    expect(s.doc.activities[hard.activity.id].effort).toBe('hard')
+    const normal = await logActivity.handler({ sport: 'grapple', minutes: 90, start: '07:00', effort: 'normal' }, { env, fetchImpl })
+    expect(normal.activity.effort).toBeUndefined()
+    expect(s.doc.activities[normal.activity.id]).not.toHaveProperty('effort')
+    expect(z.object(logActivity.schema).safeParse({ sport: 'run', minutes: 30, effort: 'brutal' }).success).toBe(false)
+  })
+
+  test('list_activities reports it; get_recovery counts a hard class heavier than an easy one', () => {
+    const S = effort => ({ unit: 'kg', workouts: [], activities: { a: { d: '2026-12-07', sport: 'grapple', min: 60, at: at('2026-12-07', 19), effort, src: 'manual', _ts: 1 } } })
+    expect(read(S('easy'), () => listActivities.handler({})).activities[0]).toMatchObject({ effort: 'easy' })
+    expect(read(S(undefined), () => listActivities.handler({})).activities[0]).not.toHaveProperty('effort')
+    const forearm = effort => read(S(effort), () => getRecovery.handler({})).muscles.find(m => m.muscle === 'forearm').fatigue
+    expect(forearm('hard')).toBeGreaterThan(forearm(undefined))
+    expect(forearm(undefined)).toBeGreaterThan(forearm('easy'))
+  })
+
+  test('update_activity sets it, and normal clears it, touching nothing else', async () => {
+    const { s, env, fetchImpl } = stub({ unit: 'kg', activities: acts() })
+    const r = await updateActivity.handler({ activity_id: 'a2', effort: 'hard' }, { env, fetchImpl })
+    expect(r).toMatchObject({ saved: true, activity: { effort: 'hard' } })
+    expect(s.doc.activities.a2).toEqual({ ...acts().a2, effort: 'hard', _ts: NOW })
+    const back = await updateActivity.handler({ activity_id: 'a2', effort: 'normal' }, { env, fetchImpl })
+    expect(back.saved).toBe(true)
+    expect(s.doc.activities.a2).not.toHaveProperty('effort')
+    expect((await updateActivity.handler({ activity_id: 'a2', effort: 'normal' }, { env, fetchImpl })).problems?.[0].problem).toMatch(/nothing to change/)
+  })
+})

@@ -46,13 +46,14 @@ export function activityView(a, unit) {
     ...(a.at ? { start: hhmm(a.at) } : {}),
     ...(a.title ? { title: a.title } : {}),
     ...(a.note ? { note: a.note } : {}),
+    ...(a.effort ? { effort: a.effort } : {}),
     source: a.src,
   }
 }
 
 export const listActivities = {
   name: 'list_activities',
-  description: 'List the user\'s activities, sport outside the gym (a run, a ride, a climbing night, a match), from `from` to `to`, at most 31 days, newest first: date, sport, minutes, distance, start time, title, note and `source` (manual, or the health store or import it came from). They tire the muscles they use in the recovery model (get_recovery) unless `activity_recovery` is false, and add no sets. `revision` is what log_activity and update_activity take as expected_revision.',
+  description: 'List the user\'s activities, sport outside the gym (a run, a ride, a climbing night, a match), from `from` to `to`, at most 31 days, newest first: date, sport, minutes, distance, start time, title, note, `effort` (easy or hard; absent is a usual session) and `source` (manual, or the health store or import it came from). They tire the muscles they use in the recovery model (get_recovery) unless `activity_recovery` is false, and add no sets. `revision` is what log_activity and update_activity take as expected_revision.',
   schema: {
     from: isoDate().optional().describe('Inclusive start date YYYY-MM-DD. Defaults to six days before `to`.'),
     to: isoDate().optional().describe('Inclusive end date YYYY-MM-DD. Defaults to today.'),
@@ -146,7 +147,7 @@ export function addActivity(S, p, { now, id }) {
   if (km != null && !kmKept(km)) return problem('distance', KM_RANGE)
   const a = readActivity({
     d, sport: p.sport, min: p.minutes, ...(km ? { km } : {}), ...(at != null ? { at } : {}),
-    ...(p.title ? { title: p.title } : {}), ...(p.note ? { note: p.note } : {}), src: 'manual',
+    ...(p.title ? { title: p.title } : {}), ...(p.note ? { note: p.note } : {}), ...(p.effort ? { effort: p.effort } : {}), src: 'manual',
   })
   if (!a) return problem('activity', 'not an activity the log takes')
   const dup = duplicateOf(S, a)
@@ -183,6 +184,7 @@ export function changeActivity(S, p, now) {
   if ((p.date != null || p.start != null) && next.at && next.at > now) return problem('start', 'not in the future')
   if (p.title != null) { if (p.title.trim()) next.title = p.title.trim(); else delete next.title }
   if (p.note != null) { if (p.note.trim()) next.note = p.note.trim(); else delete next.note }
+  if (p.effort != null) { if (p.effort === 'normal') delete next.effort; else next.effort = p.effort }
   const clean = readActivity(next)
   if (!clean) return problem('activity', 'not an activity the log takes')
   if (JSON.stringify(clean) === JSON.stringify(had)) return problem('activity', 'it is like that already: nothing to change')
@@ -198,7 +200,11 @@ export function changeActivity(S, p, now) {
   return { id: p.activity_id, before: had, what: `activity ${p.activity_id} corrected` }
 }
 
-const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and martial arts, racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
+const sportSchema = z.enum(SPORTS).describe(`The sport, one of ${SPORTS.join(', ')}: fight is boxing and striking martial arts, grapple is BJJ, judo, wrestling and sambo, ski is lift-served skiing and cross-country, snowboard is lift-served snowboarding, backcountry is ski touring and splitboarding (the climb on skins and the descent), racket is tennis, padel and the like, ball is team ball games other than football, other is anything else.`)
+
+// How hard it was against a usual session of the sport (lib/activities.js EFFORT_SCALE): easy
+// counts 0.6 of the sport's load in get_recovery, hard 1.4. A usual one stores nothing.
+const effortSchema = z.enum(['easy', 'normal', 'hard']).describe('How hard it was against a usual session of that sport, if the user said: easy counts 0.6 of the load in get_recovery, hard 1.4, normal (the default) stores nothing.')
 
 export const logActivity = {
   name: 'log_activity',
@@ -216,6 +222,7 @@ export const logActivity = {
     distance_unit: z.enum(['km', 'mi']).optional().describe('The unit of distance; defaults to the profile\'s (miles on a profile in lb).'),
     title: z.string().max(TITLE_MAX).optional().describe('A name for it ("Parkrun"); without one the app shows the sport.'),
     note: z.string().max(NOTE_MAX).optional().describe('How it went, in the user\'s words.'),
+    effort: effortSchema.optional(),
     expected_revision: z.number().int().min(0).optional().describe('The revision list_activities (or the dry run) read: if the profile moved since, nothing is saved and you get a conflict to read again.'),
     dry_run: z.boolean().optional(),
   },
@@ -230,12 +237,12 @@ export const logActivity = {
   },
 }
 
-const CHANGES = ['sport', 'minutes', 'date', 'start', 'distance', 'title', 'note']
+const CHANGES = ['sport', 'minutes', 'date', 'start', 'distance', 'title', 'note', 'effort']
 
 export const updateActivity = {
   name: 'update_activity',
   description: [
-    'Correct one activity by its id (list_activities): sport, minutes, date, start time, distance, title or note. Only what you pass changes; "" clears a start, title or note, and distance 0 clears the distance. A correction that would make it the same session as another (same day, sport, minutes and start) is refused with that one\'s id. Removing an activity stays in the app.',
+    'Correct one activity by its id (list_activities): sport, minutes, date, start time, distance, title, note or effort. Only what you pass changes; "" clears a start, title or note, distance 0 clears the distance, and effort normal clears the effort. A correction that would make it the same session as another (same day, sport, minutes and start) is refused with that one\'s id. Removing an activity stays in the app.',
     'Pass expected_revision (from list_activities) when the user confirmed the change against what they saw; call with dry_run: true first and save once they agree.',
   ].join(' '),
   schema: {
@@ -248,6 +255,7 @@ export const updateActivity = {
     distance_unit: z.enum(['km', 'mi']).optional(),
     title: z.string().max(TITLE_MAX).optional().describe('"" clears it.'),
     note: z.string().max(NOTE_MAX).optional().describe('"" clears it.'),
+    effort: effortSchema.optional(),
     expected_revision: z.number().int().min(0).optional().describe('The revision list_activities (or the dry run) read: if the profile moved since, nothing is saved and you get a conflict to read again.'),
     dry_run: z.boolean().optional(),
   },

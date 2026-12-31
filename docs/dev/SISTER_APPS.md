@@ -32,11 +32,15 @@ Sport that is not a gym workout is an **activity**, stored per session in the pr
 ```js
 S.activities = {
   '<id>': { d: '2026-11-06', sport: 'run', min: 42, km: 8.1, at: 1762412400000,
-            title: 'Morning loop', note: '', src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts },
+            title: 'Morning loop', note: '', effort: 'easy' | 'hard', src: 'hc' | 'ah' | 'import' | 'manual' | 'or', _ts },
 }
 ```
 
-- `sport` is one of `run ride swim hike row ski football racket ball climb fight yoga dance other`.
+- `sport` is one of `run ride swim hike row ski snowboard backcountry football racket ball climb fight grapple yoga dance other`.
+  An app older than a sport reads it as `other`; the stored entry keeps its sport until that app
+  edits it.
+- `effort` (optional) is how hard it was against a usual session of the sport: `easy` scales its
+  recovery load by 0.6, `hard` by 1.4; none is a usual one. An older app drops it the same way.
 - A removal is a stamped empty entry (`{ _ts }`), merged per key like `recoverySessions`
   (`lib/sync-merge.js` and `api/sync-stamps.js` `STAMPED_MAPS`). An id that came from a health
   store or a file is derived from the source's own id, so reading it again never adds a second
